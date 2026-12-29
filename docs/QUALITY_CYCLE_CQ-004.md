@@ -109,3 +109,18 @@ GHC 9.10.3. Compiler configuration stopped with S-7441,
 `g++: command not found`. Added g++ solely to the disposable target build
 container, keeping the native lab unchanged. This is a demonstrated toolchain
 bootstrap issue, not a domain failure. A new complete target run remains necessary.
+
+### Verified target acceptance
+
+Run [52552111141](https://github.com/ambrecht/minimaltype-backend/actions/runs/52552111141)
+completed SUCCESS at 16:35 CET, exact commit
+`8e61d418528117c85e4a6cdf894da0ae90d0d867`. All three jobs passed:
+native 162596868398, adapter 162596868583, target 162596867850.
+Target log explicitly shows GHC 9.10.3, PostgreSQL 17.12, 30 Hspec examples,
+two properties x100 generated cases, real health PASS. This closes the CQ-004 target
+toolchain gate for that commit, not later changes or production readiness.
+Dependencies emit upstream compiler warnings; own project had one target warning
+for partial `head` in the concurrency test. That warning is corrected in the
+subsequent readability work package by explicit pattern matching, and project
+Cabal warnings are made fatal. Third-party warnings remain a dependency-review
+matter, not suppressed.
