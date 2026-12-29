@@ -34,6 +34,7 @@ r=Path('/tmp/mt-toolchain')
 for p in (r/'var/lib/ghc/package.conf.d').glob('*.conf'):
  s=p.read_text();s=s.replace('/usr/lib/ghc/','/tmp/mt-toolchain/usr/lib/ghc/').replace('/usr/lib/haskell-packages/','/tmp/mt-toolchain/usr/lib/haskell-packages/');p.write_text(s)
 PY
+export LD_LIBRARY_PATH="$T/usr/lib/x86_64-linux-gnu"
 "$T/usr/lib/ghc/bin/ghc-pkg" --global-package-db="$T/var/lib/ghc/package.conf.d" recache
 "$T/usr/lib/ghc/bin/ghc" -B"$T/usr/lib/ghc/lib" --version
 "$T/usr/lib/postgresql/17/bin/postgres" --version

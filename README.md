@@ -17,3 +17,14 @@ Functional backend foundation for a local-first writing instrument. Haskell, Ser
 Use a disposable Debian 13 x86_64 development environment (no system package installation). `scripts/provision-lab.sh` obtains pinned official packages, verifies checksums, and extracts them in `/tmp`. Then `scripts/run-native-lab.sh` builds with native GHC packages, creates a fresh throwaway PostgreSQL cluster on 127.0.0.1:58717 (isolated synthetic DB only), applies schema, tests role scopes and archive races, runs health endpoint, stops and removes cluster. Never use existing or production databases with these scripts. GHC 9.6.6 / PostgreSQL 17.12 lab; `stack.yaml` pins LTS 24.71 for the target toolchain, which remains a separate build gate. The `.cabal` file supports the chosen library range. Contract fixture check: `python3 contracts/contract-tests/test_schemas.py` (jsonschema required).
 
 See `docs/HARDENING.md` (29 Hspec examples; 200 generated property cases) and historical `docs/FOUNDATION.md` for executed evidence and remaining work. No live service or paid infrastructure is provisioned by this repository.
+
+## Mandatory engineering standard
+
+Read [docs/CODE_QUALITY_GUIDE.md](docs/CODE_QUALITY_GUIDE.md) in full before every
+development task, review or refactor. The [quality backlog](docs/CODE_QUALITY_BACKLOG.md)
+tracks confirmed issues separately from open implementation and release gates.
+The [BE-Q01 report](docs/QUALITY_CYCLE_BE-Q01.md) records the first audit and actual tests.
+
+The isolated TypeScript probe has its own locked development tools:
+`cd contracts/adapter && npm ci --ignore-scripts --no-audit --no-fund && npm run format:check && npm run typecheck && npm test`.
+These checks do not imply production frontend integration.
