@@ -12,7 +12,7 @@ common warnings
 library
   import: warnings
   hs-source-dirs: src
-  exposed-modules: Core.Types, Core.Error, Modules.Writing.Domain, Modules.Sync.Domain, Infrastructure.DB.Archive, Infrastructure.HTTP.Json
+  exposed-modules: Core.Types, Core.Error, Modules.Writing.Domain, Modules.Sync.Domain, Infrastructure.DB.Archive, Infrastructure.HTTP.Json, Modules.Search.PostgreSQL, Modules.Identity.Context, Modules.Entitlements.Policy, Infrastructure.DB.Transaction, Modules.Writing.PostgreSQL, Modules.Writing.Contract.V1, Modules.Sync.PostgreSQL
 
 executable minimaltype-backend
   import: warnings
@@ -26,5 +26,5 @@ test-suite foundation-tests
   type: exitcode-stdio-1.0
   hs-source-dirs: test
   main-is: Main.hs
-  build-depends: minimaltype-backend, hspec, async
+  build-depends: minimaltype-backend, hspec, async, QuickCheck
   ghc-options: -threaded

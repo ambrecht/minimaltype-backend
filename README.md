@@ -6,13 +6,14 @@ Functional backend foundation for a local-first writing instrument. Haskell, Ser
 
 - Typed original/session/operation identities; exact Unicode original text, SHA-256, separate search projection.
 - Strict JSON archive request decoding; duplicate/unknown fields and invalid surrogate/code-unit limits tested.
-- PostgreSQL transactional archive, owner-scope/entitlement, idempotent operations, commit-ordered internal change windows, synthetic native database tests.
-- Loopback-only Servant health endpoint. **Private HTTP routes, actual auth, snapshot/opaque cursors, cloud adapter integration, production migration, billing and LIVE are not enabled.** No production data or secrets included.
+- PostgreSQL transactional archive, typed idempotent receipts, commit-ordered internal change windows, permanent archive references.
+- Recoverable, chunked search indexing after original commit; actual hashed-token identity verification and separate read/write/sync capabilities.
+- Loopback-only Servant health endpoint. **Private HTTP routes, account issuance/recovery, snapshot/opaque cursors, cloud adapter integration, production migration, billing and LIVE are not enabled.** No production data or secrets included.
 
-`contracts/` contains the versioned proposed API contract and synthetic fixtures. `migrations/001_core.review.sql` was applied to fresh disposable PostgreSQL for foundation tests; future auth roles, purge/snapshot cleanup and release migrations require further validation. The local writing app remains independent.
+`contracts/` contains the versioned proposed API contract and synthetic fixtures. Four staged migrations were applied to disposable PostgreSQL, including nonempty archive reference upgrade. Real auth-role token lookup is tested internally, not exposed to HTTP. Purge/snapshot cleanup and release migrations remain gated. The local writing app remains independent.
 
 ## Reproduction
 
 Use a disposable Debian 13 x86_64 development environment (no system package installation). `scripts/provision-lab.sh` obtains pinned official packages, verifies checksums, and extracts them in `/tmp`. Then `scripts/run-native-lab.sh` builds with native GHC packages, creates a fresh throwaway PostgreSQL cluster on 127.0.0.1:58717 (isolated synthetic DB only), applies schema, tests role scopes and archive races, runs health endpoint, stops and removes cluster. Never use existing or production databases with these scripts. GHC 9.6.6 / PostgreSQL 17.12 lab; `stack.yaml` pins LTS 24.71 for the target toolchain, which remains a separate build gate. The `.cabal` file supports the chosen library range. Contract fixture check: `python3 contracts/contract-tests/test_schemas.py` (jsonschema required).
 
-See `docs/FOUNDATION.md` for current test evidence and remaining work. No live service or paid infrastructure is provisioned by this repository.
+See `docs/HARDENING.md` (29 Hspec examples; 200 generated property cases) and historical `docs/FOUNDATION.md` for executed evidence and remaining work. No live service or paid infrastructure is provisioned by this repository.
