@@ -31,13 +31,18 @@ if [[ ${1:-} == --target-stack ]]; then
   restore_seed_command=("${stack[@]}" test minimaltype-backend:test:foundation-tests --test-arguments '--match "seeds exact original and verified identity for recovery"')
   identity_http_command=("${stack[@]}" test minimaltype-backend:test:identity-http-tests)
   health_command=("${stack[@]}" exec minimaltype-backend)
+  hosted_binary=$("${stack[@]}" path --local-install-root)/bin/minimaltype-alpha
+  [[ -x "$hosted_binary" ]] || { echo 'Missing target-stack hosted executable.' >&2; exit 1; }
+  hosted_command=(env -u LD_LIBRARY_PATH "$hosted_binary" +RTS -N1 -M256m -RTS)
 else
   # Build via native package set, no Cabal dependency download required.
-  mkdir -p /tmp/mt-genesis-build/test /tmp/mt-genesis-build/app /tmp/mt-genesis-build/identity-http
+  mkdir -p /tmp/mt-genesis-build/test /tmp/mt-genesis-build/app /tmp/mt-genesis-build/identity-http /tmp/mt-genesis-build/hosted
   packages=(-package aeson -package crypton -package memory -package uuid -package postgresql-simple -package hspec -package async -package QuickCheck)
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -itest -outputdir /tmp/mt-genesis-build/test -Wall -Werror=incomplete-patterns -threaded "${packages[@]}" -L"$T/usr/lib/x86_64-linux-gnu" test/Main.hs -o /tmp/mt-genesis-build/tests
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -itest -outputdir /tmp/mt-genesis-build/app -Wall -threaded -package servant-server -package warp -package aeson -L"$T/usr/lib/x86_64-linux-gnu" app/Main.hs -o /tmp/mt-genesis-build/health
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -itest -outputdir /tmp/mt-genesis-build/identity-http -Wall -Werror -threaded "${packages[@]}" -package wai -package warp -package http-types -package network -package process -package servant-server -package tagged -L"$T/usr/lib/x86_64-linux-gnu" test/IdentityHttpLab.hs -o /tmp/mt-genesis-build/identity-http-tests
+  "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir /tmp/mt-genesis-build/hosted -Wall -Werror -threaded -rtsopts "${packages[@]}" -package wai -package warp -package http-types -package network -package unix -package servant-server -package tagged -L"$T/usr/lib/x86_64-linux-gnu" app/AlphaMain.hs -o /tmp/mt-genesis-build/minimaltype-alpha
+  hosted_command=(/tmp/mt-genesis-build/minimaltype-alpha +RTS -N1 -M256m -RTS)
   identity_http_command=(/tmp/mt-genesis-build/identity-http-tests)
   test_command=(/tmp/mt-genesis-build/tests "$@" +RTS -N2)
   restore_seed_command=(/tmp/mt-genesis-build/tests --match 'seeds exact original and verified identity for recovery' +RTS -N2)
@@ -297,6 +302,7 @@ BEGIN
 END $$;
 \echo PASS additive snapshot migration preserves legacy manifest and exact original
 SQL_SNAPSHOT
+apply_lab_migration mt_genesis_lab 011_hosted_alpha_identity.sql
 assert_lab_migrations_complete mt_genesis_lab
 probe_interrupted_migration
 apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql
@@ -316,3 +322,5 @@ apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql
 for _ in {1..50}; do if curl -sf http://127.0.0.1:8787/api/health; then break; fi; sleep .1; done
 printf '\n'
 curl -fsS http://127.0.0.1:8787/api/health | python3 -c 'import json,sys; assert json.load(sys.stdin)=={"status":"ok","mode":"foundation-local-only"}; print("PASS Servant health route")'
+
+./scripts/test-hosted-alpha.sh "${hosted_command[@]}"

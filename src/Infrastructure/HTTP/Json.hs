@@ -1,10 +1,10 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Infrastructure.HTTP.Json (decodeArchiveRequest, decodeSingleStringField) where
+module Infrastructure.HTTP.Json (decodeArchiveRequest, decodeSingleStringField, decodeStructuredJson) where
 
 import Core.Error
 import Core.Types
-import Data.Aeson (Value (..), withObject, (.:))
+import Data.Aeson (Value (..), toJSON, withObject, (.:))
 import Data.Aeson.Decoding (toEitherValue)
 import Data.Aeson.Decoding.ByteString (bsToTokens)
 import qualified Data.Aeson.Decoding.Tokens as JsonToken
@@ -136,3 +136,42 @@ readScalarField tokens =
     JsonToken.TkArrayOpen _ -> Left InvalidJson
     JsonToken.TkRecordOpen _ -> Left InvalidJson
     _ -> either (const (Left InvalidJson)) Right (toEitherValue tokens)
+
+-- Alpha passkey DTOs permit one nested credential object and a bounded
+-- transports array. Reject duplicate keys at every level before Aeson inserts
+-- fields into a KeyMap. Leave the established flat archive/login codec intact.
+decodeStructuredJson :: B.ByteString -> Either DomainError Value
+decodeStructuredJson body = do
+  _ <- either (const (Left InvalidUnicode)) Right (TE.decodeUtf8' body)
+  (value, trailing) <- readStructuredValue 0 (bsToTokens body)
+  case value of
+    Object _ | B.all (\byte -> byte == 9 || byte == 10 || byte == 13 || byte == 32) trailing -> Right value
+    _ -> Left InvalidJson
+
+readStructuredValue :: Int -> JsonToken.Tokens continuation String -> Either DomainError (Value, continuation)
+readStructuredValue depth tokens
+  | depth > 3 = Left InvalidJson
+  | otherwise = case tokens of
+      JsonToken.TkRecordOpen fields -> readStructuredObject depth KM.empty fields
+      JsonToken.TkArrayOpen items -> readStructuredArray depth [] items
+      _ -> either (const (Left InvalidJson)) Right (toEitherValue tokens)
+
+readStructuredObject :: Int -> KM.KeyMap Value -> JsonToken.TkRecord continuation String -> Either DomainError (Value, continuation)
+readStructuredObject depth fields remaining = case remaining of
+  JsonToken.TkPair key tokens
+    | KM.member key fields || KM.size fields >= 8 -> Left InvalidJson
+    | otherwise -> do
+        (value, next) <- readStructuredValue (depth + 1) tokens
+        readStructuredObject depth (KM.insert key value fields) next
+  JsonToken.TkRecordEnd trailing -> Right (Object fields, trailing)
+  _ -> Left InvalidJson
+
+readStructuredArray :: Int -> [Value] -> JsonToken.TkArray continuation String -> Either DomainError (Value, continuation)
+readStructuredArray depth accumulated remaining = case remaining of
+  JsonToken.TkItem tokens
+    | length accumulated >= 8 -> Left InvalidJson
+    | otherwise -> do
+        (value, next) <- readStructuredValue (depth + 1) tokens
+        readStructuredArray depth (value : accumulated) next
+  JsonToken.TkArrayEnd trailing -> Right (toJSON (reverse accumulated), trailing)
+  _ -> Left InvalidJson

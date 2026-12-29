@@ -3,10 +3,12 @@
 module Modules.Identity.Context
   ( AccountContext,
     authenticate,
+    authenticateHosted,
     accountId,
     accountSessionExpiresAt,
     revalidateContext,
     revokeToken,
+    revokeHostedToken,
   )
 where
 
@@ -31,17 +33,24 @@ accountSessionExpiresAt (AccountContext _ _ expiry) = expiry
 
 -- Caller supplies dedicated auth-role connection, not manuscript role.
 authenticate :: Connection -> T.Text -> IO (Maybe AccountContext)
-authenticate authConnection token =
+authenticate = authenticateUsing "SELECT account_id, session_expires_at FROM genesis.authenticate_session(?)"
+
+-- Hosted runtime checks the singleton owner in its own narrowly scoped DB function.
+authenticateHosted :: Connection -> T.Text -> IO (Maybe AccountContext)
+authenticateHosted = authenticateUsing "SELECT account_id, session_expires_at FROM genesis.alpha_authenticate_session(?)"
+
+authenticateUsing :: Query -> Connection -> T.Text -> IO (Maybe AccountContext)
+authenticateUsing lookupQuery authConnection token =
   case fingerprintPresentedToken token of
     Nothing -> pure Nothing
-    Just digest -> lookupActiveAccount authConnection digest
+    Just digest -> lookupActiveAccount lookupQuery authConnection digest
 
-lookupActiveAccount :: Connection -> B.ByteString -> IO (Maybe AccountContext)
-lookupActiveAccount authConnection digest = do
+lookupActiveAccount :: Query -> Connection -> B.ByteString -> IO (Maybe AccountContext)
+lookupActiveAccount lookupQuery authConnection digest = do
   matchingAccounts <-
     query
       authConnection
-      "SELECT account_id, session_expires_at FROM genesis.authenticate_session(?)"
+      lookupQuery
       (Only (Binary digest)) ::
       IO [(UUID, UTCTime)]
   pure $ case matchingAccounts of
@@ -60,14 +69,20 @@ revalidateContext connection (AccountContext _ digest _) = do
   pure (validity == [Only True])
 
 revokeToken :: Connection -> T.Text -> IO Bool
-revokeToken authConnection token =
+revokeToken = revokeUsing "SELECT genesis.revoke_token(?)"
+
+revokeHostedToken :: Connection -> T.Text -> IO Bool
+revokeHostedToken = revokeUsing "SELECT genesis.alpha_revoke_session(?)"
+
+revokeUsing :: Query -> Connection -> T.Text -> IO Bool
+revokeUsing revokeQuery authConnection token =
   case fingerprintPresentedToken token of
     Nothing -> pure False
     Just digest -> do
       revoked <-
         query
           authConnection
-          "SELECT genesis.revoke_token(?)"
+          revokeQuery
           (Only (Binary digest)) ::
           IO [Only Bool]
       pure (revoked == [Only True])

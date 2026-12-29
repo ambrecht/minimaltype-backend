@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 -- Isolated private-backend transport. The browser BFF is not this API.
-module Infrastructure.HTTP.Identity (identityApplication) where
+module Infrastructure.HTTP.Identity (identityApplication, hostedLogoutApplication) where
 
 import Control.Concurrent.MVar
 import Core.Types (accountUUID)
@@ -14,7 +14,7 @@ import Database.PostgreSQL.Simple (Connection)
 import Infrastructure.DB.ConnectionSlot (DatabaseSlot, tryUseConnection)
 import Infrastructure.HTTP.Json (decodeSingleStringField)
 import Infrastructure.HTTP.Transport
-import Modules.Identity.Context (accountId, authenticate, revokeToken)
+import Modules.Identity.Context (AccountContext, accountId, authenticate, authenticateHosted, revokeHostedToken, revokeToken)
 import Modules.Identity.Login
 import Modules.Identity.Token (RateLimitSecret)
 import Network.HTTP.Types
@@ -132,7 +132,20 @@ grantJson grant =
     ]
 
 logoutIdentity :: DatabaseSlot -> Request -> T.Text -> IO Response
-logoutIdentity slot request requestId = do
+logoutIdentity = logoutUsing authenticate revokeToken
+
+hostedLogoutApplication :: (Request -> Bool) -> DatabaseSlot -> Application
+hostedLogoutApplication accepted slot request respond =
+  withRequestId route >>= respond . closeRejectedBody request
+  where
+    route requestId
+      | not (accepted request) = pure (failureResponse requestId status403 "forbidden" False)
+      | requestMethod request /= methodPost = pure (methodNotAllowed "POST" requestId)
+      | not (B.null (rawQueryString request)) = pure (invalidRequest requestId)
+      | otherwise = logoutUsing authenticateHosted revokeHostedToken slot request requestId
+
+logoutUsing :: (Connection -> T.Text -> IO (Maybe AccountContext)) -> (Connection -> T.Text -> IO Bool) -> DatabaseSlot -> Request -> T.Text -> IO Response
+logoutUsing verify revoke slot request requestId = do
   body <- readBoundedBody 4096 request
   case body of
     Left failure -> pure (bodyFailureResponse requestId failure)
@@ -142,7 +155,7 @@ logoutIdentity slot request requestId = do
         Nothing -> pure (unauthenticated requestId)
         Just token ->
           withConnectionSlot slot requestId $ \connection -> do
-            authenticated <- authenticate connection token
+            authenticated <- verify connection token
             case authenticated of
               Nothing -> pure (unauthenticated requestId)
               Just context ->
@@ -152,5 +165,5 @@ logoutIdentity slot request requestId = do
                     | expected /= accountId context ->
                         pure (failureResponse requestId status403 "forbidden" False)
                     | otherwise -> do
-                        revoked <- revokeToken connection token
+                        revoked <- revoke connection token
                         pure $ if revoked then emptyResponse status204 else unauthenticated requestId

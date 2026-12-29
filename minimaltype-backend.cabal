@@ -13,7 +13,7 @@ library
   import: warnings
   hs-source-dirs: src
   build-depends: wai, http-types, network, servant-server, tagged
-  exposed-modules: Core.Types, Core.Error, Modules.Writing.Domain, Modules.Writing.ReadModel, Modules.Writing.ReadPostgreSQL, Modules.Writing.StoredSession, Modules.Sync.Domain, Infrastructure.DB.Archive, Infrastructure.HTTP.Json, Infrastructure.HTTP.Identity, Infrastructure.HTTP.Transport, Infrastructure.HTTP.Archive, Infrastructure.HTTP.PrivateAPI, Modules.Search.PostgreSQL, Modules.Identity.Context, Modules.Identity.Account, Modules.Identity.Token, Modules.Identity.Login, Modules.Entitlements.Policy, Infrastructure.DB.Transaction, Infrastructure.DB.ConnectionSlot, Modules.Writing.PostgreSQL, Modules.Writing.Contract.V1, Modules.Sync.PostgreSQL, Modules.Sync.Cursor, Modules.Sync.Contract.V1, Modules.Sync.Snapshot, Modules.Sync.SnapshotPostgreSQL
+  exposed-modules: Core.Types, Core.Error, Modules.Writing.Domain, Modules.Writing.ReadModel, Modules.Writing.ReadPostgreSQL, Modules.Writing.StoredSession, Modules.Sync.Domain, Infrastructure.DB.Archive, Infrastructure.HTTP.Json, Infrastructure.HTTP.Identity, Infrastructure.HTTP.Transport, Infrastructure.HTTP.Archive, Infrastructure.HTTP.PrivateAPI, Infrastructure.HTTP.HostedAPI, Infrastructure.HTTP.HostedIdentity, Modules.Identity.Hosted, Modules.Search.PostgreSQL, Modules.Identity.Context, Modules.Identity.Account, Modules.Identity.Token, Modules.Identity.Login, Modules.Entitlements.Policy, Infrastructure.DB.Transaction, Infrastructure.DB.ConnectionSlot, Modules.Writing.PostgreSQL, Modules.Writing.Contract.V1, Modules.Sync.PostgreSQL, Modules.Sync.Cursor, Modules.Sync.Contract.V1, Modules.Sync.Snapshot, Modules.Sync.SnapshotPostgreSQL
 
 executable minimaltype-backend
   import: warnings
@@ -44,4 +44,11 @@ executable minimaltype-mvp-lab
   hs-source-dirs: dev
   main-is: MvpMain.hs
   build-depends: minimaltype-backend, warp, wai, http-types, network, directory, filepath, unix
+  ghc-options: -threaded -rtsopts
+
+executable minimaltype-alpha
+  import: warnings
+  hs-source-dirs: app
+  main-is: AlphaMain.hs
+  build-depends: minimaltype-backend, warp, network, filepath, unix
   ghc-options: -threaded -rtsopts

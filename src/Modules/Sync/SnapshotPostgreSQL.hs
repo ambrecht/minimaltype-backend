@@ -1,6 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Modules.Sync.SnapshotPostgreSQL (recoverSnapshotPage) where
+module Modules.Sync.SnapshotPostgreSQL (recoverSnapshotPage, recoverSnapshotPageWithLimit) where
 
 import Control.Monad (unless, when)
 import Core.Error
@@ -39,7 +39,12 @@ recoverSnapshotPage ::
   CursorSecret ->
   Maybe T.Text ->
   IO (Either DomainError SnapshotPage)
-recoverSnapshotPage connection context expected secret presented = asResult $
+recoverSnapshotPage = recoverSnapshotPageWithLimit maximumPageBytes
+
+-- The hosted BFF imposes a smaller platform transport budget than the laboratory.
+-- Keep the same immutable manifest and continuation semantics.
+recoverSnapshotPageWithLimit :: Int64 -> Connection -> AccountContext -> AccountId -> CursorSecret -> Maybe T.Text -> IO (Either DomainError SnapshotPage)
+recoverSnapshotPageWithLimit maxPageBytes connection context expected secret presented = asResult $
   withAuthorizedAccount connection context expected SynchronizeDevices lockMode $
     \transactionConnection owner currentSequence -> do
       (epoch, now) <- loadEpochAndClock transactionConnection owner
@@ -48,7 +53,7 @@ recoverSnapshotPage connection context expected secret presented = asResult $
           created <- obtainManifest transactionConnection owner epoch now currentSequence
           pure (created, 0)
         Just token -> resumeManifest transactionConnection expected epoch now currentSequence secret token
-      (sessions, nextOrdinal) <- loadBoundedPage transactionConnection expected manifest ordinal
+      (sessions, nextOrdinal) <- loadBoundedPage maxPageBytes transactionConnection expected manifest ordinal
       when (nextOrdinal == manifestCount manifest) $
         verifyCompleteManifest transactionConnection owner manifest
       continuation <- either reject pure (buildContinuation secret expected manifest nextOrdinal)
@@ -191,9 +196,9 @@ resumeManifest connection expected epoch now currentSequence secret token = do
 -- One record at a time; the next ordinal advances only for a complete record.
 -- Allow 8 KiB for the response envelope and separators; each record's exact
 -- JSON byte length is measured. A max-size legal original fits in one page.
-loadBoundedPage :: Connection -> AccountId -> Manifest -> Int64 -> IO ([ArchivedSession], Int64)
-loadBoundedPage connection owner manifest firstOrdinal =
-  collect firstOrdinal (maximumPageBytes - 8192) 0 []
+loadBoundedPage :: Int64 -> Connection -> AccountId -> Manifest -> Int64 -> IO ([ArchivedSession], Int64)
+loadBoundedPage maxPageBytes connection owner manifest firstOrdinal =
+  collect firstOrdinal (min maximumPageBytes maxPageBytes - 8192) 0 []
   where
     collect ordinal remaining count sessions
       | ordinal == manifestCount manifest || count == maximumPageSessions =

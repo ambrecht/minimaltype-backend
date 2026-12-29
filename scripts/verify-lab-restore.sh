@@ -100,7 +100,7 @@ FROM pg_roles
 WHERE rolname IN (
     'genesis_app', 'genesis_auth', 'genesis_token_check', 'genesis_token_revoke', 'genesis_identity_issuer',
     'mt_app', 'mt_auth', 'mt_identity_maintenance',
-    'genesis_identity_maintenance', 'genesis_identity_cleanup'
+    'genesis_identity_maintenance', 'genesis_identity_cleanup', 'genesis_alpha_auth', 'genesis_alpha_issuer'
 )
 ORDER BY rolname;
 
@@ -111,7 +111,7 @@ JOIN pg_roles AS parent_role ON parent_role.oid = membership.roleid
 JOIN pg_roles AS member_role ON member_role.oid = membership.member
 JOIN pg_roles AS grantor_role ON grantor_role.oid = membership.grantor
 WHERE member_role.rolname IN ('mt_app', 'mt_auth', 'genesis_token_check', 'genesis_token_revoke', 'genesis_identity_issuer',
-    'mt_identity_maintenance', 'genesis_identity_maintenance', 'genesis_identity_cleanup')
+    'mt_identity_maintenance', 'genesis_identity_maintenance', 'genesis_identity_cleanup', 'genesis_alpha_auth', 'genesis_alpha_issuer')
 ORDER BY parent_role.rolname, member_role.rolname;
 SQL
 }

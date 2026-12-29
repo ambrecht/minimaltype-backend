@@ -9,6 +9,7 @@ args=(-B"$T/usr/lib/ghc/lib" -isrc -itest -fno-code -fforce-recomp -Wall -Wcompa
 "$GHC" "${args[@]}" test/Main.hs
 "$GHC" "${args[@]}" -package wai -package warp -package http-types -package network -package process -package servant-server -package tagged test/IdentityHttpLab.hs
 "$GHC" "${args[@]}" -package wai -package warp -package http-types -package network -package unix -package servant-server -package tagged dev/MvpMain.hs
+"$GHC" "${args[@]}" -package wai -package warp -package http-types -package network -package unix -package servant-server -package tagged app/AlphaMain.hs
 probe=$(mktemp -d /tmp/mt-identity-probe.XXXXXX)
 trap 'rm -rf "$probe"' EXIT
 cat > "$probe/Forge.hs" <<'HS'

@@ -1,3 +1,11 @@
+## ALPHA-01 — Hosted internal identity extension
+
+Separately composed owner-only passkey BFF trust boundary, hashed ceremony
+state and single-use offline enrollment, scoped hosted session provenance
+and logout. Existing public v1 schema unchanged. See
+[hosted alpha contract](docs/alpha-hosted-identity.md); smaller hosted archive
+and snapshot byte budgets are transport-specific.
+
 ## 1.0.0-review.1 — P0 session lifetime clarification, 29.12.2026
 
 No schema, path, status or DTO change. `login-token.expiresAt` is the effective
