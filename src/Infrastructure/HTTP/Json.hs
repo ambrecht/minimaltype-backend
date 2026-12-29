@@ -1,6 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Infrastructure.HTTP.Json (decodeArchiveRequest) where
+module Infrastructure.HTTP.Json (decodeArchiveRequest, decodeSingleStringField) where
 
 import Core.Error
 import Core.Types
@@ -8,6 +8,7 @@ import Data.Aeson (Value (..), withObject, (.:))
 import Data.Aeson.Decoding (toEitherValue)
 import Data.Aeson.Decoding.ByteString (bsToTokens)
 import qualified Data.Aeson.Decoding.Tokens as JsonToken
+import qualified Data.Aeson.Key as Key
 import qualified Data.Aeson.KeyMap as KM
 import Data.Aeson.Types (Parser, parseEither)
 import qualified Data.ByteString as B
@@ -43,7 +44,19 @@ decodeArchiveRequest body idempotencyHeader
 decodeStrictJson :: B.ByteString -> Either DomainError Value
 decodeStrictJson body = do
   _ <- either (const (Left InvalidUnicode)) Right (TE.decodeUtf8' body)
-  decodeFlatArchiveObject body
+  decodeFlatObject body
+
+-- Login request/redeem are one-field wire objects. Never use a default
+-- decoder that silently discards duplicate keys.
+decodeSingleStringField :: T.Text -> B.ByteString -> Either DomainError T.Text
+decodeSingleStringField expectedKey body = do
+  json <- decodeStrictJson body
+  case json of
+    Object fields
+      | KM.size fields == 1,
+        Just (String value) <- KM.lookup (Key.fromText expectedKey) fields ->
+          Right value
+    _ -> Left InvalidJson
 
 readArchiveFields :: Value -> Parser ArchiveWireFields
 readArchiveFields = withObject "ArchiveRequest" $ \object -> do
@@ -90,9 +103,9 @@ parseCanonicalInstant wireInstant =
 -- Aeson 2.2 removed the old Data.Aeson.Parser API. The public token interface
 -- is available in both approved native and target versions. A default Value
 -- decoder hides duplicate keys; examine decoded keys before inserting them.
--- Archive v1 admits only one bounded flat object with six scalar fields.
-decodeFlatArchiveObject :: B.ByteString -> Either DomainError Value
-decodeFlatArchiveObject body =
+-- Both reviewed transport codecs admit bounded, flat objects with scalar fields.
+decodeFlatObject :: B.ByteString -> Either DomainError Value
+decodeFlatObject body =
   case bsToTokens body of
     JsonToken.TkRecordOpen fields -> readObjectFields KM.empty fields
     _ -> Left InvalidJson

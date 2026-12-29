@@ -2,6 +2,7 @@
 
 module Modules.Identity.Login
   ( LoginInputError (..),
+    IdentityStorageFailure,
     ChallengeDelivery,
     deliveryEmail,
     deliveryToken,

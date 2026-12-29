@@ -5,6 +5,8 @@ The exact BE-D01 [CI run 52562305763](https://github.com/ambrecht/minimaltype-ba
 passed all three jobs, including 43 examples, 300 generated property cases and
 23-table fresh-cluster recovery on the pinned target stack.
 
+**Exact target verification:** [CI 52571232414](https://github.com/ambrecht/minimaltype-backend/actions/runs/52571232414) passed all three jobs for 635deebbadf36ebb8f49b22ab439fc4a7f1e3683. Target GHC 9.10.3: 44 examples, 300 properties, 23-table restore and actual role probes.
+
 **Scope:** isolated database capability for expired login challenges and dormant
 rate-limit keys. This capability is not scheduled or enabled in a hosted service.
 No access-token, identity, account, manuscript, metadata or receipt deletion.
@@ -75,7 +77,7 @@ choosing a maintenance cadence.
   shadowing Hspec's context; renamed to authenticatedContext. Final strict
   compiler and forbidden AccountContext construct probe pass. Ormolu 0.7.2.0,
   shell syntax and 9 schema tests pass.
-- Exact target GHC 9.10.3/Stack LTS24.71 CI remains mandatory on this commit.
+- Exact target GHC 9.10.3/Stack LTS24.71 CI passed on the commit above.
   No HTTP tests or real delivery provider were run in this package.
 
 ## Primary sources actually consulted
@@ -97,7 +99,7 @@ definer privilege and trusted search path semantics.
 | Original integrity/isolation | Actual retained original, active login and rate budget preserved; roles verified. |
 | Errors and effects | No caller-supplied scope; transactional deletion, locked candidates deferred. |
 | API/migration | HTTP contract unchanged; additive 007, nonempty upgrade passes; no actual retention activation. |
-| Executed gates | Local native, role, restore, schema, compile and format pass; target CI pending. |
+| Executed gates | Local native, role, restore, schema, compile and format pass; exact target CI passed. |
 | Privacy/security/regression | Synthetic data only, no mutation of accounts or manuscripts; actual denial probes. |
 | Risks/limits | No scheduling, load evidence, production retention approval, provider or access-token rotation. |
 | Documentation | Historical FOUNDATION labeled, prior exact CI and backlog updated. |

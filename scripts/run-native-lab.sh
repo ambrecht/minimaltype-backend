@@ -27,15 +27,18 @@ if [[ ${1:-} == --target-stack ]]; then
   [[ $compiler_version == 9.10.3 ]] || { echo "Unexpected target compiler: $compiler_version" >&2; exit 1; }
   printf 'Target compiler: %s\n' "$compiler_version"
   "${stack[@]}" build --test --no-run-tests --jobs 4
-  test_command=("${stack[@]}" test --test-arguments '--randomize --seed 731711')
-  restore_seed_command=("${stack[@]}" test --test-arguments '--match "seeds exact original and verified identity for recovery"')
+  test_command=("${stack[@]}" test minimaltype-backend:test:foundation-tests --test-arguments '--randomize --seed 731711')
+  restore_seed_command=("${stack[@]}" test minimaltype-backend:test:foundation-tests --test-arguments '--match "seeds exact original and verified identity for recovery"')
+  identity_http_command=("${stack[@]}" test minimaltype-backend:test:identity-http-tests)
   health_command=("${stack[@]}" exec minimaltype-backend)
 else
   # Build via native package set, no Cabal dependency download required.
-  mkdir -p /tmp/mt-genesis-build/test /tmp/mt-genesis-build/app
+  mkdir -p /tmp/mt-genesis-build/test /tmp/mt-genesis-build/app /tmp/mt-genesis-build/identity-http
   packages=(-package aeson -package crypton -package memory -package uuid -package postgresql-simple -package hspec -package async -package QuickCheck)
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir /tmp/mt-genesis-build/test -Wall -Werror=incomplete-patterns -threaded "${packages[@]}" -L"$T/usr/lib/x86_64-linux-gnu" test/Main.hs -o /tmp/mt-genesis-build/tests
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir /tmp/mt-genesis-build/app -Wall -threaded -package servant-server -package warp -package aeson -L"$T/usr/lib/x86_64-linux-gnu" app/Main.hs -o /tmp/mt-genesis-build/health
+  "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir /tmp/mt-genesis-build/identity-http -Wall -Werror -threaded "${packages[@]}" -package wai -package warp -package http-types -package network -package process -L"$T/usr/lib/x86_64-linux-gnu" test/IdentityHttpLab.hs -o /tmp/mt-genesis-build/identity-http-tests
+  identity_http_command=(/tmp/mt-genesis-build/identity-http-tests)
   test_command=(/tmp/mt-genesis-build/tests "$@" +RTS -N2)
   restore_seed_command=(/tmp/mt-genesis-build/tests --match 'seeds exact original and verified identity for recovery' +RTS -N2)
   health_command=(/tmp/mt-genesis-build/health)
@@ -179,6 +182,7 @@ apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql
 "${psql[@]}" -d mt_genesis_lab -f test/login-security.sql
 "${psql[@]}" -d mt_genesis_lab -f test/identity-maintenance-security.sql
 "${test_command[@]}"
+"${identity_http_command[@]}"
 # The selected real archive/search case resets the lab and populates an exact
 # archive receipt and indexed projection before the recovery drill.
 "${restore_seed_command[@]}"

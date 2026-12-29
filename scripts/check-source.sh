@@ -7,6 +7,7 @@ export LD_LIBRARY_PATH="$T/usr/lib/x86_64-linux-gnu"
 GHC="$T/usr/lib/ghc/bin/ghc"
 args=(-B"$T/usr/lib/ghc/lib" -isrc -fno-code -fforce-recomp -Wall -Werror -package aeson -package crypton -package memory -package uuid -package postgresql-simple -package hspec -package async -package QuickCheck)
 "$GHC" "${args[@]}" test/Main.hs
+"$GHC" "${args[@]}" -package wai -package warp -package http-types -package network -package process test/IdentityHttpLab.hs
 probe=$(mktemp -d /tmp/mt-identity-probe.XXXXXX)
 trap 'rm -rf "$probe"' EXIT
 cat > "$probe/Forge.hs" <<'HS'
