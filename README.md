@@ -24,6 +24,12 @@ The private Servant/WAI transport is exercised by the separate
 The local writing app remains independent. No production data, private
 manuscripts or credentials are included.
 
+## MVP-0 synthetic development instance
+
+[MVP-0 priorities](docs/MVP0_BACKLOG.md) and [MVP-001 start and security instructions](docs/QUALITY_CYCLE_MVP-001.md).
+The separate local-only service is intentionally not the normal executable.
+Do not place its synthetic mailbox or database in a hosted configuration.
+
 ## Reproduction
 
 Use a disposable Debian 13 x86_64 development environment (no system package

@@ -13,4 +13,4 @@ case "$mode" in
   check|inplace) ;;
   *) echo 'Usage: check-haskell-format.sh [check|inplace]' >&2; exit 2 ;;
 esac
-find src app test -type f -name '*.hs' -print0 | sort -z | xargs -0 "$formatter" --mode "$mode"
+find src app test dev -type f -name '*.hs' -print0 | sort -z | xargs -0 "$formatter" --mode "$mode"
