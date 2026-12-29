@@ -6,11 +6,30 @@ T=/tmp/mt-toolchain
 P=$T/usr/lib/postgresql/17/bin
 GHC=$T/usr/lib/ghc/bin/ghc
 export LD_LIBRARY_PATH="$T/usr/lib/x86_64-linux-gnu"
-# Build via native package set, no Cabal dependency download required.
-mkdir -p /tmp/mt-genesis-build/test /tmp/mt-genesis-build/app
-packages=(-package aeson -package crypton -package memory -package uuid -package postgresql-simple -package attoparsec -package hspec -package async -package QuickCheck)
-"$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir /tmp/mt-genesis-build/test -Wall -Werror=incomplete-patterns -threaded "${packages[@]}" -L"$T/usr/lib/x86_64-linux-gnu" test/Main.hs -o /tmp/mt-genesis-build/tests
-"$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir /tmp/mt-genesis-build/app -Wall -threaded -package servant-server -package warp -package aeson -L"$T/usr/lib/x86_64-linux-gnu" app/Main.hs -o /tmp/mt-genesis-build/health
+# Both compiler paths use the same disposable PostgreSQL fixture and test entry point.
+if [[ ${1:-} == --target-stack ]]; then
+  shift
+  if (($#)); then
+    echo 'Target Stack lab uses its fixed complete test sequence.' >&2
+    exit 2
+  fi
+  export STACK_ROOT=/tmp/mt-stack-root
+  stack=(env -u LD_LIBRARY_PATH /tmp/mt-stack-bin/stack --no-system-ghc --install-ghc --lock-file error-on-write)
+  compiler_version=$("${stack[@]}" exec -- ghc --numeric-version)
+  [[ $compiler_version == 9.10.3 ]] || { echo "Unexpected target compiler: $compiler_version" >&2; exit 1; }
+  printf 'Target compiler: %s\n' "$compiler_version"
+  "${stack[@]}" build --test --no-run-tests --jobs 4
+  test_command=("${stack[@]}" test --test-arguments '--randomize --seed 731711')
+  health_command=("${stack[@]}" exec minimaltype-backend)
+else
+  # Build via native package set, no Cabal dependency download required.
+  mkdir -p /tmp/mt-genesis-build/test /tmp/mt-genesis-build/app
+  packages=(-package aeson -package crypton -package memory -package uuid -package postgresql-simple -package attoparsec -package hspec -package async -package QuickCheck)
+  "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir /tmp/mt-genesis-build/test -Wall -Werror=incomplete-patterns -threaded "${packages[@]}" -L"$T/usr/lib/x86_64-linux-gnu" test/Main.hs -o /tmp/mt-genesis-build/tests
+  "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir /tmp/mt-genesis-build/app -Wall -threaded -package servant-server -package warp -package aeson -L"$T/usr/lib/x86_64-linux-gnu" app/Main.hs -o /tmp/mt-genesis-build/health
+  test_command=(/tmp/mt-genesis-build/tests "$@" +RTS -N2)
+  health_command=(/tmp/mt-genesis-build/health)
+fi
 PGDATA=$(mktemp -d /tmp/mt-genesis-lab.XXXXXX)
 cleanup(){ "$P/pg_ctl" -D "$PGDATA" -m immediate -w stop >/dev/null 2>&1 || true; if [[ -n "${health_pid:-}" ]]; then kill "$health_pid" 2>/dev/null || true; fi; rm -rf "$PGDATA"; }
 trap cleanup EXIT
@@ -37,9 +56,9 @@ DO $$ BEGIN IF (SELECT archive_seq FROM genesis.originals WHERE owner_id='fba009
 
 SQL
 "${psql[@]}" -d mt_genesis_lab -f test/fixtures.sql
-/tmp/mt-genesis-build/tests "$@" +RTS -N2
+"${test_command[@]}"
 # Actual loopback-only Servant health request; no private HTTP handlers.
-/tmp/mt-genesis-build/health & health_pid=$!
+"${health_command[@]}" & health_pid=$!
 for _ in {1..50}; do if curl -sf http://127.0.0.1:8787/api/health; then break; fi; sleep .1; done
 printf '\n'
 curl -fsS http://127.0.0.1:8787/api/health | python3 -c 'import json,sys; assert json.load(sys.stdin)=={"status":"ok","mode":"foundation-local-only"}; print("PASS Servant health route")'

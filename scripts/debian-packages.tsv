@@ -156,3 +156,4 @@ postgresql-17	17.12-0+deb13u1	amd64	72443dcedfa0bdfa79dafdf414c18498b89929eeee15
 postgresql-client-17	17.12-0+deb13u1	amd64	53466b127f3f6e95c7a30352db7fcdd7b83d2143a03efbdcd005032b5047aa83	postgresql-client-17_17.12-0+deb13u1_amd64.deb
 postgresql-client-common	278+deb13u1	all	653aa54d32af2656c6513fb9c55307e14c354e940f602335ae74ca02bd38545f	postgresql-client-common_278+deb13u1_all.deb
 postgresql-common	278+deb13u1	all	1dd8ff7b9603e90e8d35949910598c6a25b9b08bfa4da17df311f273b4c86010	postgresql-common_278+deb13u1_all.deb
+ormolu	0.7.2.0-1+b1	amd64	d3253f7b76f4e505a1cdfea5b677cb15780a1fa1e79497bacd97caf8a7307f03	ormolu_0.7.2.0-1+b1_amd64.deb
