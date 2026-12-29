@@ -1,0 +1,2 @@
+packages: .
+-- Runtime reproducibility is pinned by stack.yaml. Debian-native lab builds via scripts/run-native-lab.sh.

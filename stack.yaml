@@ -1,0 +1,4 @@
+resolver: lts-24.71
+packages:
+- .
+# Target reproducible snapshot; the Debian 13 native lab may use separately recorded GHC 9.6.6 packages.

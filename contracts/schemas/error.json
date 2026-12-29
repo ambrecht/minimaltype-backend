@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://minimaltype.invalid/contracts/1/schemas/error.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "error": {
+      "enum": [
+        "unauthenticated",
+        "forbidden",
+        "not_found",
+        "validation_error",
+        "invalid_unicode",
+        "text_too_large",
+        "operation_conflict",
+        "revision_conflict",
+        "session_purged",
+        "session_trashed",
+        "cursor_expired",
+        "rate_limited",
+        "cloud_not_entitled",
+        "temporarily_unavailable"
+      ]
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "retryable": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "error",
+    "requestId",
+    "retryable"
+  ]
+}

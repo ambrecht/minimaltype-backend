@@ -1,0 +1,17 @@
+{
+  "accountId": "fba009a3-bdc3-4675-8217-61c259bca6ee",
+  "epoch": "efab0003-42a5-43c1-8c3d-288d0264cd6d",
+  "highWater": "1842",
+  "afterSequence": "1841",
+  "nextCursor": "synthetic-opaque-cursor",
+  "hasMore": false,
+  "changes": [
+    {
+      "sequence": "1842",
+      "kind": "archived",
+      "sessionId": "c865fd8a-bd76-40bf-88b6-6b790fe90a49",
+      "revisionId": null,
+      "resourceRevision": "1"
+    }
+  ]
+}

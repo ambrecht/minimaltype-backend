@@ -1,0 +1,30 @@
+cabal-version: 3.0
+name: minimaltype-backend
+version: 0.1.0.0
+build-type: Simple
+synopsis: Local-first literary memory backend, isolated Genesis foundation
+
+common warnings
+  default-language: Haskell2010
+  ghc-options: -Wall -Wcompat -Wincomplete-patterns -Werror=incomplete-patterns
+  build-depends: base >=4.18 && <5, aeson >=2.1 && <2.3, bytestring, text >=2.0 && <2.2, time, uuid, crypton, memory, postgresql-simple, attoparsec, scientific, containers
+
+library
+  import: warnings
+  hs-source-dirs: src
+  exposed-modules: Core.Types, Core.Error, Modules.Writing.Domain, Modules.Sync.Domain, Infrastructure.DB.Archive, Infrastructure.HTTP.Json
+
+executable minimaltype-backend
+  import: warnings
+  hs-source-dirs: app
+  main-is: Main.hs
+  build-depends: minimaltype-backend, servant-server, warp, wai, http-types
+  ghc-options: -threaded -rtsopts
+
+test-suite foundation-tests
+  import: warnings
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is: Main.hs
+  build-depends: minimaltype-backend, hspec, async
+  ghc-options: -threaded

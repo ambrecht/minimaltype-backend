@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://minimaltype.invalid/contracts/1/schemas/refine-page.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "revisions": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "$ref": "./refine-revision.json"
+      }
+    },
+    "nextPage": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "revisions",
+    "nextPage"
+  ]
+}
