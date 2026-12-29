@@ -134,12 +134,50 @@ ROLLBACK;
 \echo Baseline reproduced: auth role directly inserted and touched a synthetic session
 SQL
 apply_lab_migration mt_genesis_lab 006_identity_login_challenges.sql
+# Nonempty legacy artifact upgrade: migration 007 itself only adds a capability.
+"${psql[@]}" -d mt_genesis_lab <<'SQL_UPGRADE'
+INSERT INTO genesis.login_challenges
+    (challenge_hash, verified_email_candidate, expires_at)
+VALUES (
+    sha256(convert_to('synthetic pre-maintenance challenge', 'UTF8')),
+    'upgrade@example.invalid', '2026-01-01T00:00:00Z'
+);
+INSERT INTO genesis.login_rate_limits
+    (key_kind, key_digest, window_started_at, request_count)
+VALUES (
+    'caller', sha256(convert_to('synthetic pre-maintenance key', 'UTF8')),
+    '2026-01-01T00:00:00Z', 3
+);
+SQL_UPGRADE
+apply_lab_migration mt_genesis_lab 007_identity_artifact_maintenance.sql
+"${psql[@]}" -d mt_genesis_lab <<'SQL_UPGRADE'
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM genesis.login_challenges
+        WHERE challenge_hash = sha256(convert_to('synthetic pre-maintenance challenge', 'UTF8'))
+          AND verified_email_candidate = 'upgrade@example.invalid'
+          AND expires_at = '2026-01-01T00:00:00Z' AND used_at IS NULL
+    ) OR NOT EXISTS (
+        SELECT 1 FROM genesis.login_rate_limits
+        WHERE key_kind = 'caller'
+          AND key_digest = sha256(convert_to('synthetic pre-maintenance key', 'UTF8'))
+          AND window_started_at = '2026-01-01T00:00:00Z' AND request_count = 3
+    ) THEN
+        RAISE EXCEPTION 'maintenance migration modified preexisting artifacts';
+    END IF;
+END;
+$$;
+\echo PASS nonempty maintenance migration preserves existing challenge and rate key
+SQL_UPGRADE
+"${psql[@]}" -d mt_genesis_lab -c 'CREATE ROLE mt_identity_maintenance LOGIN NOBYPASSRLS IN ROLE genesis_identity_maintenance;'
 assert_lab_migrations_complete mt_genesis_lab
 probe_interrupted_migration
 apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql
 "${psql[@]}" -d mt_genesis_lab -f test/fixtures.sql
 "${psql[@]}" -d mt_genesis_lab -f test/security-definers.sql
 "${psql[@]}" -d mt_genesis_lab -f test/login-security.sql
+"${psql[@]}" -d mt_genesis_lab -f test/identity-maintenance-security.sql
 "${test_command[@]}"
 # The selected real archive/search case resets the lab and populates an exact
 # archive receipt and indexed projection before the recovery drill.

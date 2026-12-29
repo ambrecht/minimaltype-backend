@@ -108,3 +108,63 @@ REVOKE ALL ON FUNCTION public.lab_expire_login_rate_buckets() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.lab_session_expiry(bytea,uuid) TO genesis_auth;
 GRANT EXECUTE ON FUNCTION public.lab_mark_account_deleting(uuid) TO genesis_auth;
 GRANT EXECUTE ON FUNCTION public.lab_expire_login_rate_buckets() TO genesis_auth;
+
+-- Maintenance-specific guarded helpers, synthetic lab only. No account data
+-- or test-only authority is included in the migration.
+GRANT SELECT ON public.lab_marker TO genesis_identity_maintenance;
+CREATE FUNCTION public.lab_seed_old_login_artifacts() RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, genesis, pg_temp
+AS $$
+BEGIN
+    IF current_database() <> 'mt_genesis_lab'
+       OR NOT EXISTS (SELECT 1 FROM public.lab_marker WHERE marker = 'GENESIS_SYNTHETIC_LAB_ONLY') THEN
+        RAISE EXCEPTION 'not disposable synthetic lab';
+    END IF;
+    INSERT INTO genesis.login_challenges (challenge_hash, verified_email_candidate, expires_at)
+    SELECT sha256(convert_to('old-challenge-' || n::text, 'UTF8')),
+           'expired@example.invalid', clock_timestamp() - interval '2 hours'
+    FROM generate_series(1, 130) AS series(n);
+
+    INSERT INTO genesis.login_rate_limits (key_kind, key_digest, window_started_at, request_count)
+    SELECT 'caller', sha256(convert_to('old-rate-' || n::text, 'UTF8')),
+           clock_timestamp() - interval '25 hours', 1
+    FROM generate_series(1, 130) AS series(n);
+
+    INSERT INTO genesis.login_challenges (challenge_hash, verified_email_candidate, expires_at)
+    VALUES (
+        sha256(convert_to('recently-expired', 'UTF8')),
+        'recent@example.invalid', clock_timestamp() - interval '30 minutes'
+    );
+    INSERT INTO genesis.login_rate_limits (key_kind, key_digest, window_started_at, request_count)
+    VALUES (
+        'caller', sha256(convert_to('recently-expired-rate', 'UTF8')),
+        clock_timestamp() - interval '23 hours', 1
+    );
+END;
+$$;
+REVOKE ALL ON FUNCTION public.lab_seed_old_login_artifacts() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.lab_seed_old_login_artifacts() TO genesis_auth;
+CREATE FUNCTION public.lab_lock_old_login_artifacts() RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, genesis, pg_temp
+AS $$
+BEGIN
+    IF current_database() <> 'mt_genesis_lab'
+       OR NOT EXISTS (SELECT 1 FROM public.lab_marker WHERE marker = 'GENESIS_SYNTHETIC_LAB_ONLY') THEN
+        RAISE EXCEPTION 'not disposable synthetic lab';
+    END IF;
+    PERFORM challenge_hash
+    FROM genesis.login_challenges
+    WHERE challenge_hash = sha256(convert_to('old-challenge-1', 'UTF8'))
+    FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'missing synthetic challenge lock target'; END IF;
+    PERFORM key_digest
+    FROM genesis.login_rate_limits
+    WHERE key_kind = 'caller' AND key_digest = sha256(convert_to('old-rate-1', 'UTF8'))
+    FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'missing synthetic rate lock target'; END IF;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.lab_lock_old_login_artifacts() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.lab_lock_old_login_artifacts() TO genesis_auth;

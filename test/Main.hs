@@ -73,6 +73,21 @@ withAuthLab action =
         then action connection
         else fail "not synthetic auth lab"
 
+withMaintenanceLab :: (Connection -> IO a) -> IO a
+withMaintenanceLab action =
+  bracket
+    (connectPostgreSQL "host=127.0.0.1 port=58717 dbname=mt_genesis_lab user=mt_identity_maintenance sslmode=disable connect_timeout=3")
+    close
+    $ \connection -> do
+      marker <- query_ connection "SELECT current_database(), current_user, marker FROM public.lab_marker" :: IO [(T.Text, T.Text, T.Text)]
+      if marker == [("mt_genesis_lab", "mt_identity_maintenance", "GENESIS_SYNTHETIC_LAB_ONLY")]
+        then action connection
+        else fail "not synthetic maintenance lab"
+
+pruneLoginArtifacts :: IO [(Int64, Int64)]
+pruneLoginArtifacts = withMaintenanceLab $ \connection ->
+  query_ connection "SELECT deleted_challenges, deleted_rate_keys FROM genesis.prune_expired_login_artifacts()"
+
 expectJust :: Maybe a -> IO a
 expectJust Nothing = expectationFailure "expected synthetic identity result" >> fail "identity result absent"
 expectJust (Just value) = pure value
@@ -210,6 +225,35 @@ main = do
         all ((<= 16384) . B.length . TE.encodeUtf8) chunks `shouldBe` True
     before_ (withLab $ \connection -> do _ <- query_ connection "SELECT public.lab_reset()::text" :: IO [Only T.Text]; pure ()) $
       describe "synthetic verified-email challenge and session issuance" $ do
+        it "prunes bounded expired batches without blocking on locked rows or affecting active identity" $ do
+          secret <- syntheticRateSecret
+          activeDelivery <- issueSyntheticChallenge secret "synthetic-active" "active@example.invalid"
+          withAuthLab $ \authConnection -> do
+            _ <- query_ authConnection "SELECT public.lab_seed_old_login_artifacts()::text" :: IO [Only T.Text]
+            withTransaction authConnection $ do
+              _ <- query_ authConnection "SELECT public.lab_lock_old_login_artifacts()::text" :: IO [Only T.Text]
+              timeout 3000000 pruneLoginArtifacts `shouldReturn` Just [(128, 128)]
+              timeout 3000000 pruneLoginArtifacts `shouldReturn` Just [(1, 1)]
+          pruneLoginArtifacts `shouldReturn` [(1, 1)]
+          pruneLoginArtifacts `shouldReturn` [(0, 0)]
+          grant <- redeemSyntheticChallenge activeDelivery >>= expectJust
+          withAuthLab $ \authConnection -> do
+            forM_ [1 .. 4 :: Int] $ \_ -> do
+              admitted <- requestMagicLink authConnection secret "synthetic-active" "active@example.invalid"
+              _ <- expectRight admitted >>= expectJust
+              pure ()
+            denied <- requestMagicLink authConnection secret "synthetic-active" "active@example.invalid"
+            case denied of
+              Right Nothing -> pure ()
+              _ -> expectationFailure "cleanup must not reset the active address rate limit"
+            authenticatedContext <- authenticate authConnection (grantAccessToken grant) >>= expectJust
+            accountId authenticatedContext `shouldBe` grantAccount grant
+          withAuthLab $ \authConnection -> do
+            retainedContext <- authenticate authConnection (T.replicate 64 "C") >>= expectJust
+            withLab $ \appConnection ->
+              loadOriginal appConnection retainedContext (accountId retainedContext) (arSession (req 5200 5200 "retained"))
+                `shouldReturn` Right (Just "retained after entitlement")
+
         it "creates a verified identity without merging a legacy email, stores only the token fingerprint, and rejects replay" $ do
           secret <- syntheticRateSecret
           delivery <- issueSyntheticChallenge secret "synthetic-caller-A" "writer@EXAMPLE.INVALID"

@@ -1,6 +1,8 @@
 # BE-D01 — Verified identity and controlled session issuance
 
 **Base:** `139ec2075d0734de97efa07568f942164b3a42a5` (CQ-006).
+**Exact target verification:** [CI 52562305763](https://github.com/ambrecht/minimaltype-backend/actions/runs/52562305763) passed all three jobs for cd852a931d7fae6fffa28ff62040a9823272a58d. Target GHC 9.10.3: 43 examples, 300 properties, 23-table restore and actual role probes.
+
 **Scope:** isolated Haskell/PostgreSQL identity lifecycle, no public API or
 delivery provider. CQ-006 exact target CI [52560161083](https://github.com/ambrecht/minimaltype-backend/actions/runs/52560161083)
 passed all three jobs, including actual target migration and restore of 22 tables.
@@ -83,8 +85,7 @@ Local GHC 9.6.6, PostgreSQL 17.12, Ormolu 0.7.2.0, immutable migration manifest.
   probe, `scripts/check-haskell-format.sh check`, nine JSON schema tests,
   loopback health pass. No HTTP identity test, provider integration, latency
   benchmark, real account or physical-device validation claimed.
-- Target GHC 9.10.3/Stack LTS24.71 CI required on the exact new commit; the
-  previous CQ-006 success is not a substitute.
+- Target GHC 9.10.3/Stack LTS24.71 CI passed on the exact BE-D01 commit above.
 
 ## Primary references consulted
 
@@ -108,7 +109,7 @@ Local GHC 9.6.6, PostgreSQL 17.12, Ormolu 0.7.2.0, immutable migration manifest.
 | Original integrity/isolation/local flow | Existing native suite and restore pass; no frontend change. |
 | Errors/effects | Invalid challenges fail closed, real collision rolls back, no raw token logging. |
 | API/migration | No changed wire contract; add migration 006, earlier five immutable. |
-| Executed gates | Local strict, format, schema, native/database tests; target CI pending. |
+| Executed gates | Local strict, format, schema, native/database tests; exact target CI passed. |
 | Security/privacy | Actual roles, two accounts, concurrent rejection, no real data. |
 | Limitations | HTTP/provider/cleanup/session renewal/release remain open as above. |
 | Documentation | This report and prioritized backlog. |

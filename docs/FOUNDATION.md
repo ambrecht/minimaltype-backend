@@ -1,4 +1,8 @@
-# Foundation verification — 29 December 2026
+# Initial foundation verification — historical baseline, 29 December 2026
+
+> Historical initial 18-test development baseline, not the current project status.
+> For current verified identity and restore evidence see [BE-D01](QUALITY_CYCLE_BE-D01.md)
+> and [BE-D02](QUALITY_CYCLE_BE-D02.md).
 
 This experimental foundation contains an isolated Haskell domain, strict archive JSON parser, PostgreSQL archive/receipt service and internal contiguous pull-window service. The Servant executable exposes **only** `/api/health`, bound to loopback. No private HTTP route is wired: the actual identity verifier, revocation-in-transaction check, opaque cursor/epoch implementation, full snapshot and cloud adapter persistence are separate release gates. Do not deploy this executable as a product or attach it to a real account/database.
 
