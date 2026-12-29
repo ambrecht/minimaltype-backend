@@ -63,7 +63,50 @@ SQL
 DO $$ BEGIN IF (SELECT archive_seq FROM genesis.originals WHERE owner_id='fba009a3-bdc3-4675-8217-61c259bca6ed') IS DISTINCT FROM 1 THEN RAISE EXCEPTION 'archive migration lost reference'; END IF; END $$;
 
 SQL
+# Historical ownership is captured before the additive hardening migration.
+"${psql[@]}" -d mt_genesis_lab -c "SELECT p.proname, r.rolsuper FROM pg_proc p JOIN pg_roles r ON r.oid=p.proowner WHERE p.oid IN ('genesis.context_token_valid(bytea)'::regprocedure,'genesis.revoke_token(bytea)'::regprocedure)"
+# Nonempty identity upgrade: verify the existing account, immutable original and
+# a synthetic credential are unchanged by transfer of function ownership.
+"${psql[@]}" -d mt_genesis_lab <<'SQL'
+INSERT INTO genesis.auth_sessions (
+    token_hash, owner_id, family_id, created_at, expires_at, last_seen_at
+) VALUES (
+    sha256(convert_to(repeat('Z', 64), 'UTF8')),
+    'fba009a3-bdc3-4675-8217-61c259bca6ed',
+    '00000000-0000-4000-8000-000000005200',
+    '2026-01-01T00:00:00Z', '2030-01-01T00:00:00Z', '2026-01-01T00:00:00Z'
+);
+SQL
+"${psql[@]}" -d mt_genesis_lab -f migrations/005_identity_definer_ownership.sql
+"${psql[@]}" -d mt_genesis_lab <<'SQL'
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM genesis.auth_sessions
+        WHERE owner_id = 'fba009a3-bdc3-4675-8217-61c259bca6ed'
+          AND token_hash = sha256(convert_to(repeat('Z', 64), 'UTF8'))
+          AND family_id = '00000000-0000-4000-8000-000000005200'
+          AND created_at = '2026-01-01T00:00:00Z'
+          AND expires_at = '2030-01-01T00:00:00Z'
+          AND last_seen_at = '2026-01-01T00:00:00Z'
+          AND revoked_at IS NULL
+    ) OR NOT EXISTS (
+        SELECT 1
+        FROM genesis.originals
+        WHERE owner_id = 'fba009a3-bdc3-4675-8217-61c259bca6ed'
+          AND session_id = '00000000-0000-4000-8000-000000005200'
+          AND archive_seq = 1
+          AND original_utf8 = convert_to('retained after entitlement', 'UTF8')
+    ) THEN
+        RAISE EXCEPTION 'identity definer migration changed retained data';
+    END IF;
+END;
+$$;
+\echo PASS identity definer migration preserves existing synthetic credential and original
+SQL
 "${psql[@]}" -d mt_genesis_lab -f test/fixtures.sql
+"${psql[@]}" -d mt_genesis_lab -f test/security-definers.sql
 "${test_command[@]}"
 # Actual loopback-only Servant health request; no private HTTP handlers.
 "${health_command[@]}" & health_pid=$!
