@@ -75,7 +75,14 @@ claimNextPendingJob connection owner = do
   rows <-
     query
       connection
-      "SELECT session_id,attempts FROM genesis.search_jobs WHERE owner_id=? AND state='pending' AND next_attempt_at<=clock_timestamp() ORDER BY next_attempt_at,session_id FOR UPDATE SKIP LOCKED LIMIT 1"
+      "SELECT session_id, attempts \
+      \FROM genesis.search_jobs \
+      \WHERE owner_id = ? \
+      \  AND state = 'pending' \
+      \  AND next_attempt_at <= clock_timestamp() \
+      \ORDER BY next_attempt_at, session_id \
+      \FOR UPDATE SKIP LOCKED \
+      \LIMIT 1"
       (Only owner) ::
       IO [(UUID, Int)]
   case rows of
@@ -88,7 +95,9 @@ loadProjectionSource connection owner session = do
   rows <-
     query
       connection
-      "SELECT original_utf8 FROM genesis.originals WHERE owner_id=? AND session_id=?"
+      "SELECT original_utf8 \
+      \FROM genesis.originals \
+      \WHERE owner_id = ? AND session_id = ?"
       (owner, session) ::
       IO [Only (Binary B.ByteString)]
   pure $ case rows of
@@ -115,12 +124,17 @@ persistSearchProjection connection owner session text = do
   _ <-
     execute
       connection
-      "INSERT INTO genesis.search_projection(owner_id,session_id,projection_version,text_for_search) VALUES(?,?,1,?) ON CONFLICT(owner_id,session_id) DO NOTHING"
+      "INSERT INTO genesis.search_projection ( \
+      \  owner_id, session_id, projection_version, text_for_search \
+      \) VALUES (?, ?, 1, ?) \
+      \ON CONFLICT (owner_id, session_id) DO NOTHING"
       (owner, session, text)
   existing <-
     query
       connection
-      "SELECT text_for_search FROM genesis.search_projection WHERE owner_id=? AND session_id=?"
+      "SELECT text_for_search \
+      \FROM genesis.search_projection \
+      \WHERE owner_id = ? AND session_id = ?"
       (owner, session) ::
       IO [Only T.Text]
   unless (existing == [Only text]) (throwIO ProjectionMismatch)
@@ -131,7 +145,8 @@ indexProjectionChunks connection owner session text =
     _ <-
       execute
         connection
-        "INSERT INTO genesis.search_chunks(owner_id,session_id,chunk_no,text_for_search) VALUES(?,?,?,?)"
+        "INSERT INTO genesis.search_chunks (owner_id, session_id, chunk_no, text_for_search) \
+        \VALUES (?, ?, ?, ?)"
         (owner, session, chunkNo, chunk)
     pure ()
 
@@ -140,7 +155,9 @@ markProjectionIndexed connection owner job = do
   _ <-
     execute
       connection
-      "UPDATE genesis.search_jobs SET state='indexed',last_error=NULL WHERE owner_id=? AND session_id=?"
+      "UPDATE genesis.search_jobs \
+      \SET state = 'indexed', last_error = NULL \
+      \WHERE owner_id = ? AND session_id = ?"
       (owner, jobSession job)
   pure Indexed
 
@@ -154,7 +171,10 @@ recordProjectionFailure connection owner job = do
   _ <-
     execute
       connection
-      "UPDATE genesis.search_jobs SET state=?,attempts=?,last_error='projection_failed',next_attempt_at=clock_timestamp()+make_interval(secs=>?) WHERE owner_id=? AND session_id=?"
+      "UPDATE genesis.search_jobs \
+      \SET state = ?, attempts = ?, last_error = 'projection_failed', \
+      \    next_attempt_at = clock_timestamp() + make_interval(secs => ?) \
+      \WHERE owner_id = ? AND session_id = ?"
       (state, attempt, retrySeconds, owner, jobSession job)
   pure (if exhausted then PermanentFailure else RetryScheduled)
 
@@ -163,6 +183,8 @@ markInvalidOriginal connection owner job = do
   _ <-
     execute
       connection
-      "UPDATE genesis.search_jobs SET state='failed',last_error='invalid_original' WHERE owner_id=? AND session_id=?"
+      "UPDATE genesis.search_jobs \
+      \SET state = 'failed', last_error = 'invalid_original' \
+      \WHERE owner_id = ? AND session_id = ?"
       (owner, jobSession job)
   pure PermanentFailure

@@ -1,6 +1,13 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Infrastructure.DB.Transaction (LockMode (..), ownerContext, assertAccount, reject, asResult) where
+module Infrastructure.DB.Transaction
+  ( LockMode (..),
+    ownerContext,
+    assertAccount,
+    reject,
+    asResult,
+  )
+where
 
 import Control.Exception (Exception, throwIO, try)
 import Control.Monad (unless)
@@ -23,22 +30,52 @@ instance Exception Rejected
 reject :: DomainError -> IO a
 reject = throwIO . Rejected
 
+-- Only explicit domain rejections become values. Unexpected storage errors
+-- and asynchronous cancellation are not silently converted to success.
 asResult :: IO a -> IO (Either DomainError a)
-asResult act = do r <- try act; pure $ case r of Left (Rejected e) -> Left e; Right a -> Right a
+asResult operation = do
+  result <- try operation
+  pure $ case result of
+    Left (Rejected domainError) -> Left domainError
+    Right value -> Right value
 
 ownerContext :: Connection -> AccountContext -> IO UUID
-ownerContext c ctx = do
-  let owner = accountUUID (accountId ctx)
-  _ <- query c "SELECT set_config('app.owner_id', ?, true)" (Only (UUID.toText owner)) :: IO [Only T.Text]
+ownerContext connection accountContext = do
+  let owner = accountUUID (accountId accountContext)
+  _ <-
+    query
+      connection
+      "SELECT set_config('app.owner_id', ?, true)"
+      (Only (UUID.toText owner)) ::
+      IO [Only T.Text]
   pure owner
 
+-- Caller must already be inside the transaction and have set owner context
+-- on this same connection. Shared readers coexist; all writers and revocation
+-- use the owner lock order.
 assertAccount :: Connection -> AccountContext -> UUID -> Capability -> LockMode -> IO Int64
-assertAccount c ctx owner capability lockMode = do
-  -- A shared row lock does not serialize concurrent read/pull requests.
-  -- Revocation/deletion owner lock and all writers conflict with shared lock.
-  rows <- query c (case lockMode of ExclusiveWrite -> "SELECT sync_seq,state FROM genesis.accounts WHERE owner_id=? FOR UPDATE"; SharedRead -> "SELECT sync_seq,state FROM genesis.accounts WHERE owner_id=? FOR SHARE") (Only owner) :: IO [(Int64, T.Text)]
-  n <- case rows of [(seqNo, "active")] -> pure seqNo; _ -> reject AccountUnavailable
-  valid <- revalidateContext c ctx
-  unless valid (reject InvalidCredential)
-  requireCapability c owner capability >>= either reject pure
-  pure n
+assertAccount connection accountContext owner capability lockMode = do
+  currentSequence <- lockActiveAccount connection owner lockMode
+  credentialValid <- revalidateContext connection accountContext
+  unless credentialValid (reject InvalidCredential)
+  requireCapability connection owner capability >>= either reject pure
+  pure currentSequence
+
+lockActiveAccount :: Connection -> UUID -> LockMode -> IO Int64
+lockActiveAccount connection owner lockMode = do
+  let statement =
+        case lockMode of
+          ExclusiveWrite ->
+            "SELECT sync_seq, state \
+            \FROM genesis.accounts \
+            \WHERE owner_id = ? \
+            \FOR UPDATE"
+          SharedRead ->
+            "SELECT sync_seq, state \
+            \FROM genesis.accounts \
+            \WHERE owner_id = ? \
+            \FOR SHARE"
+  accounts <- query connection statement (Only owner) :: IO [(Int64, T.Text)]
+  case accounts of
+    [(currentSequence, "active")] -> pure currentSequence
+    _ -> reject AccountUnavailable

@@ -129,6 +129,44 @@ main = do
         (originalText <$> mkOriginal " \r\n\0 ") `shouldBe` Right " \r\n\0 "
       it "keeps NUL only out of derived search projection" $ do
         o <- expectRight (mkOriginal fixtureText); T.any (== '\0') (originalText o) `shouldBe` True; T.any (== '\0') (searchProjection o) `shouldBe` False
+    describe "explicit wire validation and cursor invariants" $ do
+      it "rejects a non-canonical timestamp and a mismatched idempotency header with the same error categories" $ do
+        originalWire <- B.readFile "contracts/fixtures/archive-request.json"
+        let timestampPrefix = "2026-12-29T13:24:00.000Z"
+            (beforeTimestamp, fromTimestamp) = BC.breakSubstring timestampPrefix originalWire
+            malformedTimestamp =
+              beforeTimestamp <> "2026-12-29T13:24:00Z" <> B.drop (B.length timestampPrefix) fromTimestamp
+            rejection result = either Just (const Nothing) result
+        B.null fromTimestamp `shouldBe` False
+        rejection (decodeArchiveRequest malformedTimestamp opText) `shouldBe` Just InvalidTimestamp
+        rejection (decodeArchiveRequest originalWire "wrong") `shouldBe` Just InvalidJson
+      it "rejects noncontiguous, receding, oversized and inconsistent windows without an advance" $ do
+        let session = arSession (req 1 1 "window fixture")
+            invalidWindows =
+              [ Window (-1) 0 [] True,
+                Window 2 1 [] False,
+                Window 0 2 [Change 2 session] False,
+                Window 0 2 [Change 1 session, Change 1 session] True,
+                Window 0 1 [] True,
+                Window 0 2 [Change 1 session] False,
+                Window 0 501 [Change n session | n <- [1 .. 501]] False,
+                Window maxBound maxBound [Change minBound session] False
+              ]
+        forM_ invalidWindows $ \window -> do
+          validateWindow window `shouldBe` False
+          nextPosition window `shouldBe` Nothing
+      it "accepts the final Int64 sequence without overflow" $ do
+        let session = arSession (req 1 1 "window fixture")
+            finalWindow = Window (maxBound - 1) maxBound [Change maxBound session] False
+        validateWindow finalWindow `shouldBe` True
+        nextPosition finalWindow `shouldBe` Just maxBound
+      prop "a contiguous bounded window advances to its exact last change" $
+        QC.forAll (QC.choose (0, 100000 :: Int64)) $ \startSequence ->
+          QC.forAll (QC.choose (0, 500 :: Int)) $ \size ->
+            let session = arSession (req 1 1 "window fixture")
+                finalSequence = startSequence + fromIntegral size
+                window = Window startSequence finalSequence [Change n session | n <- [startSequence + 1 .. finalSequence]] False
+             in validateWindow window && nextPosition window == Just finalSequence
     describe "property-based original and projection invariants" $ do
       prop "valid scalar strings preserve exact bytes and UTF16 size" $ QC.forAll (QC.listOf1 (QC.arbitrary `QC.suchThat` (\x -> let n = ord x in n < 0xd800 || n > 0xdfff))) $ \xs ->
         let t = T.pack xs; expected = sum [if ord x > 0xffff then 2 else 1 | x <- xs]
@@ -205,10 +243,13 @@ main = do
       it "100 duplicate operations through ten simultaneous connections save exactly once" $ do
         let a = req 1110 1110 "duplicate concurrency"
         batches <- mapConcurrently (\_ -> withLab $ \c -> replicateM 10 (archiveSession c ctxA accountA a >>= expectRight)) [1 .. 10 :: Int]
-        let rs = concat batches
-        length (filter createdNew rs) `shouldBe` 1
-        length (rs) `shouldBe` 100
-        map archiveReceipt rs `shouldBe` replicate 100 (archiveReceipt (head rs))
+        let results = concat batches
+        length (filter createdNew results) `shouldBe` 1
+        length results `shouldBe` 100
+        case results of
+          [] -> expectationFailure "expected committed archive receipts"
+          firstResult : _ ->
+            map archiveReceipt results `shouldBe` replicate 100 (archiveReceipt firstResult)
       it "100 distinct IDs with identical text all append exactly once" $ do
         batches <- mapConcurrently (\k -> withLab $ \c -> mapM (\n -> archiveSession c ctxA accountA (req n n "same exact content") >>= expectRight) [2000 + 10 * k .. 2009 + 10 * k]) [0 .. 9 :: Int]
         length (filter createdNew (concat batches)) `shouldBe` 100

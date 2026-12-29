@@ -34,10 +34,10 @@ mkOperationId :: Text -> Maybe OperationId
 mkOperationId = fmap OperationId . UUID.fromText
 
 accountUUID :: AccountId -> UUID
-accountUUID (AccountId x) = x
+accountUUID (AccountId identifier) = identifier
 
 sessionUUID :: SessionId -> UUID
-sessionUUID (SessionId x) = x
+sessionUUID (SessionId identifier) = identifier
 
 operationUUID :: OperationId -> UUID
-operationUUID (OperationId x) = x
+operationUUID (OperationId identifier) = identifier

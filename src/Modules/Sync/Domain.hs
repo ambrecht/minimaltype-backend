@@ -2,19 +2,47 @@ module Modules.Sync.Domain (Change (..), Window (..), validateWindow, nextPositi
 
 import Core.Types (SessionId)
 import Data.Int (Int64)
+import Data.List (foldl')
 
-data Change = Change {sequenceNumber :: Int64, changeSession :: SessionId} deriving (Eq, Show)
+data Change = Change
+  { sequenceNumber :: Int64,
+    changeSession :: SessionId
+  }
+  deriving (Eq, Show)
 
-data Window = Window {afterSequence :: Int64, highWater :: Int64, changes :: [Change], hasMore :: Bool} deriving (Eq, Show)
+data Window = Window
+  { afterSequence :: Int64,
+    highWater :: Int64,
+    changes :: [Change],
+    hasMore :: Bool
+  }
+  deriving (Eq, Show)
 
 validateWindow :: Window -> Bool
-validateWindow (Window a h cs more) = a >= 0 && h >= a && length cs <= 500 && contiguous a cs && end <= h && more == (end < h) && (not more || not (null cs))
+validateWindow window
+  | afterSequence window < 0 = False
+  | highWater window < afterSequence window = False
+  | length (changes window) > 500 = False
+  | not (isContiguous (afterSequence window) (changes window)) = False
+  | finalSequence > highWater window = False
+  | hasMore window /= (finalSequence < highWater window) = False
+  | hasMore window && null (changes window) = False
+  | otherwise = True
   where
-    end = foldl (\_ c -> sequenceNumber c) a cs
-    contiguous _ [] = True
-    contiguous p (c : rest) = p < maxBound && sequenceNumber c == p + 1 && contiguous (sequenceNumber c) rest
+    finalSequence = lastSequenceInWindow window
+
+isContiguous :: Int64 -> [Change] -> Bool
+isContiguous _ [] = True
+isContiguous previousSequence (change : remaining) =
+  previousSequence < maxBound
+    && sequenceNumber change == previousSequence + 1
+    && isContiguous (sequenceNumber change) remaining
+
+lastSequenceInWindow :: Window -> Int64
+lastSequenceInWindow window =
+  foldl' (\_ change -> sequenceNumber change) (afterSequence window) (changes window)
 
 nextPosition :: Window -> Maybe Int64
-nextPosition w
-  | validateWindow w = Just (foldl (\_ c -> sequenceNumber c) (afterSequence w) (changes w))
+nextPosition window
+  | validateWindow window = Just (lastSequenceInWindow window)
   | otherwise = Nothing

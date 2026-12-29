@@ -27,23 +27,33 @@ import Data.Time (UTCTime)
 data Original = Original T.Text B.ByteString Int deriving (Eq)
 
 mkOriginal :: T.Text -> Either DomainError Original
-mkOriginal t
-  | T.null t = Left EmptyOriginal
-  | T.any (\c -> let n = ord c in n >= 0xd800 && n <= 0xdfff) t = Left InvalidUnicode
-  | units > 2000000 || B.length bytes > 6000000 = Left OriginalTooLarge
-  | otherwise = Right (Original t bytes units)
+mkOriginal text
+  | T.null text = Left EmptyOriginal
+  | T.any isSurrogateCodePoint text = Left InvalidUnicode
+  | codeUnits > 2000000 = Left OriginalTooLarge
+  | B.length exactBytes > 6000000 = Left OriginalTooLarge
+  | otherwise = Right (Original text exactBytes codeUnits)
   where
-    units = T.foldl' (\n c -> n + if ord c > 0xffff then 2 else 1) 0 t
-    bytes = TE.encodeUtf8 t
+    codeUnits = T.foldl' countUtf16CodeUnit 0 text
+    exactBytes = TE.encodeUtf8 text
+
+isSurrogateCodePoint :: Char -> Bool
+isSurrogateCodePoint character =
+  let codePoint = ord character
+   in codePoint >= 0xd800 && codePoint <= 0xdfff
+
+countUtf16CodeUnit :: Int -> Char -> Int
+countUtf16CodeUnit total character =
+  total + if ord character > 0xffff then 2 else 1
 
 originalText :: Original -> T.Text
-originalText (Original t _ _) = t
+originalText (Original text _ _) = text
 
 originalBytes :: Original -> B.ByteString
-originalBytes (Original _ b _) = b
+originalBytes (Original _ exactBytes _) = exactBytes
 
 utf16Units :: Original -> Int
-utf16Units (Original _ _ n) = n
+utf16Units (Original _ _ codeUnits) = codeUnits
 
 originalDigest :: Original -> T.Text
 originalDigest = T.pack . show . (hash :: B.ByteString -> Digest SHA256) . originalBytes
@@ -51,11 +61,25 @@ originalDigest = T.pack . show . (hash :: B.ByteString -> Digest SHA256) . origi
 searchProjection :: Original -> T.Text
 searchProjection = T.map (\c -> if c == '\0' then '\xfffd' else c) . originalText
 
-data ArchiveRequest = ArchiveRequest {arSession :: SessionId, arOperation :: OperationId, arOriginal :: Original, arStarted :: Maybe UTCTime, arCompleted :: UTCTime}
+data ArchiveRequest = ArchiveRequest
+  { arSession :: SessionId,
+    arOperation :: OperationId,
+    arOriginal :: Original,
+    arStarted :: Maybe UTCTime,
+    arCompleted :: UTCTime
+  }
 
 validateRequest :: ArchiveRequest -> Either DomainError ArchiveRequest
-validateRequest r
-  | maybe False (> arCompleted r) (arStarted r) = Left InvalidTimestamp
-  | otherwise = Right r
+validateRequest request
+  | maybe False (> arCompleted request) (arStarted request) = Left InvalidTimestamp
+  | otherwise = Right request
 
-data ArchiveReceipt = ArchiveReceipt {receiptAccount :: AccountId, receiptSession :: SessionId, receiptOperation :: OperationId, receiptDigest :: T.Text, receiptCompleted :: UTCTime, receiptSequence :: Int64} deriving (Eq, Show)
+data ArchiveReceipt = ArchiveReceipt
+  { receiptAccount :: AccountId,
+    receiptSession :: SessionId,
+    receiptOperation :: OperationId,
+    receiptDigest :: T.Text,
+    receiptCompleted :: UTCTime,
+    receiptSequence :: Int64
+  }
+  deriving (Eq, Show)

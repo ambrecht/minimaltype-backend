@@ -13,7 +13,15 @@ import Servant (Get, JSON, Proxy (..), Server, serve, (:>))
 type Health = "api" :> "health" :> Get '[JSON] Value
 
 health :: Server Health
-health = pure (object ["status" .= ("ok" :: String), "mode" .= ("foundation-local-only" :: String)])
+health =
+  pure $
+    object
+      [ "status" .= ("ok" :: String),
+        "mode" .= ("foundation-local-only" :: String)
+      ]
 
 main :: IO ()
-main = runSettings (setHost "127.0.0.1" (setPort 8787 defaultSettings)) (serve (Proxy :: Proxy Health) health)
+main =
+  runSettings
+    (setHost "127.0.0.1" (setPort 8787 defaultSettings))
+    (serve (Proxy :: Proxy Health) health)

@@ -57,20 +57,20 @@ archiveSession ::
 archiveSession connection context expectedAccount request
   | accountId context /= expectedAccount = pure (Left WrongAccount)
   | otherwise = asResult $ withTransaction connection $ do
-      validated <- either reject pure (validateRequest request)
+      validatedRequest <- either reject pure (validateRequest request)
       owner <- ownerContext connection context
       previousSequence <- assertAccount connection context owner ArchiveSession ExclusiveWrite
-      rejectDeletedOrTrashedSession connection owner validated
-      existingReceipt <- findOperationReceipt connection owner (arOperation validated)
-      existingOriginal <- findOriginal connection owner (arSession validated)
+      rejectDeletedOrTrashedSession connection owner validatedRequest
+      existingReceipt <- findOperationReceipt connection owner (arOperation validatedRequest)
+      existingOriginal <- findOriginal connection owner (arSession validatedRequest)
       case (existingReceipt, existingOriginal) of
         (Just receipt, Just original) ->
-          replayVerifiedOperation expectedAccount validated receipt original
+          replayVerifiedOperation expectedAccount validatedRequest receipt original
         (Just _, Nothing) -> reject OperationConflict
         (Nothing, Just original) ->
-          acknowledgeExistingOriginal connection expectedAccount owner validated original
+          acknowledgeExistingOriginal connection expectedAccount owner validatedRequest original
         (Nothing, Nothing) ->
-          archiveNewOriginal connection expectedAccount owner validated previousSequence
+          archiveNewOriginal connection expectedAccount owner validatedRequest previousSequence
 
 rejectDeletedOrTrashedSession :: Connection -> UUID -> ArchiveRequest -> IO ()
 rejectDeletedOrTrashedSession connection owner request = do
@@ -79,14 +79,22 @@ rejectDeletedOrTrashedSession connection owner request = do
   tombstone <-
     query
       connection
-      "SELECT EXISTS(SELECT 1 FROM genesis.purged_sessions WHERE owner_id=? AND session_id=?) OR EXISTS(SELECT 1 FROM genesis.purged_operations WHERE owner_id=? AND operation_id=?)"
+      "SELECT EXISTS ( \
+      \  SELECT 1 FROM genesis.purged_sessions \
+      \  WHERE owner_id = ? AND session_id = ? \
+      \) OR EXISTS ( \
+      \  SELECT 1 FROM genesis.purged_operations \
+      \  WHERE owner_id = ? AND operation_id = ? \
+      \)"
       (owner, session, owner, operation) ::
       IO [Only Bool]
   when (tombstone == [Only True]) (reject SessionPurged)
   lifecycle <-
     query
       connection
-      "SELECT trashed_at FROM genesis.session_state WHERE owner_id=? AND session_id=?"
+      "SELECT trashed_at \
+      \FROM genesis.session_state \
+      \WHERE owner_id = ? AND session_id = ?"
       (owner, session) ::
       IO [Only (Maybe UTCTime)]
   case lifecycle of
@@ -100,7 +108,9 @@ findOperationReceipt connection owner operation = do
   rows <-
     query
       connection
-      "SELECT session_id,request_sha256,change_seq,kind FROM genesis.operation_receipts WHERE owner_id=? AND operation_id=?"
+      "SELECT session_id, request_sha256, change_seq, kind \
+      \FROM genesis.operation_receipts \
+      \WHERE owner_id = ? AND operation_id = ?"
       (owner, operationUUID operation) ::
       IO [(UUID, Binary B.ByteString, Int64, T.Text)]
   case rows of
@@ -114,7 +124,9 @@ findOriginal connection owner session = do
   rows <-
     query
       connection
-      "SELECT original_utf8,started_at,completed_at,schema_version,archive_seq FROM genesis.originals WHERE owner_id=? AND session_id=?"
+      "SELECT original_utf8, started_at, completed_at, schema_version, archive_seq \
+      \FROM genesis.originals \
+      \WHERE owner_id = ? AND session_id = ?"
       (owner, sessionUUID session) ::
       IO [(Binary B.ByteString, Maybe UTCTime, UTCTime, Int, Int64)]
   case rows of
@@ -133,23 +145,26 @@ matchesOriginalExactly request original =
 makeReceipt :: AccountId -> ArchiveRequest -> Int64 -> ArchiveReceipt
 makeReceipt owner request sequenceNo =
   ArchiveReceipt
-    owner
-    (arSession request)
-    (arOperation request)
-    (originalDigest (arOriginal request))
-    (arCompleted request)
-    sequenceNo
+    { receiptAccount = owner,
+      receiptSession = arSession request,
+      receiptOperation = arOperation request,
+      receiptDigest = originalDigest (arOriginal request),
+      receiptCompleted = arCompleted request,
+      receiptSequence = sequenceNo
+    }
 
 replayVerifiedOperation ::
   AccountId -> ArchiveRequest -> StoredReceipt -> StoredOriginal -> IO ArchiveResult
 replayVerifiedOperation owner request receipt original = do
-  let exactReplay =
+  let matchesArchiveOperation =
         receiptSessionKey receipt == sessionUUID (arSession request)
-          && receiptFingerprint receipt == requestFingerprint request
           && receiptKind receipt == "archive"
-          && receiptArchiveSequence receipt == storedArchiveSequence original
-          && matchesOriginalExactly request original
-  unless exactReplay (reject OperationConflict)
+          && receiptFingerprint receipt == requestFingerprint request
+      matchesArchiveReference =
+        receiptArchiveSequence receipt == storedArchiveSequence original
+  unless matchesArchiveOperation (reject OperationConflict)
+  unless matchesArchiveReference (reject OperationConflict)
+  unless (matchesOriginalExactly request original) (reject OperationConflict)
   pure (ArchiveResult False (makeReceipt owner request (receiptArchiveSequence receipt)))
 
 acknowledgeExistingOriginal ::
@@ -180,7 +195,10 @@ persistImmutableOriginal connection owner request sequenceNo = do
   _ <-
     execute
       connection
-      "INSERT INTO genesis.originals(owner_id,session_id,schema_version,started_at,completed_at,original_utf8,utf16_units,archive_seq) VALUES(?,?,1,?,?,?,?,?)"
+      "INSERT INTO genesis.originals ( \
+      \  owner_id, session_id, schema_version, started_at, completed_at, \
+      \  original_utf8, utf16_units, archive_seq \
+      \) VALUES (?, ?, 1, ?, ?, ?, ?, ?)"
       ( owner,
         sessionUUID (arSession request),
         arStarted request,
@@ -196,7 +214,8 @@ initializeSessionLifecycle connection owner session = do
   _ <-
     execute
       connection
-      "INSERT INTO genesis.session_state(owner_id,session_id,revision) VALUES(?,?,1)"
+      "INSERT INTO genesis.session_state (owner_id, session_id, revision) \
+      \VALUES (?, ?, 1)"
       (owner, session)
   pure ()
 
@@ -205,7 +224,8 @@ enqueueSearchProjection connection owner session = do
   _ <-
     execute
       connection
-      "INSERT INTO genesis.search_jobs(owner_id,session_id) VALUES(?,?)"
+      "INSERT INTO genesis.search_jobs (owner_id, session_id) \
+      \VALUES (?, ?)"
       (owner, session)
   pure ()
 
@@ -214,28 +234,34 @@ appendArchiveChange connection owner session sequenceNo = do
   _ <-
     execute
       connection
-      "UPDATE genesis.accounts SET sync_seq=? WHERE owner_id=?"
+      "UPDATE genesis.accounts \
+      \SET sync_seq = ? \
+      \WHERE owner_id = ?"
       (sequenceNo, owner)
   _ <-
     execute
       connection
-      "INSERT INTO genesis.changes(owner_id,seq,kind,session_id,resource_revision) VALUES(?,?,'archived',?,1)"
+      "INSERT INTO genesis.changes (owner_id, seq, kind, session_id, resource_revision) \
+      \VALUES (?, ?, 'archived', ?, 1)"
       (owner, sequenceNo, session)
   pure ()
 
 persistReceipt :: Connection -> UUID -> ArchiveRequest -> ArchiveReceipt -> IO ()
 persistReceipt connection owner request receipt = do
-  let json = TE.decodeUtf8 (L.toStrict (encode (receiptValue receipt)))
+  let serializedReceipt = TE.decodeUtf8 (L.toStrict (encode (receiptValue receipt)))
   _ <-
     execute
       connection
-      "INSERT INTO genesis.operation_receipts(owner_id,operation_id,kind,session_id,request_sha256,change_seq,receipt) VALUES(?,?,'archive',?,?,?,?::jsonb)"
+      "INSERT INTO genesis.operation_receipts ( \
+      \  owner_id, operation_id, kind, session_id, \
+      \  request_sha256, change_seq, receipt \
+      \) VALUES (?, ?, 'archive', ?, ?, ?, ?::jsonb)"
       ( owner,
         operationUUID (arOperation request),
         sessionUUID (arSession request),
         Binary (requestFingerprint request),
         receiptSequence receipt,
-        json
+        serializedReceipt
       )
   pure ()
 

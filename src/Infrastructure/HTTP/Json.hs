@@ -19,33 +19,73 @@ import Data.Time.Format (defaultTimeLocale, formatTime, parseTimeM)
 import qualified Data.UUID as UUID
 import Modules.Writing.Domain
 
+-- This transport record contains unverified wire values, never authority.
+data ArchiveWireFields = ArchiveWireFields
+  { wireSessionId :: T.Text,
+    wireOperationId :: T.Text,
+    wireOriginalText :: T.Text,
+    wireStartedAt :: Maybe T.Text,
+    wireCompletedAt :: T.Text
+  }
+
 decodeArchiveRequest :: B.ByteString -> T.Text -> Either DomainError ArchiveRequest
-decodeArchiveRequest raw header
-  | B.length raw > 13 * 1024 * 1024 = Left OriginalTooLarge
+decodeArchiveRequest body idempotencyHeader
+  | B.length body > 13 * 1024 * 1024 = Left OriginalTooLarge
   | otherwise = do
-      _ <- either (const (Left InvalidUnicode)) Right (TE.decodeUtf8' raw)
-      value <- decodeFlatArchiveObject raw
-      (sid, op, t, start, completed) <- either (const (Left InvalidJson)) Right (parseEither fields value)
-      session <- maybe (Left InvalidJson) Right (mkSessionId sid)
-      operation <- maybe (Left InvalidJson) Right (mkOperationId op)
-      if UUID.toText (sessionUUID session) /= sid || UUID.toText (operationUUID operation) /= op || op /= header
-        then Left InvalidJson
-        else do
-          o <- mkOriginal t
-          started <- traverse instant start
-          ended <- instant completed
-          validateRequest (ArchiveRequest session operation o started ended)
-  where
-    fields :: Value -> Parser (T.Text, T.Text, T.Text, Maybe T.Text, T.Text)
-    fields = withObject "ArchiveRequest" $ \v -> do
-      if S.fromList (KM.keys v) /= S.fromList ["sessionId", "operationId", "schemaVersion", "text", "startedAt", "completedAt"] then fail "unexpected keys" else pure ()
-      schema <- v .: "schemaVersion" :: Parser Int
-      if schema /= 1 then fail "schema version" else pure ()
-      (,,,,) <$> v .: "sessionId" <*> v .: "operationId" <*> v .: "text" <*> v .: "startedAt" <*> v .: "completedAt"
-    instant :: T.Text -> Either DomainError UTCTime
-    instant x = case parseTimeM True defaultTimeLocale "%Y-%m-%dT%H:%M:%S%QZ" (T.unpack x) of
-      Just u | T.pack (formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%S%3QZ" u) == x -> Right u
-      _ -> Left InvalidTimestamp
+      json <- decodeStrictJson body
+      fields <- either (const (Left InvalidJson)) Right (parseEither readArchiveFields json)
+      (session, operation) <- validateWireIdentities idempotencyHeader fields
+      original <- mkOriginal (wireOriginalText fields)
+      started <- traverse parseCanonicalInstant (wireStartedAt fields)
+      completed <- parseCanonicalInstant (wireCompletedAt fields)
+      validateRequest (ArchiveRequest session operation original started completed)
+
+decodeStrictJson :: B.ByteString -> Either DomainError Value
+decodeStrictJson body = do
+  _ <- either (const (Left InvalidUnicode)) Right (TE.decodeUtf8' body)
+  decodeFlatArchiveObject body
+
+readArchiveFields :: Value -> Parser ArchiveWireFields
+readArchiveFields = withObject "ArchiveRequest" $ \object -> do
+  let expectedKeys =
+        S.fromList
+          ["sessionId", "operationId", "schemaVersion", "text", "startedAt", "completedAt"]
+  if S.fromList (KM.keys object) /= expectedKeys
+    then fail "unexpected keys"
+    else pure ()
+  schema <- object .: "schemaVersion" :: Parser Int
+  if schema /= 1
+    then fail "schema version"
+    else pure ()
+  ArchiveWireFields
+    <$> object .: "sessionId"
+    <*> object .: "operationId"
+    <*> object .: "text"
+    <*> object .: "startedAt"
+    <*> object .: "completedAt"
+
+validateWireIdentities ::
+  T.Text ->
+  ArchiveWireFields ->
+  Either DomainError (SessionId, OperationId)
+validateWireIdentities idempotencyHeader fields = do
+  session <- maybe (Left InvalidJson) Right (mkSessionId (wireSessionId fields))
+  operation <- maybe (Left InvalidJson) Right (mkOperationId (wireOperationId fields))
+  let canonicalSession = UUID.toText (sessionUUID session)
+      canonicalOperation = UUID.toText (operationUUID operation)
+  if canonicalSession /= wireSessionId fields
+    || canonicalOperation /= wireOperationId fields
+    || canonicalOperation /= idempotencyHeader
+    then Left InvalidJson
+    else Right (session, operation)
+
+parseCanonicalInstant :: T.Text -> Either DomainError UTCTime
+parseCanonicalInstant wireInstant =
+  case parseTimeM True defaultTimeLocale "%Y-%m-%dT%H:%M:%S%QZ" (T.unpack wireInstant) of
+    Just instant
+      | T.pack (formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%S%3QZ" instant) == wireInstant ->
+          Right instant
+    _ -> Left InvalidTimestamp
 
 -- Aeson 2.2 removed the old Data.Aeson.Parser API. The public token interface
 -- is available in both approved native and target versions. A default Value
