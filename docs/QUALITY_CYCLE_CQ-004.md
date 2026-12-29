@@ -101,3 +101,11 @@ accepted both vertical-tab (0x0B) and form-feed (0x0C) after a complete object.
 The new regression rejects both; valid CR/LF/tab/space still accepted.
 Inspected aeson source tar SHA-256
 ea82d650c0bbd8877dbf13a03b9baae3be7ed4a65f4e8cfe5b4eacb4f5beae75.
+
+Second remote attempt run 52551513698, exact commit
+`8c7a497582174c705409ee0486170e197b9a828b`:
+native and adapter passed; Stack successfully downloaded and unpacked official
+GHC 9.10.3. Compiler configuration stopped with S-7441,
+`g++: command not found`. Added g++ solely to the disposable target build
+container, keeping the native lab unchanged. This is a demonstrated toolchain
+bootstrap issue, not a domain failure. A new complete target run remains necessary.

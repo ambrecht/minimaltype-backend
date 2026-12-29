@@ -55,7 +55,7 @@ jobs:
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" debian:13 bash -euxc '
             apt-get update
-            apt-get install -y --no-install-recommends ca-certificates debian-archive-keyring gcc binutils libc6-dev libgmp-dev zlib1g-dev python3 python3-jsonschema curl make xz-utils libtinfo-dev libncurses-dev libffi-dev libpq-dev pkg-config git
+            apt-get install -y --no-install-recommends ca-certificates debian-archive-keyring gcc g++ binutils libc6-dev libgmp-dev zlib1g-dev python3 python3-jsonschema curl make xz-utils libtinfo-dev libncurses-dev libffi-dev libpq-dev pkg-config git
             useradd -m lab
             cp -a /src /home/lab/backend
             chown -R lab:lab /home/lab/backend
