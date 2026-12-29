@@ -57,6 +57,7 @@ test("original lifecycle fields are validated independently of matching text has
   for (const change of [
     { archivedAt: "yesterday" },
     { lifecycleRevision: 1 },
+    { lifecycleRevision: "0" },
     { lifecycleRevision: "not-a-sequence" },
     { lifecycleRevision: "9223372036854775808" },
     { trashedAt: original.completedAt },

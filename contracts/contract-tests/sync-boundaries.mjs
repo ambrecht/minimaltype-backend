@@ -21,6 +21,10 @@ test("invalid change records never reach the durable callback", async () => {
     { sessionId: "not-a-uuid" },
     { revisionId: 7 },
     { resourceRevision: 1 },
+    { resourceRevision: "0" },
+    { resourceRevision: "2" },
+    { kind: "refined", revisionId: null },
+    { revisionId: page.changes[0].sessionId },
     { resourceRevision: "9223372036854775808" },
     { sequence: 1842 },
   ]) {

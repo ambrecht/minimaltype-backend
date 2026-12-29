@@ -100,7 +100,7 @@ function isValidCloudMapping(mapping: unknown): mapping is CloudMapping {
 }
 
 /** Caller must enforce these constraints atomically within a durable IndexedDB transaction. */
-export function checkMapping(existing: CloudMapping[], candidate: CloudMapping): CloudMapping {
+export function checkMapping(existing: CloudMapping[], candidate: unknown): CloudMapping {
   if (!isValidCloudMapping(candidate)) throw Error("invalid_mapping");
 
   for (const row of existing) {
@@ -128,7 +128,7 @@ function hasValidSessionTimes(pending: ArchiveRequest): boolean {
   return isCanonicalInstant(pending.startedAt) && pending.startedAt <= pending.completedAt;
 }
 
-function validateLocalOperation(
+export function validateLocalOperation(
   accountId: string,
   mapping: CloudMapping,
   pending: ArchiveRequest,
@@ -142,6 +142,30 @@ function validateLocalOperation(
     throw Error("invalid_local_operation");
   }
   if (!validOriginal(pending.text)) throw Error("invalid_local_operation");
+}
+
+/** Copy only supported fields when reloading the durable outbox. */
+export function readArchiveRequest(value: unknown): ArchiveRequest {
+  if (
+    !isRecord(value) ||
+    !isCanonicalUuid(value.sessionId) ||
+    !isCanonicalUuid(value.operationId) ||
+    value.schemaVersion !== 1 ||
+    !validOriginal(value.text) ||
+    !isCanonicalInstant(value.completedAt) ||
+    (value.startedAt !== null &&
+      (!isCanonicalInstant(value.startedAt) || value.startedAt > value.completedAt))
+  ) {
+    throw Error("invalid_local_operation");
+  }
+  return {
+    sessionId: value.sessionId,
+    operationId: value.operationId,
+    schemaVersion: 1,
+    text: value.text,
+    startedAt: value.startedAt,
+    completedAt: value.completedAt,
+  };
 }
 
 function validateArchiveReceipt(
@@ -182,33 +206,91 @@ function isSessionMetadata(value: unknown): value is SessionMetadata {
   );
 }
 
+function readCloudSession(accountId: string, value: unknown): CloudSession {
+  if (!isCanonicalUuid(accountId) || !isRecord(value) || value.accountId !== accountId) {
+    throw Error("original_mismatch");
+  }
+  if (
+    !isCanonicalUuid(value.sessionId) ||
+    value.schemaVersion !== 1 ||
+    !validOriginal(value.text)
+  ) {
+    throw Error("original_mismatch");
+  }
+  if (typeof value.textSha256 !== "string" || !/^[0-9a-f]{64}$/.test(value.textSha256)) {
+    throw Error("original_mismatch");
+  }
+  if (!isCanonicalInstant(value.completedAt) || !isCanonicalInstant(value.archivedAt)) {
+    throw Error("original_mismatch");
+  }
+  if (
+    value.startedAt !== null &&
+    (!isCanonicalInstant(value.startedAt) || value.startedAt > value.completedAt)
+  ) {
+    throw Error("original_mismatch");
+  }
+  if (
+    !isSequence(value.lifecycleRevision, false) ||
+    (value.trashedAt !== null && !isCanonicalInstant(value.trashedAt))
+  ) {
+    throw Error("original_mismatch");
+  }
+  if (!isSessionMetadata(value.metadata)) throw Error("original_mismatch");
+
+  return {
+    accountId,
+    sessionId: value.sessionId,
+    schemaVersion: 1,
+    text: value.text,
+    textSha256: value.textSha256,
+    startedAt: value.startedAt,
+    completedAt: value.completedAt,
+    archivedAt: value.archivedAt,
+    lifecycleRevision: value.lifecycleRevision,
+    trashedAt: value.trashedAt,
+    metadata: {
+      title: value.metadata.title,
+      tags: [...value.metadata.tags],
+      status: value.metadata.status,
+    },
+  };
+}
+
+/** For a separately fetched remote record or snapshot; no trust in a returned digest alone. */
+export async function readVerifiedCloudSession(
+  accountId: string,
+  value: unknown,
+  expectedSessionId?: string,
+): Promise<CloudSession> {
+  const session = readCloudSession(accountId, value);
+  if (expectedSessionId !== undefined && session.sessionId !== expectedSessionId)
+    throw Error("original_mismatch");
+  if ((await hashOriginal(session.text)) !== session.textSha256) throw Error("original_mismatch");
+  return session;
+}
+
 function validateStoredOriginal(
   accountId: string,
   pending: ArchiveRequest,
   original: unknown,
   expectedDigest: string,
-): asserts original is CloudSession {
-  if (!isRecord(original)) throw Error("original_mismatch");
-  if (original.accountId !== accountId || original.sessionId !== pending.sessionId) {
+): CloudSession {
+  const session = readCloudSession(accountId, original);
+  if (
+    session.sessionId !== pending.sessionId ||
+    session.text !== pending.text ||
+    session.textSha256 !== expectedDigest
+  ) {
     throw Error("original_mismatch");
   }
-
-  const matchesImmutableText =
-    original.schemaVersion === 1 &&
-    original.text === pending.text &&
-    original.textSha256 === expectedDigest;
-  if (!matchesImmutableText) throw Error("original_mismatch");
-
-  if (original.completedAt !== pending.completedAt || original.startedAt !== pending.startedAt) {
+  if (
+    session.completedAt !== pending.completedAt ||
+    session.startedAt !== pending.startedAt ||
+    session.trashedAt !== null
+  ) {
     throw Error("original_mismatch");
   }
-
-  const hasValidLifecycle =
-    isCanonicalInstant(original.archivedAt) &&
-    isSequence(original.lifecycleRevision, true) &&
-    original.trashedAt === null;
-  if (!hasValidLifecycle) throw Error("original_mismatch");
-  if (!isSessionMetadata(original.metadata)) throw Error("original_mismatch");
+  return session;
 }
 
 function createFrontendArchiveResult(
@@ -246,6 +328,6 @@ export async function adaptVerifiedArchive(
   validateLocalOperation(accountId, mapping, pending);
   const expectedDigest = await hashOriginal(pending.text);
   validateArchiveReceipt(accountId, pending, receipt, expectedDigest);
-  validateStoredOriginal(accountId, pending, original, expectedDigest);
-  return createFrontendArchiveResult(mapping, pending, original);
+  const verifiedOriginal = validateStoredOriginal(accountId, pending, original, expectedDigest);
+  return createFrontendArchiveResult(mapping, pending, verifiedOriginal);
 }

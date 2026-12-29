@@ -16,6 +16,7 @@ from archive_http import run_archive
 from reliability_http import run_reliability
 from sync_http import run_sync
 from snapshot_http import run_snapshot
+from browser_integration import run_browser_integration
 from wire_contract import probe_planned_routes, finish_audit
 
 BACKEND_PORT = int(sys.argv[1])
@@ -330,6 +331,7 @@ def run():
     require(recovery_login[0] == 200, "snapshot redeem")
     recovery_grant = validate_schema(recovery_login[2], "login-token.json")
     run_snapshot(BACKEND_PORT, recovery_grant, second_grant, sys.argv[3])
+    run_browser_integration(BACKEND_PORT, login, redeem, mails)
     probe_planned_routes(BACKEND_PORT, second_grant, request)
     error(private("POST", "logout", b""), 401, "unauthenticated")
     error(private("POST", "logout", b"", {"Authorization": "Bearer " + access_token}),

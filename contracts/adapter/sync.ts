@@ -11,13 +11,18 @@ type ChangeKind =
   | "purged"
   | "linked";
 
-export type Change = {
-  sequence: string;
-  kind: ChangeKind;
-  sessionId: string;
-  revisionId: string | null;
-  resourceRevision: string;
-};
+type ChangeIdentity = { sequence: string; sessionId: string };
+
+export type Change = ChangeIdentity &
+  (
+    | { kind: "archived"; revisionId: null; resourceRevision: "1" }
+    | { kind: "refined"; revisionId: string; resourceRevision: string }
+    | {
+        kind: Exclude<ChangeKind, "archived" | "refined">;
+        revisionId: null;
+        resourceRevision: string;
+      }
+  );
 
 export type SyncPage = {
   accountId: string;
@@ -54,29 +59,38 @@ function isChangeKind(value: unknown): value is ChangeKind {
   );
 }
 
-function isOpaqueCursor(value: unknown): value is string {
+export function isOpaqueCursor(value: unknown): value is string {
   return isBoundedScalarString(value, 2048) && value.length > 0;
 }
 
 function readChange(value: unknown): Change {
   if (!isRecord(value)) throw Error("invalid_change");
-  if (!isSequence(value.sequence, true) || !isSequence(value.resourceRevision, true)) {
+  if (!isSequence(value.sequence, false) || !isSequence(value.resourceRevision, false)) {
     throw Error("invalid_sequence");
   }
   if (!isChangeKind(value.kind) || !isCanonicalUuid(value.sessionId)) {
     throw Error("invalid_change");
   }
-  if (value.revisionId !== null && !isCanonicalUuid(value.revisionId)) {
-    throw Error("invalid_change");
-  }
 
-  // Copy only the supported fields. Future additive properties do not acquire
-  // persistence semantics just because the server returned them.
+  const identity = { sequence: value.sequence, sessionId: value.sessionId };
+  if (value.kind === "archived") {
+    if (value.resourceRevision !== "1" || value.revisionId !== null) throw Error("invalid_change");
+    return { ...identity, kind: "archived", revisionId: null, resourceRevision: "1" };
+  }
+  if (value.kind === "refined") {
+    if (!isCanonicalUuid(value.revisionId)) throw Error("invalid_change");
+    return {
+      ...identity,
+      kind: "refined",
+      revisionId: value.revisionId,
+      resourceRevision: value.resourceRevision,
+    };
+  }
+  if (value.revisionId !== null) throw Error("invalid_change");
   return {
-    sequence: value.sequence,
+    ...identity,
     kind: value.kind,
-    sessionId: value.sessionId,
-    revisionId: value.revisionId,
+    revisionId: null,
     resourceRevision: value.resourceRevision,
   };
 }
