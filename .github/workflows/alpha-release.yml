@@ -1,0 +1,31 @@
+name: Alpha Linux-amd64 release candidate
+on:
+  push:
+    branches: [genesis/alpha-01]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-and-test:
+    if: github.ref == 'refs/heads/genesis/alpha-01'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build precompiled isolated runtime and deployment candidate
+        run: |
+          bash deployment/alpha/assemble-release.sh
+      - name: Exercise actual packaged runtime, fresh database, backup and restore
+        run: |
+          bash deployment/alpha/test-release.sh release
+      - name: Upload verified candidate; no deployment
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: minimaltype-alpha-linux-amd64-${{ github.sha }}
+          path: |
+            release.tar.gz
+            release.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 7

@@ -15,3 +15,8 @@ node_modules/
 .mvp-lab-tests/
 
 .mvp-lab.lock
+
+# Locally assembled, secret-free candidate artifacts (CI uploads them).
+/release/
+/release.tar.gz
+/release.tar.gz.sha256

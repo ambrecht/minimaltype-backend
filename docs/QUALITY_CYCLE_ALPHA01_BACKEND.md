@@ -39,6 +39,8 @@ Ormolu 0.7.2.0. Ausgeführt:
   27 Tabellen mit exakten Zeilenfingerprints, DDL, ACLs und Rollen
   wiederhergestellt, absichtlich beschädigtes Backup abgelehnt.
 - `python3 contracts/contract-tests/test_schemas.py`: 9/9 bestanden.
+- `python3 test/mvp-instance.py`: alle drei Lifecycle-/Parallelisierungsgruppen bestanden.
+- Adapter: Prettier, TypeScript und 16/16 Contract-Adapter-Tests bestanden.
 - `scripts/test-hosted-alpha.sh <built-hosted-executable> +RTS -N1 -M256m -RTS`:
   echte, neu initialisierte PostgreSQL-Instanz mit SCRAM-Authentifizierung
   der zwei Runtime-Rollen, echter Warp-HTTP-Prozess. Geprüft: falscher

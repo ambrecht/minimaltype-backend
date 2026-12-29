@@ -1,0 +1,151 @@
+# Must be launched with -p mt-alpha01 from the verified release directory.
+name: mt-alpha01
+x-db-client: &db-client
+  image: postgres:17.12-trixie@sha256:6114b760ee2297b648beb51c25a7beb32c5096e4a7c20d9f74191a58f6206934
+  platform: linux/amd64
+  init: true
+  restart: 'no'
+  profiles: [tools]
+  mem_limit: 128m
+  cpus: 0.25
+  pids_limit: 32
+  security_opt: [no-new-privileges:true]
+  networks: [database]
+  environment:
+    PGHOST: db
+    PGPORT: '5432'
+    PGDATABASE: mt_genesis_alpha
+    PGUSER: alpha_admin
+  volumes:
+    - ./bin:/release/bin:ro
+    - ./migrations:/release/migrations:ro
+  secrets:
+    - alpha_admin.password
+  depends_on:
+    db:
+      condition: service_healthy
+services:
+  db:
+    image: postgres:17.12-trixie@sha256:6114b760ee2297b648beb51c25a7beb32c5096e4a7c20d9f74191a58f6206934
+    platform: linux/amd64
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 60s
+    mem_limit: 384m
+    cpus: 0.5
+    pids_limit: 64
+    security_opt: [no-new-privileges:true]
+    networks: [database]
+    environment:
+      POSTGRES_DB: mt_genesis_alpha
+      POSTGRES_USER: alpha_admin
+      POSTGRES_PASSWORD_FILE: /run/secrets/alpha_admin.password
+      POSTGRES_INITDB_ARGS: '--auth-host=scram-sha-256 --auth-local=scram-sha-256 --encoding=UTF8 --no-locale'
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+    secrets:
+      - alpha_admin.password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    command:
+      - postgres
+      - -c
+      - max_connections=12
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - log_min_error_statement=panic
+      - -c
+      - log_statement=none
+      - -c
+      - log_min_messages=fatal
+      - -c
+      - log_error_verbosity=terse
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
+      - -c
+      - statement_timeout=15000
+      - -c
+      - lock_timeout=5000
+    healthcheck:
+      test: [CMD, pg_isready, -h, '127.0.0.1', -U, alpha_admin, -d, mt_genesis_alpha]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging: &logs
+      driver: json-file
+      options: {max-size: '5m', max-file: '2'}
+  backend:
+    image: ${ALPHA_IMAGE:?Use the verified release environment file}
+    pull_policy: never
+    platform: linux/amd64
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 64
+    read_only: true
+    user: '10001:10001'
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports: ['127.0.0.1:8789:8789']
+    networks: [ingress, database]
+    secrets:
+      - alpha_app.password
+      - alpha_auth.password
+      - alpha_service.key
+      - alpha_cursor.key
+    healthcheck:
+      test: [CMD, /usr/local/bin/alpha-healthcheck]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 20s
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logs
+  migrate:
+    <<: *db-client
+    entrypoint: [/bin/bash, /release/bin/migrate.sh]
+    secrets:
+      - alpha_admin.password
+      - alpha_app.password
+      - alpha_auth.password
+  owner:
+    <<: *db-client
+    entrypoint: [/bin/bash, /release/bin/owner.sh]
+    stdin_open: true
+    tty: true
+  backup:
+    <<: *db-client
+    entrypoint: [/bin/bash, /release/bin/backup.sh]
+    volumes:
+      - ./bin:/release/bin:ro
+      - ${ALPHA_BACKUP_DIR:?Configure a private backup directory}:/backups
+volumes:
+  pgdata:
+networks:
+  # PostgreSQL is reachable only from dedicated service/operations containers.
+  database:
+    internal: true
+  ingress:
+    driver: bridge
+secrets:
+  alpha_admin.password:
+    file: ${ALPHA_SECRETS_DIR:?Configure a private secret directory}/alpha_admin.password
+  alpha_app.password:
+    file: ${ALPHA_SECRETS_DIR}/alpha_app.password
+  alpha_auth.password:
+    file: ${ALPHA_SECRETS_DIR}/alpha_auth.password
+  alpha_service.key:
+    file: ${ALPHA_SECRETS_DIR}/alpha_service.key
+  alpha_cursor.key:
+    file: ${ALPHA_SECRETS_DIR}/alpha_cursor.key

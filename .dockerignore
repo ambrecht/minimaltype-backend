@@ -1,0 +1,11 @@
+.git
+.stack-work
+dist-newstyle
+.mvp-lab*
+.env*
+**/node_modules
+**/*.log
+**/secrets
+**/backups
+release
+release.tar.gz*
