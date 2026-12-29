@@ -13,3 +13,5 @@ node_modules/
 .mvp-lab/
 
 .mvp-lab-tests/
+
+.mvp-lab.lock

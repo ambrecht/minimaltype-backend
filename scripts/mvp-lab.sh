@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
-ROOT="$PWD"
+ROOT="$(pwd -P)"
 T=/tmp/mt-toolchain
 P="$T/usr/lib/postgresql/17/bin"
 GHC="$T/usr/lib/ghc/bin/ghc"
@@ -18,7 +18,10 @@ if [[ -n "${MT_MVP_TEST_INSTANCE:-}" ]]; then
   STATE="$ROOT/.mvp-lab-tests/$MT_MVP_TEST_INSTANCE"
 fi
 DB=mt_genesis_mvp_lab
-PORT=58718
+PORT=${MT_MVP_DB_PORT:-58718}
+HTTP_PORT=${MT_MVP_HTTP_PORT:-8788}
+valid_port() { [[ "$1" =~ ^[1-9][0-9]{0,4}$ ]] && (( 10#$1 >= 1024 && 10#$1 <= 65535 )); }
+valid_port "$PORT" && valid_port "$HTTP_PORT" && [[ "$PORT" != "$HTTP_PORT" ]] || { echo "Invalid distinct local ports." >&2; exit 2; }
 OS_USER="$(id -un)"
 [[ "$STATE" =~ ^[a-zA-Z0-9/._-]+$ && "$OS_USER" =~ ^[a-zA-Z0-9_-]+$ ]] || { echo 'Unsupported local path/user.' >&2; exit 1; }
 marker=MINIMALTYPE_MVP_LAB_ONLY
@@ -38,17 +41,70 @@ guard() {
     [[ -O "$STATE/$file" && $(stat -c %a "$STATE/$file") == 600 ]] || refuse
   done
 }
+# Lifecycle commands serialize per owned state, including initial creation.
+acquire_lifecycle() {
+  local lock="$STATE.lock"
+  [[ ! -L "$lock" && ( ! -e "$lock" || ( -f "$lock" && -O "$lock" ) ) ]] || refuse
+  exec 9>"$lock"
+  if ! flock -n 9; then echo 'MVP lifecycle already active for this instance.' >&2; exit 1; fi
+}
+instance_identity() {
+  guard
+  [[ -f "$STATE/instance.id" && -O "$STATE/instance.id" && ! -L "$STATE/instance.id" &&
+     $(stat -c %a "$STATE/instance.id") == 600 ]] || refuse
+  local identity
+  identity=$(cat "$STATE/instance.id")
+  [[ "$identity" =~ ^[0-9a-f]{64}$ ]] || refuse
+  printf '%s\n' "$identity"
+}
+ensure_instance_identity() {
+  guard
+  # Additive upgrade of previously initialized, marked local states.
+  if [[ ! -e "$STATE/instance.id" && ! -L "$STATE/instance.id" ]]; then
+    local temporary
+    temporary=$(mktemp "$STATE/instance.XXXXXX")
+    od -An -v -tx1 -N32 /dev/urandom | tr -d ' \n' > "$temporary"
+    printf '\n' >> "$temporary"
+    mv -T "$temporary" "$STATE/instance.id"
+  fi
+  instance_identity >/dev/null
+}
+database_owned=false
+service_pid=
+stop_owned_database() {
+  if [[ "$database_owned" == true ]] && "$P/pg_ctl" -D "$STATE/pgdata" status >/dev/null 2>&1; then
+    "$P/pg_ctl" -D "$STATE/pgdata" -m fast -w stop 9>&-
+  fi
+}
+cleanup_lifecycle() {
+  local result=$?
+  trap - EXIT INT TERM
+  if [[ -n "$service_pid" ]]; then
+    kill -TERM "$service_pid" 2>/dev/null || true
+    wait "$service_pid" || result=1
+  fi
+  stop_owned_database || result=1
+  exit "$result"
+}
+begin_lifecycle() {
+  acquire_lifecycle
+  trap cleanup_lifecycle EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+}
 admin() {
   guard
   PGPASSWORD="$(cat "$STATE/admin.password")" "$P/psql" -X -h 127.0.0.1 -p "$PORT" -U "$OS_USER" -v ON_ERROR_STOP=1 "$@"
 }
 guard_database() {
   [[ $(admin -d "$DB" -Atc "SELECT marker FROM public.mvp_marker WHERE marker='$marker'") == "$marker" ]] || refuse
+  [[ $(admin -d "$DB" -Atc 'SHOW data_directory') == "$STATE/pgdata" ]] || refuse
 }
 start_database() {
   guard
   if ! "$P/pg_ctl" -D "$STATE/pgdata" status >/dev/null 2>&1; then
-    "$P/pg_ctl" -D "$STATE/pgdata" -l "$STATE/postgres.log" -o "-h 127.0.0.1 -k '' -p $PORT" -w start
+    database_owned=true
+    "$P/pg_ctl" -D "$STATE/pgdata" -l "$STATE/postgres.log" -o "-h 127.0.0.1 -k '' -p $PORT" -w start 9>&-
   fi
 }
 initialize() {
@@ -66,8 +122,9 @@ initialize() {
     head -c 32 /dev/urandom > "$STATE/rate.key"
     head -c 32 /dev/urandom > "$STATE/cursor.key"
   fi
-  guard
+  ensure_instance_identity
   start_database
+  [[ $(admin -d postgres -Atc 'SHOW data_directory') == "$STATE/pgdata" ]] || refuse
   if [[ $(admin -d postgres -Atc "SELECT count(*) FROM pg_database WHERE datname='$DB'") == 0 ]]; then
     MVP_APP_PASSWORD="$(cat "$STATE/mvp_app.password")" MVP_AUTH_PASSWORD="$(cat "$STATE/mvp_auth.password")" admin -d postgres <<'SQL'
 \getenv app_password MVP_APP_PASSWORD
@@ -131,9 +188,30 @@ build() {
     -L"$T/usr/lib/x86_64-linux-gnu" dev/MvpMain.hs -o "$STATE/build/minimaltype-mvp-lab"
 }
 case "${1:-}" in
-  init) initialize ;;
-  serve) initialize; build; exec "$STATE/build/minimaltype-mvp-lab" "$STATE" ;;
-  stop-db) guard; "$P/pg_ctl" -D "$STATE/pgdata" -m fast -w stop ;;
+  init)
+    begin_lifecycle
+    initialize
+    # Successful explicit init preserves the database for operator commands.
+    database_owned=false
+    ;;
+  serve)
+    begin_lifecycle
+    initialize
+    database_owned=true
+    build
+    "$STATE/build/minimaltype-mvp-lab" "$STATE" "$HTTP_PORT" "$PORT" 9>&- &
+    service_pid=$!
+    trap 'exit 0' INT TERM
+    wait "$service_pid"
+    service_pid=
+    ;;
+  stop-db)
+    acquire_lifecycle
+    guard
+    database_owned=true
+    stop_owned_database
+    ;;
+  instance) instance_identity ;;
   status) guard; "$P/pg_ctl" -D "$STATE/pgdata" status; guard_database ;;
   grant)
     guard_database
@@ -157,5 +235,5 @@ SQL
     # Operator only. Never log this output or place the raw token in a server URL.
     python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "$STATE/mailbox/$2.json"
     ;;
-  *) echo 'Usage: scripts/mvp-lab.sh init | serve | status | stop-db | grant writer@mvp.invalid | mail writer' >&2; exit 2 ;;
+  *) echo 'Usage: scripts/mvp-lab.sh init | serve | status | stop-db | instance | grant writer@mvp.invalid | mail writer' >&2; exit 2 ;;
 esac

@@ -6,10 +6,12 @@ over additional research and advanced synchronization. Existing verified work
 is retained, not rebuilt. No public release, external deployment, production
 data or actual email delivery authorized.
 
-## Current baseline
+## Historical baseline and current local prototype
 
 - Backend main: BE-F03 `c3886d93229c8189db8851da46f19f8801eb723b`,
-  BE-F01 and BE-F02 passed all three exact CI jobs; F03 target CI separate.
+  BE-F01, BE-F02 and F03 passed all three exact CI jobs. MVP-001
+  `cfb8eff4a0b5b03ccd777cde2c3c5b8cd59265c0` subsequently passed
+  all three jobs (52603335409).
   Existing local browser probe verified actual Haskell HTTP, archive receipt,
   independent original, IndexedDB snapshot/delta and device recovery in both
   Chromium and WebKit. It is not the actual product UI.
@@ -19,6 +21,11 @@ data or actual email delivery authorized.
   archive completion checks independently persisted receipts. The existing
   portable v1 schema remaps IDs and has no durable cloud lineage; preserve
   historic backup receipts and never upload historical sessions implicitly.
+- Actual private product prototype now exercises MVP-002–004 in real Chromium and
+  WebKit against the persistent backend; independent receipt/GET, offline retry,
+  logout and local persistence verified. Local instance hardening is documented
+  in [MVP-001-H](QUALITY_CYCLE_MVP-001-H.md). Portable v1 cloud lineage
+  portability and hosted/device release remain separate gates.
 - Existing old Production and database remain unchanged.
 
 | Priority | Work package | Actual acceptance gate |
