@@ -17,9 +17,10 @@ import Infrastructure.HTTP.Transport
 import Modules.Entitlements.Policy (ActiveEntitlement (..))
 import Modules.Identity.Account
 import Modules.Identity.Context
-import Modules.Sync.Contract.V1 (syncPageValue)
+import Modules.Sync.Contract.V1 (snapshotPageValue, syncPageValue)
 import Modules.Sync.Cursor (CursorSecret)
 import Modules.Sync.PostgreSQL (pullChangesPage)
+import Modules.Sync.SnapshotPostgreSQL (recoverSnapshotPage)
 import Modules.Writing.Contract.V1
 import Modules.Writing.PostgreSQL
 import Modules.Writing.ReadPostgreSQL
@@ -39,6 +40,9 @@ routeArchive expectedHost authSlot archiveSlot cursorSecret request requestId
   | requestMethod request == methodGet && rawPathInfo request == "/api/v1/sync/pull" =
       withVerifiedExpectedAccount authSlot request requestId $ \context expected ->
         withConnectionSlot archiveSlot requestId (syncResponse cursorSecret context expected request requestId)
+  | requestMethod request == methodGet && rawPathInfo request == "/api/v1/sync/snapshot" =
+      withVerifiedExpectedAccount authSlot request requestId $ \context expected ->
+        withConnectionSlot archiveSlot requestId (snapshotResponse cursorSecret context expected request requestId)
   | not (B.null (rawQueryString request)) = pure (invalidRequest requestId)
   | otherwise = case (requestMethod request, rawPathInfo request) of
       ("GET", "/api/v1/account") ->
@@ -181,6 +185,25 @@ syncQuery request = do
       parsed <- readMaybe (T.unpack value)
       if parsed >= 1 && parsed <= 500 && T.pack (show (parsed :: Int)) == value then Just parsed else Nothing
 
+snapshotResponse :: CursorSecret -> AccountContext -> AccountId -> Request -> T.Text -> Connection -> IO Response
+snapshotResponse secret context expected request requestId connection
+  | not (noRequestBody request) = pure (invalidRequest requestId)
+  | otherwise = case snapshotQuery request of
+      Nothing -> pure (invalidRequest requestId)
+      Just page -> do
+        result <- recoverSnapshotPage connection context expected secret page
+        pure (either (domainErrorResponse requestId) (jsonResponse status200 . snapshotPageValue) result)
+
+snapshotQuery :: Request -> Maybe (Maybe T.Text)
+snapshotQuery request
+  | B.length (rawQueryString request) > 8192 = Nothing
+  | otherwise = case queryString request of
+      [] -> Just Nothing
+      [("page", Just input)] -> do
+        token <- either (const Nothing) Just (TE.decodeUtf8' input)
+        if not (T.null token) && T.length token <= 2048 then Just (Just token) else Nothing
+      _ -> Nothing
+
 -- The approved error contract is explicit. Never expose a SQL/decoder diagnostic.
 domainErrorResponse :: T.Text -> DomainError -> Response
 domainErrorResponse requestId domainError =
@@ -198,6 +221,7 @@ domainErrorResponse requestId domainError =
     SessionPurged -> clientFailure status410 "session_purged"
     AccountUnavailable -> unauthenticated requestId
     CloudNotEntitled -> clientFailure status403 "cloud_not_entitled"
+    SnapshotTooLarge -> bodyFailureResponse requestId BodyTooLarge
     CursorExpired -> clientFailure status410 "cursor_expired"
     UnexpectedStorage -> temporaryFailure requestId
   where

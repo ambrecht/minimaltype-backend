@@ -1,6 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Modules.Sync.Contract.V1 (syncPageValue) where
+module Modules.Sync.Contract.V1 (syncPageValue, snapshotPageValue) where
 
 import Core.Types
 import qualified Data.Aeson as JSON
@@ -9,6 +9,8 @@ import qualified Data.Text as T
 import Data.UUID (UUID)
 import qualified Data.UUID as UUID
 import Modules.Sync.Domain
+import Modules.Sync.Snapshot
+import Modules.Writing.Contract.V1 (sessionValue)
 
 syncPageValue :: SyncPage -> JSON.Value
 syncPageValue page =
@@ -47,3 +49,19 @@ eventFields (Purged revision) = ("purged", Nothing, resourceRevision revision)
 
 decimal :: Int64 -> T.Text
 decimal = T.pack . show
+
+snapshotPageValue :: SnapshotPage -> JSON.Value
+snapshotPageValue page =
+  JSON.object
+    [ "accountId" JSON..= UUID.toText (accountUUID (recoveredAccount page)),
+      "epoch" JSON..= UUID.toText (recoveredEpoch page),
+      "highWater" JSON..= decimal (recoveredHighWater page),
+      "snapshotId" JSON..= UUID.toText (recoveredSnapshot page),
+      "nextPage" JSON..= nextPage,
+      "resumeCursor" JSON..= resumeCursor,
+      "sessions" JSON..= map sessionValue (recoveredSessions page)
+    ]
+  where
+    (nextPage, resumeCursor) = case recoveredContinuation page of
+      MoreSnapshotPages token -> (Just token, Nothing)
+      SnapshotComplete cursor -> (Nothing, Just cursor)

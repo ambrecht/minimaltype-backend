@@ -12,6 +12,15 @@ module Modules.Sync.Cursor
     mkCursorClaims,
     encodeCursor,
     decodeCursor,
+    SnapshotPageClaims,
+    snapshotOwner,
+    snapshotEpoch,
+    snapshotIdentity,
+    snapshotOrdinal,
+    snapshotExpires,
+    mkSnapshotPageClaims,
+    encodeSnapshotPage,
+    decodeSnapshotPage,
   )
 where
 
@@ -54,7 +63,7 @@ mkCursorClaims owner epoch position frozen expiration
 
 encodeCursor :: CursorSecret -> CursorClaims -> T.Text
 encodeCursor key claims =
-  T.intercalate "." ["v1", base64Text payload, base64Text (signature key payload)]
+  encodeSigned key "v1" "minimaltype.sync.cursor.v1\0" payload
   where
     payload =
       TE.encodeUtf8
@@ -70,14 +79,7 @@ encodeCursor key claims =
 
 decodeCursor :: CursorSecret -> Int64 -> T.Text -> Either DomainError CursorClaims
 decodeCursor key now token = maybe (Left CursorExpired) Right $ do
-  if T.length token <= 2048 then Just () else Nothing
-  (payload, suppliedSignature) <- case T.splitOn "." token of
-    ["v1", encodedPayload, encodedSignature] ->
-      (,) <$> canonicalBase64 encodedPayload <*> canonicalBase64 encodedSignature
-    _ -> Nothing
-  if B.length suppliedSignature == 32 && BA.constEq suppliedSignature (signature key payload)
-    then Just ()
-    else Nothing
+  payload <- decodeSigned key "v1" "minimaltype.sync.cursor.v1\0" token
   fields <- either (const Nothing) (Just . T.splitOn "|") (TE.decodeUtf8' payload)
   claims <- case fields of
     [ownerText, epochText, positionText, highWaterText, expiresText] -> do
@@ -93,9 +95,80 @@ decodeCursor key now token = maybe (Left CursorExpired) Right $ do
     _ -> Nothing
   if cursorExpires claims > now then Just claims else Nothing
 
-signature :: CursorSecret -> B.ByteString -> B.ByteString
-signature (CursorSecret key) payload =
-  BA.convert (hmac key ("minimaltype.sync.cursor.v1\0" <> payload) :: HMAC SHA256)
+-- Snapshot continuation is purpose-bound and cannot be substituted for a
+-- delta cursor, even when both refer to the same owner and epoch.
+data SnapshotPageClaims = SnapshotPageClaims
+  { snapshotOwner :: AccountId,
+    snapshotEpoch :: UUID,
+    snapshotIdentity :: UUID,
+    snapshotOrdinal :: Int64,
+    snapshotExpires :: Int64
+  }
+  deriving (Eq, Show)
+
+mkSnapshotPageClaims :: AccountId -> UUID -> UUID -> Int64 -> Int64 -> Maybe SnapshotPageClaims
+mkSnapshotPageClaims owner epoch identifier ordinal expires
+  | ordinal <= 0 || ordinal > 50000 || expires <= 0 = Nothing
+  | otherwise = Just (SnapshotPageClaims owner epoch identifier ordinal expires)
+
+encodeSnapshotPage :: CursorSecret -> SnapshotPageClaims -> T.Text
+encodeSnapshotPage key claims =
+  encodeSigned
+    key
+    "s1"
+    "minimaltype.sync.snapshot.v1\0"
+    ( TE.encodeUtf8
+        ( T.intercalate
+            "|"
+            [ UUID.toText (accountUUID (snapshotOwner claims)),
+              UUID.toText (snapshotEpoch claims),
+              UUID.toText (snapshotIdentity claims),
+              decimal (snapshotOrdinal claims),
+              decimal (snapshotExpires claims)
+            ]
+        )
+    )
+
+decodeSnapshotPage :: CursorSecret -> Int64 -> T.Text -> Either DomainError SnapshotPageClaims
+decodeSnapshotPage key now token = maybe (Left CursorExpired) Right $ do
+  payload <- decodeSigned key "s1" "minimaltype.sync.snapshot.v1\0" token
+  fields <- either (const Nothing) (Just . T.splitOn "|") (TE.decodeUtf8' payload)
+  claims <- case fields of
+    [ownerText, epochText, identifierText, ordinalText, expiresText] -> do
+      owner <- mkAccountId ownerText
+      epoch <- canonicalUuid epochText
+      identifier <- canonicalUuid identifierText
+      if UUID.toText (accountUUID owner) == ownerText then Just () else Nothing
+      ordinal <- parseDecimal ordinalText
+      expires <- parseDecimal expiresText
+      mkSnapshotPageClaims owner epoch identifier ordinal expires
+    _ -> Nothing
+  if snapshotExpires claims > now then Just claims else Nothing
+
+canonicalUuid :: T.Text -> Maybe UUID
+canonicalUuid text = do
+  identifier <- UUID.fromText text
+  if UUID.toText identifier == text then Just identifier else Nothing
+
+encodeSigned :: CursorSecret -> T.Text -> B.ByteString -> B.ByteString -> T.Text
+encodeSigned key version purpose payload =
+  T.intercalate "." [version, base64Text payload, base64Text (signature key purpose payload)]
+
+decodeSigned :: CursorSecret -> T.Text -> B.ByteString -> T.Text -> Maybe B.ByteString
+decodeSigned key version purpose token = do
+  if T.length token <= 2048 then Just () else Nothing
+  (payload, suppliedSignature) <- case T.splitOn "." token of
+    [candidate, encodedPayload, encodedSignature]
+      | candidate == version ->
+          (,) <$> canonicalBase64 encodedPayload <*> canonicalBase64 encodedSignature
+    _ -> Nothing
+  if B.length suppliedSignature == 32 && BA.constEq suppliedSignature (signature key purpose payload)
+    then Just payload
+    else Nothing
+
+signature :: CursorSecret -> B.ByteString -> B.ByteString -> B.ByteString
+signature (CursorSecret key) purpose payload =
+  BA.convert (hmac key (purpose <> payload) :: HMAC SHA256)
 
 base64Text :: B.ByteString -> T.Text
 base64Text = TE.decodeUtf8 . (convertToBase Base64URLUnpadded :: B.ByteString -> B.ByteString)

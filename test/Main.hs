@@ -30,6 +30,8 @@ import Modules.Search.PostgreSQL
 import Modules.Sync.Cursor (mkCursorSecret)
 import Modules.Sync.Domain
 import Modules.Sync.PostgreSQL (pullChangesPage)
+import Modules.Sync.Snapshot (SnapshotPage (..))
+import Modules.Sync.SnapshotPostgreSQL (recoverSnapshotPage)
 import Modules.Writing.Contract.V1
 import Modules.Writing.Domain
 import SyncSpec (syncCursorSpec)
@@ -432,6 +434,9 @@ main = do
         request <- expectRight (decodeArchiveRequest raw opText)
         _ <- archiveSession connection ctxA accountA request >>= expectRight
         projectOne connection ctxA `shouldReturn` Indexed
+        let cursorKey = fromJust (mkCursorSecret (B.replicate 32 29))
+        snapshot <- recoverSnapshotPage connection ctxA accountA cursorKey Nothing >>= expectRight
+        length (recoveredSessions snapshot) `shouldBe` 1
         secret <- syntheticRateSecret
         delivery <- issueSyntheticChallenge secret "synthetic-restore-caller" "restore@example.invalid"
         grant <- redeemSyntheticChallenge delivery >>= expectJust

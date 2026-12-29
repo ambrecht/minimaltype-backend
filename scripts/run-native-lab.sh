@@ -278,6 +278,25 @@ END;
 $$;
 \echo PASS authenticated detail migration preserves active grant and rejects expired legacy token
 SQL_DETAIL
+# Nonempty upgrade keeps legacy experimental snapshots and all originals.
+"${psql[@]}" -d mt_genesis_lab <<'SQL_SNAPSHOT'
+INSERT INTO genesis.sync_snapshots(owner_id,snapshot_id,epoch,high_water,expires_at)
+SELECT owner_id,'fba009a3-bdc3-4675-8217-61c259bca601',sync_epoch,sync_seq,clock_timestamp()+interval '1 hour'
+FROM genesis.accounts WHERE owner_id='fba009a3-bdc3-4675-8217-61c259bca6ed';
+INSERT INTO genesis.sync_snapshot_items(owner_id,snapshot_id,ordinal,session_id,state_at_snapshot)
+VALUES ('fba009a3-bdc3-4675-8217-61c259bca6ed','fba009a3-bdc3-4675-8217-61c259bca601',0,'00000000-0000-4000-8000-000000005200','{"legacy":true}');
+SQL_SNAPSHOT
+apply_lab_migration mt_genesis_lab 010_bounded_snapshot_manifest.sql
+"${psql[@]}" -d mt_genesis_lab <<'SQL_SNAPSHOT'
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM genesis.sync_snapshots WHERE snapshot_id='fba009a3-bdc3-4675-8217-61c259bca601' AND item_count IS NULL)
+ OR NOT EXISTS (SELECT 1 FROM genesis.sync_snapshot_items WHERE snapshot_id='fba009a3-bdc3-4675-8217-61c259bca601' AND state_at_snapshot='{"legacy":true}')
+ OR NOT EXISTS (SELECT 1 FROM genesis.originals WHERE owner_id='fba009a3-bdc3-4675-8217-61c259bca6ed' AND original_utf8=convert_to('retained after entitlement','UTF8'))
+ THEN RAISE EXCEPTION 'snapshot migration altered legacy rows or original'; END IF;
+END $$;
+\echo PASS additive snapshot migration preserves legacy manifest and exact original
+SQL_SNAPSHOT
 assert_lab_migrations_complete mt_genesis_lab
 probe_interrupted_migration
 apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql
@@ -285,6 +304,7 @@ apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql
 "${psql[@]}" -d mt_genesis_lab -f test/security-definers.sql
 "${psql[@]}" -d mt_genesis_lab -f test/login-security.sql
 "${psql[@]}" -d mt_genesis_lab -f test/identity-maintenance-security.sql
+"${psql[@]}" -d mt_genesis_lab -f test/snapshot-security.sql
 "${test_command[@]}"
 "${identity_http_command[@]}"
 # The selected real archive/search case resets the lab and populates an exact

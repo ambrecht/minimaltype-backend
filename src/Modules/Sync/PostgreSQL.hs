@@ -1,6 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Modules.Sync.PostgreSQL (pullWindow, pullChangesPage) where
+module Modules.Sync.PostgreSQL (pullWindow, pullChangesPage, loadEpochAndClock) where
 
 import Control.Monad (unless, when)
 import Core.Error

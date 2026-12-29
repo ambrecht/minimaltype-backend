@@ -15,6 +15,7 @@ from http_support import counts, db_query, error, request, require, validate_sch
 from archive_http import run_archive
 from reliability_http import run_reliability
 from sync_http import run_sync
+from snapshot_http import run_snapshot
 from wire_contract import probe_planned_routes, finish_audit
 
 BACKEND_PORT = int(sys.argv[1])
@@ -324,6 +325,11 @@ def run():
         return validate_schema(result[2], "login-token.json")
     sync_grant = reauthenticate_sync()
     run_sync(BACKEND_PORT, sync_grant, second_grant, reauthenticate_sync)
+    require(login("snapshot-fixture@example.invalid")[0] == 202, "snapshot login")
+    recovery_login = redeem(mails()[-1]["token"])
+    require(recovery_login[0] == 200, "snapshot redeem")
+    recovery_grant = validate_schema(recovery_login[2], "login-token.json")
+    run_snapshot(BACKEND_PORT, recovery_grant, second_grant, sys.argv[3])
     probe_planned_routes(BACKEND_PORT, second_grant, request)
     error(private("POST", "logout", b""), 401, "unauthenticated")
     error(private("POST", "logout", b"", {"Authorization": "Bearer " + access_token}),

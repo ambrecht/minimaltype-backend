@@ -59,6 +59,17 @@ syncCursorSpec = describe "Typed sync events and signed cursors" $ do
   it "roundtrips the highest signed sequence without overflow" $ do
     let claims = fromJust (mkCursorClaims owner epoch maxBound Nothing maxBound)
     decodeCursor secret 0 (encodeCursor secret claims) `shouldBe` Right claims
+  it "snapshot continuation is signed, purpose-separated and expires" $ do
+    let claims = fromJust (mkSnapshotPageClaims owner epoch epoch 100 200)
+        token = encodeSnapshotPage secret claims
+        deltaClaims = fromJust (mkCursorClaims owner epoch 100 Nothing 200)
+        replacement = T.init token <> if T.last token == 'A' then "B" else "A"
+    decodeSnapshotPage secret 199 token `shouldBe` Right claims
+    decodeSnapshotPage secret 200 token `shouldBe` Left CursorExpired
+    decodeSnapshotPage secret 199 replacement `shouldBe` Left CursorExpired
+    decodeCursor secret 199 token `shouldBe` Left CursorExpired
+    decodeSnapshotPage secret 199 (encodeCursor secret deltaClaims) `shouldBe` Left CursorExpired
+    mkSnapshotPageClaims owner epoch epoch 50001 100 `shouldBe` Nothing
   where
     isValid (Right _) = True
     isValid (Left _) = False

@@ -24,26 +24,42 @@ import qualified Network.Socket.ByteString as SocketBytes
 import qualified Network.Wai
 import Network.Wai.Handler.Warp
 import System.Directory (doesFileExist, removeFile)
+import System.Environment (getArgs, getExecutablePath)
 import System.IO
 import System.Process (callProcess)
 import System.Timeout (timeout)
 
 main :: IO ()
-main =
-  withLabConnection "mt_app" $ \appConnection -> do
-    resetLab appConnection
-    runIdentityLab `finally` resetLab appConnection
+main = do
+  arguments <- getArgs
+  case arguments of
+    [] -> withLabConnection "mt_app" $ \appConnection -> do
+      resetLab appConnection
+      runIdentityLab `finally` resetLab appConnection
+    ["--snapshot-restart"] -> withIdentityApplication $ \application _ ->
+      withLoopbackServer application $ \port -> do
+        print port
+        hFlush stdout
+        _ <- getLine
+        pure ()
+    _ -> fail "unsupported synthetic lab command"
 
 runIdentityLab :: IO ()
 runIdentityLab =
+  withIdentityApplication $ \application mailboxPath -> do
+    executable <- getExecutablePath
+    withLoopbackServer application $ \port ->
+      callProcess "python3" ["test/identity_http.py", show port, mailboxPath, executable]
+
+withIdentityApplication :: (Network.Wai.Application -> FilePath -> IO a) -> IO a
+withIdentityApplication action =
   withDatabaseSlot (connectLab "mt_auth" "mt_http_auth") $ \slot ->
     withDatabaseSlot (connectLab "mt_app" "mt_http_archive") $ \archiveSlot ->
       bracket (openBinaryTempFile "/tmp" "mt-synthetic-mail.") closeMailbox $ \(mailboxPath, mailbox) -> do
-        secret <- maybe (fail "synthetic rate key invalid") pure (mkRateLimitSecret (B.replicate 32 19))
+        rateSecret <- maybe (fail "synthetic rate key invalid") pure (mkRateLimitSecret (B.replicate 32 19))
         cursorSecret <- maybe (fail "synthetic cursor key invalid") pure (mkCursorSecret (B.replicate 32 29))
-        application <- privateApplication "minimaltype-backend.invalid" slot archiveSlot secret cursorSecret (captureMail mailboxPath mailbox)
-        withLoopbackServer application $ \port ->
-          callProcess "python3" ["test/identity_http.py", show port, mailboxPath]
+        application <- privateApplication "minimaltype-backend.invalid" slot archiveSlot rateSecret cursorSecret (captureMail mailboxPath mailbox)
+        action application mailboxPath
 
 withLabConnection :: B.ByteString -> (Connection -> IO a) -> IO a
 withLabConnection role = bracket (connectLab role "mt_http_reset") close

@@ -19,7 +19,7 @@ CONTRACT = json.loads((CONTRACT_ROOT / "openapi.yaml").read_text())
 PREFIX = CONTRACT["servers"][0]["url"]
 IMPLEMENTED = {
     "requestMagicLink", "redeemMagicLink", "logout",
-    "getAccount", "archiveSession", "readOriginal", "pullChanges",
+    "getAccount", "archiveSession", "readOriginal", "pullChanges", "snapshot",
 }
 OBSERVED = set()
 SUCCESS = set()
