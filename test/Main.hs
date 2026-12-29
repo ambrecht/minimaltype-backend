@@ -225,6 +225,17 @@ main = do
         all ((<= 16384) . B.length . TE.encodeUtf8) chunks `shouldBe` True
     before_ (withLab $ \connection -> do _ <- query_ connection "SELECT public.lab_reset()::text" :: IO [Only T.Text]; pure ()) $
       describe "synthetic verified-email challenge and session issuance" $ do
+        it "rejects a stale acquired context at the same fixed deadline as initial authentication" $ do
+          let token = T.replicate 64 "A"
+          withAuthLab $ \authConnection -> do
+            originalContext <- authenticate authConnection token >>= expectJust
+            digest <- expectJust (fingerprintPresentedToken token)
+            _ <- query authConnection "SELECT public.lab_age_access_token(?)::text" (Only (Binary digest)) :: IO [Only T.Text]
+            expired <- authenticate authConnection token
+            (case expired of Nothing -> True; Just _ -> False) `shouldBe` True
+            withLab $ \appConnection ->
+              archiveSession appConnection originalContext accountA (req 8370 8370 "must not archive")
+                `shouldReturn` Left InvalidCredential
         it "prunes bounded expired batches without blocking on locked rows or affecting active identity" $ do
           secret <- syntheticRateSecret
           activeDelivery <- issueSyntheticChallenge secret "synthetic-active" "active@example.invalid"

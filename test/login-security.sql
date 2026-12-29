@@ -85,6 +85,31 @@ BEGIN
 END;
 $$;
 
+-- Deadline helper has no raw credential access; runtime cannot use it as
+-- a separate privileged entry point. Test an actual DST-crossing elapsed interval.
+DO $$
+BEGIN
+    IF has_function_privilege('mt_auth', 'genesis.p0_session_deadline(timestamptz)', 'EXECUTE')
+       OR has_function_privilege('mt_app', 'genesis.p0_session_deadline(timestamptz)', 'EXECUTE')
+       OR NOT has_function_privilege('genesis_token_check', 'genesis.p0_session_deadline(timestamptz)', 'EXECUTE')
+       OR NOT has_function_privilege('genesis_identity_issuer', 'genesis.p0_session_deadline(timestamptz)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'deadline helper grants are not isolated';
+    END IF;
+END;
+$$;
+SET LOCAL TIME ZONE 'America/New_York';
+SET LOCAL ROLE genesis_token_check;
+DO $$
+BEGIN
+    IF genesis.p0_session_deadline('2026-03-07T12:00:00Z') <> '2026-03-14T12:00:00Z'
+       OR genesis.p0_session_deadline('2026-10-31T12:00:00Z') <> '2026-11-07T12:00:00Z' THEN
+        RAISE EXCEPTION 'fixed elapsed deadline shifted during daylight saving';
+    END IF;
+END;
+$$;
+RESET ROLE;
+SET LOCAL TIME ZONE 'UTC';
+
 SET LOCAL ROLE genesis_identity_issuer;
 DO $$
 BEGIN

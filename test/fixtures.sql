@@ -168,3 +168,24 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.lab_lock_old_login_artifacts() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.lab_lock_old_login_artifacts() TO genesis_auth;
+
+-- Age one synthetic credential independently of the stored absolute expiry.
+-- This verifies the server-side legacy ceiling and revalidation of an already
+-- acquired context, without sleeping or reading real sessions.
+CREATE FUNCTION public.lab_age_access_token(token_digest bytea) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, genesis, pg_temp
+AS $$
+BEGIN
+    IF current_database() <> 'mt_genesis_lab'
+       OR NOT EXISTS (SELECT 1 FROM public.lab_marker WHERE marker = 'GENESIS_SYNTHETIC_LAB_ONLY') THEN
+        RAISE EXCEPTION 'not disposable synthetic lab';
+    END IF;
+    UPDATE genesis.auth_sessions
+    SET last_seen_at = clock_timestamp() - interval '169 hours'
+    WHERE token_hash = token_digest;
+    IF NOT FOUND THEN RAISE EXCEPTION 'missing synthetic credential'; END IF;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.lab_age_access_token(bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.lab_age_access_token(bytea) TO genesis_auth;

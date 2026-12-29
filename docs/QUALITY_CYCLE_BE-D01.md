@@ -50,8 +50,9 @@ identity receives no paid entitlement.
   remote IP/caller stored. The candidate email itself is stored for verification.
   Conservative ASCII dot-atom/DNS subset, local part case preserved; SMTPUTF8
   and account linking intentionally not enabled.
-- Access session absolute lifetime 30 days, idle cutoff 7 days from issuance;
-  no refresh/touch/rotation yet. No runtime can directly prolong a token.
+- Historical D01 policy: 30-day stored expiry, seven-day effective cutoff without touch.
+  Superseded by [BE-D03-T01](QUALITY_CYCLE_BE-D03-T01.md), which fixes P0 to an exact
+  non-renewable 168-hour issuance deadline.
 - This is not a deployed login service. No real email, external service,
   plaintext credential or private manuscript was used. The future delivery
   adapter must never expose tokens or account existence in a request response.

@@ -4,6 +4,8 @@
 Exact BE-D02 target CI [52571232414](https://github.com/ambrecht/minimaltype-backend/actions/runs/52571232414):
 all three jobs passed, target 44 Hspec/300 property cases and 23-table restore.
 
+**Exact target verification:** [CI 52582830376](https://github.com/ambrecht/minimaltype-backend/actions/runs/52582830376) passed all three jobs for 680fb1aaeffde650323471519023617170697646; actual GHC9.10.3, 44 Hspec/300 properties, seven HTTP groups and 23-table recovery.
+
 ## Scope and design
 
 Previously the normal executable only served health; verified challenge and
@@ -103,7 +105,7 @@ http-types, corrected to precise case-insensitive header literal. Final
 negative unsafe identity constructor test; Ormolu, nine contract schema tests
 and shell syntax pass. No secrets or private manuscripts used.
 
-Exact target CI on the new commit remains mandatory. This report does not
+Exact target CI passed on the commit above. This report does not
 claim a production login, a real mailbox, TLS, physical browser or end-to-end
 frontend session. Browser cookie behavior and full session-bound CSRF,
 production service authentication, trusted proxy/source IP handling, per-IP
@@ -136,7 +138,7 @@ not whole-server connection/body-rate load.
 | Original integrity/isolation | Existing real archive/role/recovery tests pass; no changes to WRITE or real data. |
 | Error/effect control | Strict bounded body, sanitized typed error, 202/401/204, caller scope, cancellation-safe slot. |
 | Contract/migration | Existing endpoint and schemas used unmodified; no migration. |
-| Executed gates | Local native, HTTP schema and recovery, strict compiler, formatter and schema pass; target pending. |
+| Executed gates | Local native, HTTP schema and recovery, strict compiler, formatter and schema pass; exact target passed. |
 | Security/privacy | Actual HTTP denials, scanner no mutation, independent accounts/expiry/revocation, no real mail. |
 | Risks | BFF, TLS, provider, proxy, timing, load, operational recovery remain open. |
 | Documentation | Prior CI evidence and backlog updated; this report. |

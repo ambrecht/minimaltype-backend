@@ -236,6 +236,39 @@ def run():
     require(second[0] == 200 and second[1].get("Cache-Control") == "no-store", "private redeem")
     second_grant = validate_schema(second[2], "login-token.json")
     require(second_grant["accessToken"] != access_token, "independent credentials")
+    # Regression: v1 expiresAt must match the effective non-renewable
+    # credential deadline, not the longer (inaccessible) proposal.
+    token_digest = hashlib.sha256(second_grant["accessToken"].encode()).hexdigest()
+    lifetime = db_query("SELECT extract(epoch FROM expires_at - last_seen_at)::bigint "
+                        "FROM genesis.auth_sessions WHERE token_hash=decode('" + token_digest + "','hex')")
+    require(lifetime == "604800", "effective credential lifetime differs from issued deadline: " + lifetime + " seconds")
+    require(db_query("SELECT (created_at=last_seen_at AND expires_at-created_at=interval '168 hours')::text "
+                     "FROM genesis.auth_sessions WHERE token_hash=decode('" + token_digest + "','hex')") == "true",
+            "stored issuance instant and absolute deadline differ")
+    stored_deadline = db_query("SELECT to_char(expires_at AT TIME ZONE 'UTC', "
+                               "'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"') FROM genesis.auth_sessions "
+                               "WHERE token_hash=decode('" + token_digest + "','hex')")
+    require(second_grant["expiresAt"] == stored_deadline, "wire and stored deadlines differ")
+    # Real explicit reauthentication after expiry, no implicit extension.
+    require(login("fixed-deadline@example.invalid")[0] == 202, "fixed deadline challenge")
+    first = redeem(mails()[-1]["token"])
+    require(first[0] == 200, "fixed deadline grant")
+    first_grant = validate_schema(first[2], "login-token.json")
+    first_digest = hashlib.sha256(first_grant["accessToken"].encode()).hexdigest()
+    db_query("UPDATE genesis.auth_sessions SET expires_at=clock_timestamp()-interval '1 second' "
+             "WHERE token_hash=decode('" + first_digest + "','hex')")
+    error(private("POST", "logout", b"", {"Authorization": "Bearer " + first_grant["accessToken"]}),
+          401, "unauthenticated")
+    require(login("fixed-deadline@example.invalid")[0] == 202, "explicit re-authentication")
+    reauthenticated = redeem(mails()[-1]["token"])
+    require(reauthenticated[0] == 200, "new valid grant")
+    new_grant = validate_schema(reauthenticated[2], "login-token.json")
+    require(new_grant["accountId"] == first_grant["accountId"] and
+            new_grant["accessToken"] != first_grant["accessToken"], "renewal must issue independent credential")
+    error(private("POST", "logout", b"", {"Authorization": "Bearer " + first_grant["accessToken"]}),
+          401, "unauthenticated")
+    print("PASS exact wire/stored seven-day deadline, expiry requires renewed explicit verification")
+
     require(second_grant["accountId"] != "fba009a3-bdc3-4675-8217-61c259bca6ee", "no legacy merge")
     error(redeem(mails()[1]["token"]), 401, "unauthenticated")
     error(redeem("Z" * 64), 401, "unauthenticated")
@@ -257,6 +290,15 @@ def run():
     error(response, 503, "temporarily_unavailable")
     require(b"synthetic delivery error" not in response[2] and counts() == before_failure,
             "delivery failure leaked or created account")
+    # Delivery occurs after the admission commit. Failed attempts must still
+    # consume the address budget; never automatically roll back the throttle.
+    capture_before_failed_retries = len(mails())
+    for _ in range(4):
+        error(login("delivery-failure@example.invalid"), 503, "temporarily_unavailable")
+    require(login("delivery-failure@example.invalid")[0] == 202 and
+            len(mails()) == capture_before_failed_retries and counts() == before_failure,
+            "failed delivery incorrectly refunded rate allowance")
+    print("PASS failed delivery attempts retain rate-limit budget")
     # Actual independent requests: hold the synthetic callback after commit,
     # verify the single connection slot rejects rather than queues, release it.
     start_mail_count = len(mails())

@@ -174,6 +174,65 @@ $$;
 \echo PASS nonempty maintenance migration preserves existing challenge and rate key
 SQL_UPGRADE
 "${psql[@]}" -d mt_genesis_lab -c 'CREATE ROLE mt_identity_maintenance LOGIN NOBYPASSRLS IN ROLE genesis_identity_maintenance;'
+# Reproduce the historical 30-day issuance versus the 7-day effective cutoff.
+"${psql[@]}" -d mt_genesis_lab <<'SQL_EXPIRY'
+DO $$
+DECLARE
+    login_digest bytea := sha256(convert_to('synthetic expiry upgrade challenge', 'UTF8'));
+    access_digest bytea := sha256(convert_to('synthetic expiry upgrade access', 'UTF8'));
+    issued record;
+BEGIN
+    IF NOT genesis.issue_login_challenge(
+        login_digest, 'expiry-upgrade@example.invalid',
+        sha256(convert_to('expiry-upgrade-address', 'UTF8')),
+        sha256(convert_to('expiry-upgrade-caller', 'UTF8'))
+    ) THEN
+        RAISE EXCEPTION 'could not seed pre-expiry-migration challenge';
+    END IF;
+    SELECT * INTO STRICT issued FROM genesis.redeem_login_challenge(login_digest, access_digest);
+    IF NOT EXISTS (
+        SELECT 1 FROM genesis.auth_sessions
+        WHERE token_hash = access_digest
+          AND expires_at = issued.session_expires_at
+          AND expires_at - last_seen_at = interval '30 days'
+    ) THEN
+        RAISE EXCEPTION 'historical 30-day expiry not reproduced';
+    END IF;
+    UPDATE genesis.auth_sessions SET last_seen_at = clock_timestamp() - interval '169 hours'
+    WHERE token_hash = access_digest;
+    IF genesis.authenticate_token(access_digest) IS NOT NULL THEN
+        RAISE EXCEPTION 'historical idle deadline did not reject credential';
+    END IF;
+    -- Retain a deterministic nonempty expired legacy credential for upgrade.
+    UPDATE genesis.auth_sessions
+    SET last_seen_at = '2026-01-01T00:00:00Z', expires_at = '2030-01-01T00:00:00Z'
+    WHERE token_hash = access_digest;
+END;
+$$;
+\echo Baseline reproduced: 30-day advertised deadline, authentication denied after 169 hours
+SQL_EXPIRY
+apply_lab_migration mt_genesis_lab 008_p0_session_deadline.sql
+"${psql[@]}" -d mt_genesis_lab <<'SQL_EXPIRY'
+DO $$
+DECLARE access_digest bytea := sha256(convert_to('synthetic expiry upgrade access', 'UTF8'));
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM genesis.auth_sessions AS session
+        JOIN genesis.identities AS identity ON identity.owner_id = session.owner_id
+        WHERE session.token_hash = access_digest
+          AND session.last_seen_at = '2026-01-01T00:00:00Z'
+          AND session.expires_at = '2030-01-01T00:00:00Z'
+          AND session.revoked_at IS NULL
+          AND identity.issuer = 'magic-link-email-v1'
+          AND identity.subject = 'expiry-upgrade@example.invalid'
+    ) OR genesis.authenticate_token(access_digest) IS NOT NULL THEN
+        RAISE EXCEPTION 'deadline migration changed legacy credential or revived it';
+    END IF;
+END;
+$$;
+\echo PASS fixed deadline migration preserves existing expired credential, does not revive it
+SQL_EXPIRY
 assert_lab_migrations_complete mt_genesis_lab
 probe_interrupted_migration
 apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql
