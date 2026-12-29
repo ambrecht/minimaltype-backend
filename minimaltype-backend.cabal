@@ -13,7 +13,7 @@ library
   import: warnings
   hs-source-dirs: src
   build-depends: wai, http-types, network, servant-server, tagged
-  exposed-modules: Core.Types, Core.Error, Modules.Writing.Domain, Modules.Writing.ReadModel, Modules.Writing.ReadPostgreSQL, Modules.Sync.Domain, Infrastructure.DB.Archive, Infrastructure.HTTP.Json, Infrastructure.HTTP.Identity, Infrastructure.HTTP.Transport, Infrastructure.HTTP.Archive, Infrastructure.HTTP.PrivateAPI, Modules.Search.PostgreSQL, Modules.Identity.Context, Modules.Identity.Account, Modules.Identity.Token, Modules.Identity.Login, Modules.Entitlements.Policy, Infrastructure.DB.Transaction, Modules.Writing.PostgreSQL, Modules.Writing.Contract.V1, Modules.Sync.PostgreSQL
+  exposed-modules: Core.Types, Core.Error, Modules.Writing.Domain, Modules.Writing.ReadModel, Modules.Writing.ReadPostgreSQL, Modules.Sync.Domain, Infrastructure.DB.Archive, Infrastructure.HTTP.Json, Infrastructure.HTTP.Identity, Infrastructure.HTTP.Transport, Infrastructure.HTTP.Archive, Infrastructure.HTTP.PrivateAPI, Modules.Search.PostgreSQL, Modules.Identity.Context, Modules.Identity.Account, Modules.Identity.Token, Modules.Identity.Login, Modules.Entitlements.Policy, Infrastructure.DB.Transaction, Infrastructure.DB.ConnectionSlot, Modules.Writing.PostgreSQL, Modules.Writing.Contract.V1, Modules.Sync.PostgreSQL
 
 executable minimaltype-backend
   import: warnings

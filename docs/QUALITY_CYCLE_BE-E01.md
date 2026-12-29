@@ -6,6 +6,8 @@ login → account → archive → independent read → logout workflow.
 This is isolated development only; no real user, mail delivery, public route,
 production deployment or production database.
 
+**Exact target verification:** [CI 52587405497](https://github.com/ambrecht/minimaltype-backend/actions/runs/52587405497) passed all three jobs for 5dcfe99f4b6a734c65533d7fa4b1aa85de933717; actual GHC9.10.3, 45 Hspec/300 properties, full HTTP suite and 23-table recovery.
+
 ## Actual implementation
 
 The existing private identity WAI application is now composed with the
@@ -112,8 +114,7 @@ startup diagnostic. Neither is counted as a pass. The slow-client test now
 establishes a free slot, observes actual socket readiness and two busy
 responses, and retries only a confirmed early 503; both exact final reruns
 passed all gates including fresh-cluster recovery. No database or policy
-checks were removed. The target GHC9.10.3/Stack LTS24.71 CI remains mandatory
-on the exact new commit.
+checks were removed. The target GHC9.10.3/Stack LTS24.71 CI passed on the exact commit above.
 
 No public BFF, actual browser cookie/session-bound CSRF, trusted proxy/source
 metadata, real mail provider or service access policy, deployment, actual
@@ -144,7 +145,7 @@ without rewriting existing Hspec coverage.
 | Integrity/isolation/local flow | Real exact independent GET/receipt, replay, two owners, no WRITE/frontend mutation. |
 | Errors/effects | Expected-account precheck, explicit response codes, transaction before receipt, SQL faults scrubbed. |
 | API/migration | Wire schemas unchanged, additive 009, prior eight files immutable and nonempty upgrade tested. |
-| Tested gates | Native HTTP, database, restore, strict/compiler/schema/format; exact target pending. |
+| Tested gates | Native HTTP, database, restore, strict/compiler/schema/format; exact target passed. |
 | Security/privacy | Actual roles, revoked/expired credential, foreign, body/cancellation and logout race; synthetic only. |
 | Risks | BFF/provider, full traffic limits, production operational/security/physical device review pending. |
 | Documentation | Current read model/transport/quality backlog, this report; no release claim. |

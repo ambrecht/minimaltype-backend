@@ -6,7 +6,12 @@ module Infrastructure.HTTP.Transport
     isPrivateLoopbackRequest,
     headerValues,
     bearerToken,
+    canonicalExpectedAccount,
+    singleTextHeader,
     tryUseSlot,
+    Admission,
+    newAdmission,
+    withResponseAdmission,
     withConnectionSlot,
     BodyFailure (..),
     readBoundedBody,
@@ -19,11 +24,13 @@ module Infrastructure.HTTP.Transport
     emptyResponse,
     methodNotAllowed,
     noRequestBody,
+    closeRejectedBody,
   )
 where
 
 import Control.Concurrent.MVar
 import Control.Exception (Handler (..), catches, finally, mask)
+import Core.Types (AccountId, accountUUID, mkAccountId)
 import qualified Data.Aeson as JSON
 import qualified Data.ByteString as B
 import qualified Data.ByteString.Lazy as BL
@@ -32,6 +39,7 @@ import qualified Data.Text.Encoding as TE
 import qualified Data.UUID as UUID
 import qualified Data.UUID.V4 as UUID
 import Database.PostgreSQL.Simple (Connection, FormatError, QueryError, ResultError, SqlError)
+import Infrastructure.DB.ConnectionSlot (DatabaseSlot, tryUseConnection)
 import Modules.Identity.Login (IdentityStorageFailure)
 import Modules.Identity.Token (fingerprintPresentedToken)
 import Network.HTTP.Types
@@ -79,6 +87,17 @@ headerValues :: HeaderName -> Request -> [B.ByteString]
 headerValues name request =
   [value | (header, value) <- requestHeaders request, header == name]
 
+singleTextHeader :: HeaderName -> Request -> Maybe T.Text
+singleTextHeader header request = case headerValues header request of
+  [value] -> either (const Nothing) Just (TE.decodeUtf8' value)
+  _ -> Nothing
+
+canonicalExpectedAccount :: Request -> Maybe AccountId
+canonicalExpectedAccount request = do
+  candidate <- singleTextHeader "X-Expected-Account" request
+  account <- mkAccountId candidate
+  if UUID.toText (accountUUID account) == candidate then Just account else Nothing
+
 bearerToken :: Request -> Maybe T.Text
 bearerToken request = do
   bytes <- case headerValues hAuthorization request of
@@ -96,9 +115,28 @@ tryUseSlot slot action = mask $ \restore -> do
     Nothing -> pure Nothing
     Just resource -> Just <$> (restore (action resource) `finally` putMVar slot resource)
 
-withConnectionSlot :: MVar Connection -> T.Text -> (Connection -> IO Response) -> IO Response
+-- Concrete application-lane admission: the permit covers request handling
+-- AND the WAI response callback, not just construction of a lazy Response.
+-- A full lane refuses immediately; it does not queue a resource waiter.
+newtype Admission = Admission (MVar Int)
+
+newAdmission :: Int -> IO Admission
+newAdmission limit = Admission <$> newMVar (max 0 limit)
+
+withResponseAdmission :: Admission -> Application -> Application
+withResponseAdmission (Admission permits) application request respond =
+  mask $ \restore -> do
+    admitted <- modifyMVar permits $ \available ->
+      if available > 0 then pure (available - 1, True) else pure (available, False)
+    if admitted
+      then restore (application request respond) `finally` modifyMVar_ permits (pure . (+ 1))
+      else restore $ do
+        response <- withRequestId (pure . temporaryFailure)
+        respond (mapResponseHeaders (("Connection", "close") :) response)
+
+withConnectionSlot :: DatabaseSlot -> T.Text -> (Connection -> IO Response) -> IO Response
 withConnectionSlot slot requestId action =
-  maybe (temporaryFailure requestId) id <$> tryUseSlot slot action
+  maybe (temporaryFailure requestId) id <$> tryUseConnection slot action
 
 data BodyFailure = BodyTooLarge | BodyTimedOut
 
@@ -125,6 +163,16 @@ noRequestBody :: Request -> Bool
 noRequestBody request = case requestBodyLength request of
   KnownLength 0 -> True
   _ -> False
+
+-- Early rejection must not drain a potentially unbounded unread body
+-- or reuse that connection. The same guard protects every private route.
+closeRejectedBody :: Request -> Response -> Response
+closeRejectedBody request response
+  | statusCode (responseStatus response) >= 400 && not (noRequestBody request) =
+      mapResponseHeaders closeHeader response
+  | otherwise = response
+  where
+    closeHeader headers = ("Connection", "close") : filter ((/= "Connection") . fst) headers
 
 bodyFailureResponse :: T.Text -> BodyFailure -> Response
 bodyFailureResponse requestId failure =

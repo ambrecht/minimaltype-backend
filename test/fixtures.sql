@@ -4,6 +4,19 @@ CREATE TABLE public.lab_marker(marker text NOT NULL); INSERT INTO public.lab_mar
 GRANT SELECT ON public.lab_marker TO genesis_auth;
 CREATE FUNCTION genesis.lab_fail_receipt() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF NEW.operation_id='11111111-1111-4111-8111-000000000999' THEN RAISE EXCEPTION 'synthetic rollback'; END IF; RETURN NEW; END$$;
 CREATE TRIGGER lab_fail_receipt BEFORE INSERT ON genesis.operation_receipts FOR EACH ROW EXECUTE FUNCTION genesis.lab_fail_receipt();
+-- Test-only deliberate statement delay. Transaction timeout must roll back
+-- the original and sequence, rather than issuing an uncommitted receipt.
+CREATE FUNCTION genesis.lab_delay_receipt() RETURNS trigger LANGUAGE plpgsql
+SET search_path = pg_catalog, genesis, pg_temp AS $$
+BEGIN
+    IF NEW.operation_id = '11111111-1111-4111-8111-000000000998' THEN
+        PERFORM pg_sleep(6);
+    END IF;
+    RETURN NEW;
+END;
+$$;
+CREATE TRIGGER lab_delay_receipt BEFORE INSERT ON genesis.operation_receipts
+FOR EACH ROW EXECUTE FUNCTION genesis.lab_delay_receipt();
 CREATE FUNCTION genesis.lab_fail_chunk() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF NEW.session_id='00000000-0000-4000-8000-000000005100' AND EXISTS(SELECT 1 FROM genesis.search_jobs WHERE owner_id=NEW.owner_id AND session_id=NEW.session_id AND attempts=0) THEN RAISE EXCEPTION 'synthetic projection failure'; END IF; RETURN NEW; END$$;
 CREATE TRIGGER lab_fail_chunk BEFORE INSERT ON genesis.search_chunks FOR EACH ROW EXECUTE FUNCTION genesis.lab_fail_chunk();
 CREATE FUNCTION public.lab_reset() RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,genesis SET client_min_messages=warning AS $$

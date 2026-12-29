@@ -4,6 +4,7 @@ import hashlib
 import http.client
 import json
 import select
+import socket
 import time
 import uuid
 
@@ -270,13 +271,38 @@ def run_archive(port, grant, other):
     explicit_entitlement(foreign)
     pending = archive_payload()
     with held_archive(port, other, pending, grant) as (client, remainder):
-        require(wire("POST", port, "auth/logout", other, b"")[0] == 204, "concurrent logout")
+        require(wire("POST", port, "auth/logout", other, b"", expected=other["accountId"])[0] == 204, "concurrent logout")
         client.send(remainder)
         result = client.getresponse()
         error((result.status, dict(result.getheaders()), result.read()), 401, "unauthenticated")
     require(count_originals(foreign, pending["sessionId"]) == "0", "revoked pending archive persisted")
     error(wire("GET", port, "account", other), 401, "unauthenticated")
     print("PASS actual logout during pending HTTP body, transaction revalidation rejects revoked credential")
+
+    # A full-size response stays admitted until its actual transmission,
+    # even after the DB connection is returned. A second large read must not
+    # generate another large response while the first receiver is stalled.
+    large = archive_payload()
+    large["text"] = "\x00" * 2_000_000
+    large_result = archive(port, grant, large)
+    require(large_result[0] == 201, "large synthetic archive")
+    headers = {"Host": "minimaltype-backend.invalid", "Authorization": "Bearer " + grant["accessToken"],
+               "X-Expected-Account": owner}
+    with contextlib.closing(http.client.HTTPConnection("127.0.0.1", port, timeout=5)) as stalled:
+        stalled.connect()
+        stalled.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+        stalled.request("GET", "/api/v1/sessions/" + large["sessionId"], headers=headers)
+        first = stalled.getresponse()
+        require(first.status == 200, "large response did not start")
+        error(load(port, grant, large["sessionId"]), 503, "temporarily_unavailable")
+        first.close()
+    for _ in range(100):
+        if wire("GET", port, "account", grant)[0] == 200:
+            break
+        time.sleep(0.03)
+    else:
+        raise AssertionError("response abort did not release admission")
+    print("PASS large slow response holds lane through send, second refused, abort releases")
 
     # Losing a paid entitlement must not hide an owned archived original.
     db_query("UPDATE genesis.entitlements SET valid_until=clock_timestamp()-interval '1 second' "

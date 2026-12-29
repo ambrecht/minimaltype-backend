@@ -11,35 +11,40 @@ import qualified Data.Text as T
 import Data.Time.Format (defaultTimeLocale, formatTime)
 import qualified Data.UUID as UUID
 import Database.PostgreSQL.Simple (Connection)
+import Infrastructure.DB.ConnectionSlot (DatabaseSlot, tryUseConnection)
 import Infrastructure.HTTP.Json (decodeSingleStringField)
 import Infrastructure.HTTP.Transport
-import Modules.Identity.Context (authenticate, revokeToken)
+import Modules.Identity.Context (accountId, authenticate, revokeToken)
 import Modules.Identity.Login
 import Modules.Identity.Token (RateLimitSecret)
 import Network.HTTP.Types
 import Network.Wai
+import System.Timeout (timeout)
 
 -- One explicitly provided, dedicated identity connection in this laboratory.
--- No connection is opened per request, and a busy slot fails rather than queues.
+-- The role connection is reused or reconnected after failure; busy refuses.
 -- The delivery function is injected; no actual mail service is configured here.
 identityApplication ::
   B.ByteString ->
-  MVar Connection ->
+  DatabaseSlot ->
   RateLimitSecret ->
+  MVar () ->
   (ChallengeDelivery -> IO ()) ->
   Application
-identityApplication expectedHost identityConnection rateSecret deliver request respond =
-  withRequestId (routeIdentity expectedHost identityConnection rateSecret deliver request) >>= respond
+identityApplication expectedHost identityConnection rateSecret deliverySlot deliver request respond =
+  withRequestId (routeIdentity expectedHost identityConnection rateSecret deliverySlot deliver request)
+    >>= respond . closeRejectedBody request
 
 routeIdentity ::
   B.ByteString ->
-  MVar Connection ->
+  DatabaseSlot ->
   RateLimitSecret ->
+  MVar () ->
   (ChallengeDelivery -> IO ()) ->
   Request ->
   T.Text ->
   IO Response
-routeIdentity expectedHost identityConnection rateSecret deliver request requestId
+routeIdentity expectedHost identityConnection rateSecret deliverySlot deliver request requestId
   | not (isPrivateLoopbackRequest expectedHost request) =
       pure (failureResponse requestId status403 "forbidden" False)
   | not (B.null (rawQueryString request)) =
@@ -50,8 +55,7 @@ routeIdentity expectedHost identityConnection rateSecret deliver request request
       case rawPathInfo request of
         "/api/v1/auth/login/request" ->
           withStringField request requestId "email" $ \email ->
-            withConnectionSlot identityConnection requestId $ \connection ->
-              issueLogin connection rateSecret deliver requestId email
+            issueLogin identityConnection rateSecret deliverySlot deliver requestId email
         "/api/v1/auth/login/redeem" ->
           withStringField request requestId "token" $ \token ->
             withConnectionSlot identityConnection requestId $ \connection ->
@@ -73,18 +77,32 @@ withStringField request requestId field action
             Left _ -> pure (invalidRequest requestId)
             Right value -> action value
 
-issueLogin :: Connection -> RateLimitSecret -> (ChallengeDelivery -> IO ()) -> T.Text -> T.Text -> IO Response
-issueLogin connection rateSecret deliver requestId email = do
-  -- All admitted requests in this isolated backend originate at the fixed
-  -- local service, not an untrusted forwarded client address.
-  outcome <- requestMagicLink connection rateSecret "laboratory-loopback" email
-  case outcome of
-    Left _ -> pure (invalidRequest requestId)
-    Right delivery -> do
-      mapM_ deliver delivery
-      -- Known, unknown and rate-limited valid email addresses share the exact
-      -- status/body. A real delivery queue/timing policy is not implemented.
-      pure (emptyResponse status202)
+issueLogin ::
+  DatabaseSlot ->
+  RateLimitSecret ->
+  MVar () ->
+  (ChallengeDelivery -> IO ()) ->
+  T.Text ->
+  T.Text ->
+  IO Response
+issueLogin identityConnection rateSecret deliverySlot deliver requestId email = do
+  -- Reserve the separate delivery slot before admission. A busy delivery
+  -- does not debit the DB rate budget, issue a challenge, or queue work.
+  accepted <- tryUseSlot deliverySlot $ \() -> do
+    outcome <- tryUseConnection identityConnection $ \connection ->
+      requestMagicLink connection rateSecret "laboratory-loopback" email
+    -- The challenge/admission transaction is committed and the DB connection
+    -- released before the delivery callback runs, even on failure.
+    case outcome of
+      Nothing -> pure (temporaryFailure requestId)
+      Just (Left _) -> pure (invalidRequest requestId)
+      Just (Right Nothing) -> pure (emptyResponse status202)
+      Just (Right (Just delivery)) -> do
+        delivered <- timeout 2000000 (deliver delivery)
+        -- Ambiguous delivery is a temporary failure; committed rate budget
+        -- is retained and a client must not automatically loop.
+        pure (maybe (temporaryFailure requestId) (const (emptyResponse status202)) delivered)
+  pure (maybe (temporaryFailure requestId) id accepted)
 
 redeemLogin :: Connection -> T.Text -> T.Text -> IO Response
 redeemLogin connection requestId token
@@ -113,7 +131,7 @@ grantJson grant =
       "expiresAt" JSON..= formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%S%3QZ" (grantExpiresAt grant)
     ]
 
-logoutIdentity :: MVar Connection -> Request -> T.Text -> IO Response
+logoutIdentity :: DatabaseSlot -> Request -> T.Text -> IO Response
 logoutIdentity slot request requestId = do
   body <- readBoundedBody 4096 request
   case body of
@@ -127,6 +145,12 @@ logoutIdentity slot request requestId = do
             authenticated <- authenticate connection token
             case authenticated of
               Nothing -> pure (unauthenticated requestId)
-              Just _ -> do
-                revoked <- revokeToken connection token
-                pure $ if revoked then emptyResponse status204 else unauthenticated requestId
+              Just context ->
+                case canonicalExpectedAccount request of
+                  Nothing -> pure (invalidRequest requestId)
+                  Just expected
+                    | expected /= accountId context ->
+                        pure (failureResponse requestId status403 "forbidden" False)
+                    | otherwise -> do
+                        revoked <- revokeToken connection token
+                        pure $ if revoked then emptyResponse status204 else unauthenticated requestId

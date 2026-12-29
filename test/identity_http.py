@@ -13,6 +13,8 @@ import time
 
 from http_support import counts, db_query, error, request, require, validate_schema
 from archive_http import run_archive
+from reliability_http import run_reliability
+from wire_contract import probe_planned_routes, finish_audit
 
 BACKEND_PORT = int(sys.argv[1])
 MAILBOX = pathlib.Path(sys.argv[2])
@@ -282,13 +284,21 @@ def run():
             time.sleep(0.02)
         else:
             raise AssertionError("synthetic delivery hold did not start")
+        # Delivery may be slow, but an independent already-authenticated
+        # account lookup must not be blocked by its identity DB connection.
+        during_delivery = request(BACKEND_PORT, "GET", "/api/v1/account",
+                                  headers={"Host": HOST, "Authorization": "Bearer " + second_grant["accessToken"]})
+        require(during_delivery[0] == 200, "slow delivery holds the identity database slot")
+        before_busy = db_query("SELECT concat(count(*),'|',coalesce(sum(request_count),0)) FROM genesis.login_rate_limits")
         error(login("busy@example.invalid"), 503, "temporarily_unavailable")
+        require(db_query("SELECT concat(count(*),'|',coalesce(sum(request_count),0)) FROM genesis.login_rate_limits") == before_busy,
+                "busy delivery consumed an admission budget")
     finally:
         pathlib.Path(str(MAILBOX) + ".release").touch()
         worker.join(timeout=5)
     require(len(held_result) == 1 and held_result[0][0] == 202, "held request not restored")
     require(login("busy@example.invalid")[0] == 202, "slot not reusable")
-    print("PASS sanitized delivery failure and bounded busy-connection rejection/recovery")
+    print("PASS independent authenticated reads during slow delivery, bounded delivery and recovery")
 
     # A sixth same-address request remains indistinguishable and not delivered.
     require(login("writer@example.invalid")[0] == 202, "verified known generic response")
@@ -296,15 +306,37 @@ def run():
     for _ in range(5):
         require(login("synthetic-http@example.invalid")[0] == 202, "rate-limited generic response")
     require(len(mails()) == before + 4, "rate cap did not hold")
+    # Fresh synthetic rate window, deliberately no provider/network.
+    db_query("UPDATE genesis.login_rate_limits SET window_started_at=clock_timestamp()-interval '16 minutes'")
+    pathlib.Path(str(MAILBOX) + ".release").unlink()
+    started_at = time.monotonic()
+    error(login("hold@example.invalid"), 503, "temporarily_unavailable")
+    require(time.monotonic() - started_at < 4.5, "delivery exceeded bounded deadline")
+    require(login("post-timeout@example.invalid")[0] == 202, "delivery slot not released on timeout")
+    print("PASS elapsed delivery timeout and slot reuse")
     run_archive(BACKEND_PORT, second_grant, new_grant)
+    run_reliability(BACKEND_PORT, second_grant)
+    probe_planned_routes(BACKEND_PORT, second_grant, request)
     error(private("POST", "logout", b""), 401, "unauthenticated")
-    require(private("POST", "logout", b"", {"Authorization": "Bearer " + access_token})[0] == 204,
+    error(private("POST", "logout", b"", {"Authorization": "Bearer " + access_token}),
+          400, "validation_error")
+    existing = request(BACKEND_PORT, "GET", "/api/v1/account",
+                       headers={"Host": HOST, "Authorization": "Bearer " + access_token})
+    require(existing[0] == 200, "missing expected account revoked token")
+    existing_account = validate_schema(existing[2], "account.json")["accountId"]
+    error(private("POST", "logout", b"", {"Authorization": "Bearer " + access_token,
+                                           "X-Expected-Account": second_grant["accountId"]}),
+          403, "forbidden")
+    require(private("POST", "logout", b"", {"Authorization": "Bearer " + access_token,
+                                             "X-Expected-Account": existing_account})[0] == 204,
             "logout failed")
     error(private("POST", "logout", b"", {"Authorization": "Bearer " + access_token}),
           401, "unauthenticated")
-    require(private("POST", "logout", b"", {"Authorization": "Bearer " + second_grant["accessToken"]})[0] == 204,
+    require(private("POST", "logout", b"", {"Authorization": "Bearer " + second_grant["accessToken"],
+                                             "X-Expected-Account": second_grant["accountId"]})[0] == 204,
             "second account unexpectedly revoked")
     print("PASS generic throttling and individually revoked independent bearer sessions")
+    finish_audit()
 
 
 if __name__ == "__main__":

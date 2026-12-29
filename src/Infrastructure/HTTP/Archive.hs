@@ -2,7 +2,6 @@
 
 module Infrastructure.HTTP.Archive (archiveApplication) where
 
-import Control.Concurrent.MVar (MVar)
 import Core.Error
 import Core.Types
 import qualified Data.Aeson as JSON
@@ -12,6 +11,7 @@ import qualified Data.Text.Encoding as TE
 import Data.Time.Format (defaultTimeLocale, formatTime)
 import qualified Data.UUID as UUID
 import Database.PostgreSQL.Simple (Connection)
+import Infrastructure.DB.ConnectionSlot (DatabaseSlot, tryUseConnection)
 import Infrastructure.HTTP.Json (decodeArchiveRequest)
 import Infrastructure.HTTP.Transport
 import Modules.Entitlements.Policy (ActiveEntitlement (..))
@@ -23,22 +23,12 @@ import Modules.Writing.ReadPostgreSQL
 import Network.HTTP.Types
 import Network.Wai
 
-archiveApplication :: B.ByteString -> MVar Connection -> MVar Connection -> Application
+archiveApplication :: B.ByteString -> DatabaseSlot -> DatabaseSlot -> Application
 archiveApplication expectedHost authSlot archiveSlot request respond =
   withRequestId (routeArchive expectedHost authSlot archiveSlot request)
-    >>= respond . closeRejectedUpload request
+    >>= respond . closeRejectedBody request
 
--- On an early rejection we intentionally did not consume the request body.
--- Do not keep such a connection around for pipelining or arbitrary draining.
-closeRejectedUpload :: Request -> Response -> Response
-closeRejectedUpload request response
-  | statusCode (responseStatus response) >= 400 && not (noRequestBody request) =
-      mapResponseHeaders closeHeader response
-  | otherwise = response
-  where
-    closeHeader headers = ("Connection", "close") : filter ((/= "Connection") . fst) headers
-
-routeArchive :: B.ByteString -> MVar Connection -> MVar Connection -> Request -> T.Text -> IO Response
+routeArchive :: B.ByteString -> DatabaseSlot -> DatabaseSlot -> Request -> T.Text -> IO Response
 routeArchive expectedHost authSlot archiveSlot request requestId
   | not (isPrivateLoopbackRequest expectedHost request) =
       pure (failureResponse requestId status403 "forbidden" False)
@@ -60,41 +50,30 @@ routeArchive expectedHost authSlot archiveSlot request requestId
 -- archive slot or reading a large body. The domain service revalidates the
 -- context under the account lock, including logout while reading the body.
 withVerifiedAccount ::
-  MVar Connection -> Request -> T.Text -> (AccountContext -> IO Response) -> IO Response
+  DatabaseSlot -> Request -> T.Text -> (AccountContext -> IO Response) -> IO Response
 withVerifiedAccount authSlot request requestId action =
   case bearerToken request of
     Nothing -> pure (unauthenticated requestId)
     Just token -> do
-      verification <- tryUseSlot authSlot (\connection -> authenticate connection token)
+      verification <- tryUseConnection authSlot (\connection -> authenticate connection token)
       case verification of
         Nothing -> pure (temporaryFailure requestId)
         Just Nothing -> pure (unauthenticated requestId)
         Just (Just context) -> action context
 
 withVerifiedExpectedAccount ::
-  MVar Connection ->
+  DatabaseSlot ->
   Request ->
   T.Text ->
   (AccountContext -> AccountId -> IO Response) ->
   IO Response
 withVerifiedExpectedAccount authSlot request requestId action =
   withVerifiedAccount authSlot request requestId $ \context ->
-    case canonicalAccountHeader request of
+    case canonicalExpectedAccount request of
       Nothing -> pure (invalidRequest requestId)
       Just expected
         | expected /= accountId context -> pure (failureResponse requestId status403 "forbidden" False)
         | otherwise -> action context expected
-
-canonicalAccountHeader :: Request -> Maybe AccountId
-canonicalAccountHeader request = do
-  candidate <- singleTextHeader "X-Expected-Account" request
-  account <- mkAccountId candidate
-  if UUID.toText (accountUUID account) == candidate then Just account else Nothing
-
-singleTextHeader :: HeaderName -> Request -> Maybe T.Text
-singleTextHeader header request = case headerValues header request of
-  [value] -> either (const Nothing) Just (TE.decodeUtf8' value)
-  _ -> Nothing
 
 accountResponse :: AccountContext -> Request -> T.Text -> Connection -> IO Response
 accountResponse context request requestId connection

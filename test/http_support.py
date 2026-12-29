@@ -6,6 +6,7 @@ import pathlib
 import subprocess
 
 import jsonschema
+from wire_contract import audit_exchange
 
 SCHEMAS = pathlib.Path("contracts/schemas")
 PSQL = "/tmp/mt-toolchain/usr/lib/postgresql/17/bin/psql"
@@ -37,10 +38,12 @@ def counts():
 
 
 def request(port, method, path, body=None, headers=None, chunked=False):
-    with contextlib.closing(http.client.HTTPConnection("127.0.0.1", port, timeout=5)) as client:
+    with contextlib.closing(http.client.HTTPConnection("127.0.0.1", port, timeout=8)) as client:
         client.request(method, path, body, headers or {}, encode_chunked=chunked)
         response = client.getresponse()
-        return response.status, dict(response.getheaders()), response.read()
+        result = response.status, dict(response.getheaders()), response.read()
+        audit_exchange(method, path, body, headers or {}, result)
+        return result
 
 
 def validate_schema(body, name):
