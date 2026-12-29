@@ -68,3 +68,15 @@ All test data synthetic.
 Next: complete target Stack gate and then CQ-005/006 least-privilege
 SECURITY DEFINER ownership, canonical migration/restore evidence. Incremental
 test-fixture readability is separately tracked, not mixed with domain behavior.
+
+### Target compiler warning gate found a compatibility issue
+
+CI run 52554924859 on `d79e628fc857ce8beaa2129997bf7aa04bf97974`:
+native and adapter jobs passed; locked GHC9.10.3 compiled dependencies and reached
+the project, then correctly failed the fatal project warning in Sync.Domain:
+`Data.List (foldl')` became redundant because GHC9.10's Prelude also exports
+foldl'. Both Sync.Domain and Sync.PostgreSQL now use explicit qualified
+`List.foldl'`, which is available in both GHC9.6.6 and GHC9.10.3.
+No warning suppression or relaxation of -Werror. A new complete CI run is required
+to verify the corrected target path; the earlier CQ-004 target success remains
+valid for its own commit.

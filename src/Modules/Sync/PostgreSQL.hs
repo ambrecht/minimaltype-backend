@@ -6,7 +6,7 @@ import Control.Monad (unless, when)
 import Core.Error
 import Core.Types
 import Data.Int (Int64)
-import Data.List (foldl')
+import qualified Data.List as List
 import Data.UUID (UUID)
 import qualified Data.UUID as UUID
 import Database.PostgreSQL.Simple
@@ -33,7 +33,7 @@ pullWindow connection accountContext expectedAccount after frozenHighWater pageL
       let windowHighWater = maybe currentSequence id frozenHighWater
       when (windowHighWater < after || windowHighWater > currentSequence) (reject InvalidJson)
       pageChanges <- loadWindowChanges connection owner after windowHighWater pageLimit
-      let lastSequence = foldl' (\_ change -> sequenceNumber change) after pageChanges
+      let lastSequence = List.foldl' (\_ change -> sequenceNumber change) after pageChanges
           window = Window after windowHighWater pageChanges (lastSequence < windowHighWater)
       unless (validateWindow window) (reject UnexpectedStorage)
       pure window

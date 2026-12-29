@@ -2,7 +2,7 @@ module Modules.Sync.Domain (Change (..), Window (..), validateWindow, nextPositi
 
 import Core.Types (SessionId)
 import Data.Int (Int64)
-import Data.List (foldl')
+import qualified Data.List as List
 
 data Change = Change
   { sequenceNumber :: Int64,
@@ -40,7 +40,7 @@ isContiguous previousSequence (change : remaining) =
 
 lastSequenceInWindow :: Window -> Int64
 lastSequenceInWindow window =
-  foldl' (\_ change -> sequenceNumber change) (afterSequence window) (changes window)
+  List.foldl' (\_ change -> sequenceNumber change) (afterSequence window) (changes window)
 
 nextPosition :: Window -> Maybe Int64
 nextPosition window
