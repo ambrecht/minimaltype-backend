@@ -10,13 +10,13 @@ Functional backend foundation for a local-first writing instrument. Haskell, Ser
 - Recoverable, chunked search indexing after original commit; actual hashed-token identity verification and separate read/write/sync capabilities.
 - Loopback-only Servant health endpoint. **Private HTTP routes, account issuance/recovery, snapshot/opaque cursors, cloud adapter integration, production migration, billing and LIVE are not enabled.** No production data or secrets included.
 
-`contracts/` contains the versioned proposed API contract and synthetic fixtures. Four staged migrations were applied to disposable PostgreSQL, including nonempty archive reference upgrade. Real auth-role token lookup is tested internally, not exposed to HTTP. Purge/snapshot cleanup and release migrations remain gated. The local writing app remains independent.
+`contracts/` contains the versioned proposed API contract and synthetic fixtures. Five staged migrations were applied to disposable PostgreSQL, including nonempty archive reference upgrade. Real auth-role token lookup is tested internally, not exposed to HTTP. Purge/snapshot cleanup and release migrations remain gated. The local writing app remains independent.
 
 ## Reproduction
 
-Use a disposable Debian 13 x86_64 development environment (no system package installation). `scripts/provision-lab.sh` obtains pinned official packages, verifies checksums, and extracts them in `/tmp`. Then `scripts/run-native-lab.sh` builds with native GHC packages, creates a fresh throwaway PostgreSQL cluster on 127.0.0.1:58717 (isolated synthetic DB only), applies schema, tests role scopes and archive races, runs health endpoint, stops and removes cluster. Never use existing or production databases with these scripts. GHC 9.6.6 / PostgreSQL 17.12 lab; `stack.yaml` pins LTS 24.71 for the target toolchain, which remains a separate build gate. The `.cabal` file supports the chosen library range. Contract fixture check: `python3 contracts/contract-tests/test_schemas.py` (jsonschema required).
+Use a disposable Debian 13 x86_64 development environment (no system package installation). `scripts/provision-lab.sh` obtains pinned official packages, verifies checksums, and extracts them in `/tmp`. Then `scripts/run-native-lab.sh` builds with native GHC packages, creates a fresh throwaway PostgreSQL cluster on 127.0.0.1:58717 (isolated synthetic DB only), applies schema, tests role scopes and archive races, runs health endpoint, stops and removes cluster. Never use existing or production databases with these scripts. GHC 9.6.6 / PostgreSQL 17.12 lab; `stack.yaml` pins LTS 24.71 for the target toolchain, which passed all three CI jobs for 4eb290d (run 52557506419) and remains a mandatory gate for every new candidate. The `.cabal` file supports the chosen library range. Contract fixture check: `python3 contracts/contract-tests/test_schemas.py` (jsonschema required).
 
-See `docs/HARDENING.md` (29 Hspec examples; 200 generated property cases) and historical `docs/FOUNDATION.md` for executed evidence and remaining work. No live service or paid infrastructure is provisioned by this repository.
+See [CQ-005A](docs/QUALITY_CYCLE_CQ-005.md) and [CQ-006](docs/QUALITY_CYCLE_CQ-006.md) for updated evidence (34 Hspec examples, 300 generated property cases and role/recovery checks), and historical `docs/HARDENING.md` and `docs/FOUNDATION.md` for earlier work. No live service or paid infrastructure is provisioned by this repository.
 
 ## Mandatory engineering standard
 
@@ -42,3 +42,12 @@ the target compiler and dependencies, and GitHub/Hackage access. No system
 compiler is used; `stack.yaml.lock` pins the snapshot and writes are forbidden.
 The independent CI job executes the same synthetic fixtures and health check.
 See [CQ-004](docs/QUALITY_CYCLE_CQ-004.md) for verified scope and open gates.
+
+### Synthetic migration and recovery acceptance
+
+The lab runner now verifies `migrations/manifest.sha256`, rejects drift and
+out-of-order/pending entries, exercises a deliberately interrupted upgrade, and
+runs the same core tests before a fresh-cluster backup/restore drill.
+See [CQ-006](docs/QUALITY_CYCLE_CQ-006.md).
+This is isolated proof over synthetic data only. It is not approval to migrate
+or back up a production system.

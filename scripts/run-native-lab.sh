@@ -28,6 +28,7 @@ if [[ ${1:-} == --target-stack ]]; then
   printf 'Target compiler: %s\n' "$compiler_version"
   "${stack[@]}" build --test --no-run-tests --jobs 4
   test_command=("${stack[@]}" test --test-arguments '--randomize --seed 731711')
+  restore_seed_command=("${stack[@]}" test --test-arguments '--match "native database computes exact digest"')
   health_command=("${stack[@]}" exec minimaltype-backend)
 else
   # Build via native package set, no Cabal dependency download required.
@@ -36,6 +37,7 @@ else
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir /tmp/mt-genesis-build/test -Wall -Werror=incomplete-patterns -threaded "${packages[@]}" -L"$T/usr/lib/x86_64-linux-gnu" test/Main.hs -o /tmp/mt-genesis-build/tests
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir /tmp/mt-genesis-build/app -Wall -threaded -package servant-server -package warp -package aeson -L"$T/usr/lib/x86_64-linux-gnu" app/Main.hs -o /tmp/mt-genesis-build/health
   test_command=(/tmp/mt-genesis-build/tests "$@" +RTS -N2)
+  restore_seed_command=(/tmp/mt-genesis-build/tests --match 'native database computes exact digest' +RTS -N2)
   health_command=(/tmp/mt-genesis-build/health)
 fi
 PGDATA=$(mktemp -d /tmp/mt-genesis-lab.XXXXXX)
@@ -47,9 +49,19 @@ printf '%s\n' '# synthetic credentials, no remote access' 'host all all 127.0.0.
 psql=("$P/psql" -X -h 127.0.0.1 -p 58717 -v ON_ERROR_STOP=1)
 "${psql[@]}" -d postgres -c 'CREATE ROLE genesis_app NOLOGIN NOBYPASSRLS; CREATE ROLE genesis_auth NOLOGIN NOBYPASSRLS; CREATE ROLE mt_app LOGIN NOBYPASSRLS IN ROLE genesis_app; CREATE ROLE mt_auth LOGIN NOBYPASSRLS IN ROLE genesis_auth;'
 "${psql[@]}" -d postgres -c 'CREATE DATABASE mt_genesis_lab;'
-"${psql[@]}" -d mt_genesis_lab -f migrations/001_core.review.sql
-"${psql[@]}" -d mt_genesis_lab -f migrations/002_async_search.sql
-"${psql[@]}" -d mt_genesis_lab -f migrations/003_identity_capability.sql
+source scripts/lab-migrations.sh
+load_lab_migration_manifest
+probe_migration_bundle_drift
+initialize_lab_migration_ledger mt_genesis_lab
+if apply_lab_migration mt_genesis_lab 002_async_search.sql; then
+  echo 'Out-of-order migration unexpectedly applied.' >&2
+  exit 1
+fi
+echo 'PASS rejected migration order gap'
+
+apply_lab_migration mt_genesis_lab 001_core.review.sql
+apply_lab_migration mt_genesis_lab 002_async_search.sql
+apply_lab_migration mt_genesis_lab 003_identity_capability.sql
 # Exercise nonempty upgrade before applying the immutable reference migration.
 "${psql[@]}" -d mt_genesis_lab <<'SQL'
 INSERT INTO genesis.accounts(owner_id,sync_seq) VALUES ('fba009a3-bdc3-4675-8217-61c259bca6ed',1);
@@ -58,7 +70,7 @@ INSERT INTO genesis.session_state(owner_id,session_id,revision) VALUES ('fba009a
 INSERT INTO genesis.changes(owner_id,seq,kind,session_id,resource_revision) VALUES ('fba009a3-bdc3-4675-8217-61c259bca6ed',1,'archived','00000000-0000-4000-8000-000000005200',1);
 INSERT INTO genesis.search_jobs(owner_id,session_id) VALUES ('fba009a3-bdc3-4675-8217-61c259bca6ed','00000000-0000-4000-8000-000000005200');
 SQL
-"${psql[@]}" -d mt_genesis_lab -f migrations/004_archive_reference.sql
+apply_lab_migration mt_genesis_lab 004_archive_reference.sql
 "${psql[@]}" -d mt_genesis_lab <<'SQL'
 DO $$ BEGIN IF (SELECT archive_seq FROM genesis.originals WHERE owner_id='fba009a3-bdc3-4675-8217-61c259bca6ed') IS DISTINCT FROM 1 THEN RAISE EXCEPTION 'archive migration lost reference'; END IF; END $$;
 
@@ -77,7 +89,7 @@ INSERT INTO genesis.auth_sessions (
     '2026-01-01T00:00:00Z', '2030-01-01T00:00:00Z', '2026-01-01T00:00:00Z'
 );
 SQL
-"${psql[@]}" -d mt_genesis_lab -f migrations/005_identity_definer_ownership.sql
+apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql
 "${psql[@]}" -d mt_genesis_lab <<'SQL'
 DO $$
 BEGIN
@@ -105,9 +117,16 @@ END;
 $$;
 \echo PASS identity definer migration preserves existing synthetic credential and original
 SQL
+assert_lab_migrations_complete mt_genesis_lab
+probe_interrupted_migration
+apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql
 "${psql[@]}" -d mt_genesis_lab -f test/fixtures.sql
 "${psql[@]}" -d mt_genesis_lab -f test/security-definers.sql
 "${test_command[@]}"
+# The selected real archive/search case resets the lab and populates an exact
+# archive receipt and indexed projection before the recovery drill.
+"${restore_seed_command[@]}"
+./scripts/verify-lab-restore.sh
 # Actual loopback-only Servant health request; no private HTTP handlers.
 "${health_command[@]}" & health_pid=$!
 for _ in {1..50}; do if curl -sf http://127.0.0.1:8787/api/health; then break; fi; sleep .1; done

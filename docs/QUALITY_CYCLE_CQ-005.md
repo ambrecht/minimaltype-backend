@@ -86,3 +86,15 @@ does not enable real authentication or claim a full security audit.
 
 Next CQ-006: canonical migration chain, controlled version/checksum ledger, schema
 drift checking and verified isolated backup/restore; then D identity issuance.
+
+### Verified target acceptance
+
+[CI run 52557506419](https://github.com/ambrecht/minimaltype-backend/actions/runs/52557506419)
+completed SUCCESS at 17:07:55 CET on exact commit
+`4eb290d59af216081198d7c777cebe14ecec715e`. Native and adapter jobs passed.
+Target job 162615750993 explicitly ran GHC9.10.3, the nonempty identity upgrade,
+dedicated SECURITY DEFINER ownership/role probes, 34 Hspec examples, 3×100
+property cases and the real health route successfully. The qualified Sync
+imports removed the project warning without relaxing -Werror. This verifies
+CQ-005A and the runtime readability refactor at that commit; production
+identity issuance and release approval remain open.
