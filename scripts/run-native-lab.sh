@@ -14,6 +14,14 @@ if [[ ${1:-} == --target-stack ]]; then
     exit 2
   fi
   export STACK_ROOT=/tmp/mt-stack-root
+  # Stack will not create its root underneath a directory owned by another user.
+  # Create the private, user-owned root explicitly; do not disable its owner check.
+  mkdir -p "$STACK_ROOT"
+  [[ -O "$STACK_ROOT" && ! -L "$STACK_ROOT" ]] || {
+    echo 'Stack root must be an owned directory, not a symlink.' >&2
+    exit 1
+  }
+  chmod 700 "$STACK_ROOT"
   stack=(env -u LD_LIBRARY_PATH /tmp/mt-stack-bin/stack --no-system-ghc --install-ghc --lock-file error-on-write)
   compiler_version=$("${stack[@]}" exec -- ghc --numeric-version)
   [[ $compiler_version == 9.10.3 ]] || { echo "Unexpected target compiler: $compiler_version" >&2; exit 1; }

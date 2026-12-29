@@ -65,3 +65,13 @@ synthetic PostgreSQL tests on both compiler paths. No feature or domain change.
 
 Next: verify CQ-004 target CI, then least-privilege storage and recovery gates. Continue
 focused Haskell and SQL process refactors as separate tested commits in priority order.
+
+### First remote attempt and correction
+
+Run 52551015564 on `dc7f73f48b9c45e9648dc9a55cd98fde79e5dde2`:
+native format/compiler/DB job passed; adapter job passed; target job stopped
+before installation with Stack S-7613 (parent directory /tmp owned by another user).
+It did not compile the target. The runner now creates its own mode-0700 Stack
+root first and rejects a symlink/non-owned directory. Stack's ownership guard is
+not disabled. Local owner/mode check and snapshot resolution succeeded up to the
+expected missing compiler; fresh target CI must verify the corrected full path.
