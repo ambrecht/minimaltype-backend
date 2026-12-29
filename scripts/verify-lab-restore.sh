@@ -98,7 +98,7 @@ SELECT rolname, rolsuper, rolinherit, rolcreaterole, rolcreatedb,
        rolcanlogin, rolreplication, rolbypassrls, rolconnlimit, rolvaliduntil
 FROM pg_roles
 WHERE rolname IN (
-    'genesis_app', 'genesis_auth', 'genesis_token_check', 'genesis_token_revoke',
+    'genesis_app', 'genesis_auth', 'genesis_token_check', 'genesis_token_revoke', 'genesis_identity_issuer',
     'mt_app', 'mt_auth'
 )
 ORDER BY rolname;
@@ -109,7 +109,7 @@ FROM pg_auth_members AS membership
 JOIN pg_roles AS parent_role ON parent_role.oid = membership.roleid
 JOIN pg_roles AS member_role ON member_role.oid = membership.member
 JOIN pg_roles AS grantor_role ON grantor_role.oid = membership.grantor
-WHERE member_role.rolname IN ('mt_app', 'mt_auth', 'genesis_token_check', 'genesis_token_revoke')
+WHERE member_role.rolname IN ('mt_app', 'mt_auth', 'genesis_token_check', 'genesis_token_revoke', 'genesis_identity_issuer')
 ORDER BY parent_role.rolname, member_role.rolname;
 SQL
 }
@@ -120,6 +120,7 @@ echo 'PASS restored login/definer role attributes and runtime memberships'
 
 # The same real least-privilege denial and scoped-auth tests must pass after restore.
 "$P/psql" -X "${restore_endpoint[@]}" -d "$database" -v ON_ERROR_STOP=1 -f test/security-definers.sql
+"$P/psql" -X "${restore_endpoint[@]}" -d "$database" -v ON_ERROR_STOP=1 -f test/login-security.sql
 # Exercise actual restored originals and their receipt under the runtime role.
 "$P/psql" -X "${restore_endpoint[@]}" -d "$database" -v ON_ERROR_STOP=1 <<'SQL'
 BEGIN;

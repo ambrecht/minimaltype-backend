@@ -28,7 +28,7 @@ if [[ ${1:-} == --target-stack ]]; then
   printf 'Target compiler: %s\n' "$compiler_version"
   "${stack[@]}" build --test --no-run-tests --jobs 4
   test_command=("${stack[@]}" test --test-arguments '--randomize --seed 731711')
-  restore_seed_command=("${stack[@]}" test --test-arguments '--match "native database computes exact digest"')
+  restore_seed_command=("${stack[@]}" test --test-arguments '--match "seeds exact original and verified identity for recovery"')
   health_command=("${stack[@]}" exec minimaltype-backend)
 else
   # Build via native package set, no Cabal dependency download required.
@@ -37,7 +37,7 @@ else
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir /tmp/mt-genesis-build/test -Wall -Werror=incomplete-patterns -threaded "${packages[@]}" -L"$T/usr/lib/x86_64-linux-gnu" test/Main.hs -o /tmp/mt-genesis-build/tests
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir /tmp/mt-genesis-build/app -Wall -threaded -package servant-server -package warp -package aeson -L"$T/usr/lib/x86_64-linux-gnu" app/Main.hs -o /tmp/mt-genesis-build/health
   test_command=(/tmp/mt-genesis-build/tests "$@" +RTS -N2)
-  restore_seed_command=(/tmp/mt-genesis-build/tests --match 'native database computes exact digest' +RTS -N2)
+  restore_seed_command=(/tmp/mt-genesis-build/tests --match 'seeds exact original and verified identity for recovery' +RTS -N2)
   health_command=(/tmp/mt-genesis-build/health)
 fi
 PGDATA=$(mktemp -d /tmp/mt-genesis-lab.XXXXXX)
@@ -117,11 +117,29 @@ END;
 $$;
 \echo PASS identity definer migration preserves existing synthetic credential and original
 SQL
+# Demonstrate the historical direct-auth authority before narrowing it.
+"${psql[@]}" -d mt_genesis_lab <<'SQL'
+BEGIN;
+SET LOCAL ROLE mt_auth;
+INSERT INTO genesis.auth_sessions (
+    token_hash, owner_id, family_id, expires_at, last_seen_at
+) VALUES (
+    sha256(convert_to('synthetic baseline token', 'UTF8')),
+    'fba009a3-bdc3-4675-8217-61c259bca6ed',
+    gen_random_uuid(), clock_timestamp() + interval '1 day', clock_timestamp()
+);
+UPDATE genesis.auth_sessions SET last_seen_at = clock_timestamp()
+WHERE token_hash = sha256(convert_to('synthetic baseline token', 'UTF8'));
+ROLLBACK;
+\echo Baseline reproduced: auth role directly inserted and touched a synthetic session
+SQL
+apply_lab_migration mt_genesis_lab 006_identity_login_challenges.sql
 assert_lab_migrations_complete mt_genesis_lab
 probe_interrupted_migration
 apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql
 "${psql[@]}" -d mt_genesis_lab -f test/fixtures.sql
 "${psql[@]}" -d mt_genesis_lab -f test/security-definers.sql
+"${psql[@]}" -d mt_genesis_lab -f test/login-security.sql
 "${test_command[@]}"
 # The selected real archive/search case resets the lab and populates an exact
 # archive receipt and indexed projection before the recovery drill.

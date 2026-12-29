@@ -12,7 +12,7 @@ common warnings
 library
   import: warnings
   hs-source-dirs: src
-  exposed-modules: Core.Types, Core.Error, Modules.Writing.Domain, Modules.Sync.Domain, Infrastructure.DB.Archive, Infrastructure.HTTP.Json, Modules.Search.PostgreSQL, Modules.Identity.Context, Modules.Entitlements.Policy, Infrastructure.DB.Transaction, Modules.Writing.PostgreSQL, Modules.Writing.Contract.V1, Modules.Sync.PostgreSQL
+  exposed-modules: Core.Types, Core.Error, Modules.Writing.Domain, Modules.Sync.Domain, Infrastructure.DB.Archive, Infrastructure.HTTP.Json, Modules.Search.PostgreSQL, Modules.Identity.Context, Modules.Identity.Token, Modules.Identity.Login, Modules.Entitlements.Policy, Infrastructure.DB.Transaction, Modules.Writing.PostgreSQL, Modules.Writing.Contract.V1, Modules.Sync.PostgreSQL
 
 executable minimaltype-backend
   import: warnings

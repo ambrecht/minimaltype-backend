@@ -9,13 +9,15 @@ CREATE TRIGGER lab_fail_chunk BEFORE INSERT ON genesis.search_chunks FOR EACH RO
 CREATE FUNCTION public.lab_reset() RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,genesis SET client_min_messages=warning AS $$
 BEGIN
  IF current_database()<>'mt_genesis_lab' OR NOT EXISTS(SELECT 1 FROM public.lab_marker WHERE marker='GENESIS_SYNTHETIC_LAB_ONLY') THEN RAISE EXCEPTION 'not disposable synthetic lab'; END IF;
- TRUNCATE genesis.accounts CASCADE;
+ TRUNCATE genesis.accounts, genesis.login_challenges, genesis.login_rate_limits CASCADE;
  INSERT INTO genesis.accounts(owner_id,sync_seq) VALUES ('fba009a3-bdc3-4675-8217-61c259bca6ed',1);
  INSERT INTO genesis.originals(owner_id,session_id,schema_version,completed_at,original_utf8,utf16_units,archive_seq) VALUES ('fba009a3-bdc3-4675-8217-61c259bca6ed','00000000-0000-4000-8000-000000005200',1,now(),convert_to('retained after entitlement','UTF8'),26,1);
  INSERT INTO genesis.session_state(owner_id,session_id,revision) VALUES ('fba009a3-bdc3-4675-8217-61c259bca6ed','00000000-0000-4000-8000-000000005200',1);
  INSERT INTO genesis.changes(owner_id,seq,kind,session_id,resource_revision) VALUES ('fba009a3-bdc3-4675-8217-61c259bca6ed',1,'archived','00000000-0000-4000-8000-000000005200',1);
  INSERT INTO genesis.search_jobs(owner_id,session_id) VALUES ('fba009a3-bdc3-4675-8217-61c259bca6ed','00000000-0000-4000-8000-000000005200');
  INSERT INTO genesis.accounts(owner_id) VALUES ('fba009a3-bdc3-4675-8217-61c259bca6ee'),('fba009a3-bdc3-4675-8217-61c259bca6ef');
+ INSERT INTO genesis.identities(issuer,subject,owner_id)
+ VALUES ('legacy-test','writer@example.invalid','fba009a3-bdc3-4675-8217-61c259bca6ee');
  INSERT INTO genesis.entitlements(owner_id,entitlement,valid_until) SELECT owner_id,'cloud_sync',now()+interval '1 day' FROM genesis.accounts WHERE owner_id IN ('fba009a3-bdc3-4675-8217-61c259bca6ee','fba009a3-bdc3-4675-8217-61c259bca6ef');
  INSERT INTO genesis.auth_sessions(token_hash,owner_id,family_id,expires_at,last_seen_at) SELECT sha256(convert_to(repeat(CASE WHEN owner_id='fba009a3-bdc3-4675-8217-61c259bca6ee' THEN 'A' ELSE 'B' END,64),'UTF8')),owner_id,gen_random_uuid(),now()+interval '1 day',now() FROM genesis.accounts WHERE owner_id IN ('fba009a3-bdc3-4675-8217-61c259bca6ee','fba009a3-bdc3-4675-8217-61c259bca6ef');
  INSERT INTO genesis.purged_sessions(owner_id,session_id) VALUES ('fba009a3-bdc3-4675-8217-61c259bca6ee','00000000-0000-4000-8000-000000000900');
@@ -38,3 +40,71 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.lab_expire_soon(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.lab_expire_soon(uuid) TO genesis_app;
+
+-- Test-only expiry injection; never used by a hosted service.
+CREATE FUNCTION public.lab_expire_login_challenge(challenge_digest bytea) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, genesis, pg_temp AS $$
+BEGIN
+    IF current_database() <> 'mt_genesis_lab'
+       OR NOT EXISTS (
+           SELECT 1 FROM public.lab_marker WHERE marker = 'GENESIS_SYNTHETIC_LAB_ONLY'
+       ) THEN
+        RAISE EXCEPTION 'not synthetic login lab';
+    END IF;
+    UPDATE genesis.login_challenges
+    SET expires_at = clock_timestamp() - interval '1 second'
+    WHERE challenge_hash = challenge_digest;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.lab_expire_login_challenge(bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.lab_expire_login_challenge(bytea) TO genesis_auth;
+
+-- Narrow synthetic verifiers/fault injection, never applied in production.
+CREATE FUNCTION public.lab_session_expiry(token_digest bytea, expected_owner uuid)
+RETURNS timestamptz LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, genesis, pg_temp AS $$
+DECLARE expiry timestamptz;
+BEGIN
+    IF current_database() <> 'mt_genesis_lab'
+       OR NOT EXISTS (
+           SELECT 1 FROM public.lab_marker WHERE marker = 'GENESIS_SYNTHETIC_LAB_ONLY'
+       ) THEN
+        RAISE EXCEPTION 'not synthetic login lab';
+    END IF;
+    SELECT expires_at INTO expiry FROM genesis.auth_sessions
+    WHERE token_hash = token_digest AND owner_id = expected_owner;
+    RETURN expiry;
+END;
+$$;
+
+CREATE FUNCTION public.lab_mark_account_deleting(expected_owner uuid) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, genesis, pg_temp AS $$
+BEGIN
+    IF current_database() <> 'mt_genesis_lab'
+       OR NOT EXISTS (
+           SELECT 1 FROM public.lab_marker WHERE marker = 'GENESIS_SYNTHETIC_LAB_ONLY'
+       ) THEN
+        RAISE EXCEPTION 'not synthetic login lab';
+    END IF;
+    UPDATE genesis.accounts SET state = 'deleting' WHERE owner_id = expected_owner;
+END;
+$$;
+
+CREATE FUNCTION public.lab_expire_login_rate_buckets() RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, genesis, pg_temp AS $$
+BEGIN
+    IF current_database() <> 'mt_genesis_lab'
+       OR NOT EXISTS (
+           SELECT 1 FROM public.lab_marker WHERE marker = 'GENESIS_SYNTHETIC_LAB_ONLY'
+       ) THEN
+        RAISE EXCEPTION 'not synthetic login lab';
+    END IF;
+    UPDATE genesis.login_rate_limits SET window_started_at = clock_timestamp() - interval '16 minutes';
+END;
+$$;
+REVOKE ALL ON FUNCTION public.lab_session_expiry(bytea,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.lab_mark_account_deleting(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.lab_expire_login_rate_buckets() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.lab_session_expiry(bytea,uuid) TO genesis_auth;
+GRANT EXECUTE ON FUNCTION public.lab_mark_account_deleting(uuid) TO genesis_auth;
+GRANT EXECUTE ON FUNCTION public.lab_expire_login_rate_buckets() TO genesis_auth;

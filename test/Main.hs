@@ -24,6 +24,8 @@ import Infrastructure.DB.Archive
 import Infrastructure.HTTP.Json
 import qualified Modules.Entitlements.Policy as E
 import Modules.Identity.Context
+import Modules.Identity.Login
+import Modules.Identity.Token (RateLimitSecret, fingerprintPresentedToken, mkRateLimitSecret)
 import Modules.Search.PostgreSQL
 import Modules.Sync.Domain
 import Modules.Writing.Contract.V1
@@ -58,6 +60,34 @@ withLab =
       )
   where
     unlessLab x = if x == [("mt_genesis_lab", "mt_app", "127.0.0.1/32", "GENESIS_SYNTHETIC_LAB_ONLY")] || x == [("mt_genesis_lab", "mt_app", "127.0.0.1", "GENESIS_SYNTHETIC_LAB_ONLY")] then pure () else fail "Not disposable test database"
+
+-- Only the disposable lab role may access the synthetic login service.
+withAuthLab :: (Connection -> IO a) -> IO a
+withAuthLab action =
+  bracket
+    (connectPostgreSQL "host=127.0.0.1 port=58717 dbname=mt_genesis_lab user=mt_auth sslmode=disable connect_timeout=3")
+    close
+    $ \connection -> do
+      marker <- query_ connection "SELECT current_database(), current_user, marker FROM public.lab_marker" :: IO [(T.Text, T.Text, T.Text)]
+      if marker == [("mt_genesis_lab", "mt_auth", "GENESIS_SYNTHETIC_LAB_ONLY")]
+        then action connection
+        else fail "not synthetic auth lab"
+
+expectJust :: Maybe a -> IO a
+expectJust Nothing = expectationFailure "expected synthetic identity result" >> fail "identity result absent"
+expectJust (Just value) = pure value
+
+syntheticRateSecret :: IO RateLimitSecret
+syntheticRateSecret = expectJust (mkRateLimitSecret (B.replicate 32 19))
+
+issueSyntheticChallenge :: RateLimitSecret -> T.Text -> T.Text -> IO ChallengeDelivery
+issueSyntheticChallenge secret caller email =
+  withAuthLab $ \connection ->
+    requestMagicLink connection secret caller email >>= expectRight >>= expectJust
+
+redeemSyntheticChallenge :: ChallengeDelivery -> IO (Maybe SessionGrant)
+redeemSyntheticChallenge delivery =
+  withAuthLab $ \connection -> redeemMagicLink connection (deliveryToken delivery)
 
 expectRight :: (Show e) => Either e a -> IO a
 expectRight (Left e) = expectationFailure (show e) >> fail "Left"
@@ -178,6 +208,144 @@ main = do
         let text = T.replicate 10000 "🪶"; chunks = projectionChunks text
         T.concat chunks `shouldBe` text
         all ((<= 16384) . B.length . TE.encodeUtf8) chunks `shouldBe` True
+    before_ (withLab $ \connection -> do _ <- query_ connection "SELECT public.lab_reset()::text" :: IO [Only T.Text]; pure ()) $
+      describe "synthetic verified-email challenge and session issuance" $ do
+        it "creates a verified identity without merging a legacy email, stores only the token fingerprint, and rejects replay" $ do
+          secret <- syntheticRateSecret
+          delivery <- issueSyntheticChallenge secret "synthetic-caller-A" "writer@EXAMPLE.INVALID"
+          deliveryEmail delivery `shouldBe` "writer@example.invalid"
+          T.length (deliveryToken delivery) `shouldBe` 64
+          withAuthLab $ \connection -> do
+            challengeAsAccess <- authenticate connection (deliveryToken delivery)
+            (case challengeAsAccess of Nothing -> True; Just _ -> False) `shouldBe` True
+          grant <- redeemSyntheticChallenge delivery >>= expectJust
+          (grantAccount grant == accountA) `shouldBe` False
+          T.length (grantAccessToken grant) `shouldBe` 64
+          withAuthLab $ \connection -> do
+            authenticated <- authenticate connection (grantAccessToken grant) >>= expectJust
+            accountId authenticated `shouldBe` grantAccount grant
+            accessAsChallenge <- redeemMagicLink connection (grantAccessToken grant)
+            (case accessAsChallenge of Nothing -> True; Just _ -> False) `shouldBe` True
+            tokenDigest <- expectJust (fingerprintPresentedToken (grantAccessToken grant))
+            stored <-
+              query
+                connection
+                "SELECT public.lab_session_expiry(?, ?)"
+                (Binary tokenDigest, accountUUID (grantAccount grant)) ::
+                IO [Only (Maybe UTCTime)]
+            stored `shouldBe` [Only (Just (grantExpiresAt grant))]
+            withLab $ \appConnection ->
+              archiveSession appConnection authenticated (grantAccount grant) (req 8400 8400 "new free account")
+                `shouldReturn` Left CloudNotEntitled
+            revokeToken connection (grantAccessToken grant) `shouldReturn` True
+            afterRevoke <- authenticate connection (grantAccessToken grant)
+            (case afterRevoke of Nothing -> True; Just _ -> False) `shouldBe` True
+          replay <- redeemSyntheticChallenge delivery
+          (case replay of Nothing -> True; Just _ -> False) `shouldBe` True
+
+        it "rejects expired and malformed challenges without admitting a credential" $ do
+          secret <- syntheticRateSecret
+          delivery <- issueSyntheticChallenge secret "synthetic-caller-B" "expired@example.invalid"
+          digest <- expectJust (fingerprintPresentedToken (deliveryToken delivery))
+          withAuthLab $ \connection -> do
+            _ <- query connection "SELECT public.lab_expire_login_challenge(?)::text" (Only (Binary digest)) :: IO [Only T.Text]
+            expired <- redeemMagicLink connection (deliveryToken delivery)
+            (case expired of Nothing -> True; Just _ -> False) `shouldBe` True
+            malformed <- redeemMagicLink connection "not-issued"
+            (case malformed of Nothing -> True; Just _ -> False) `shouldBe` True
+
+        it "rejects a deleting account both during token authentication and subsequent challenge redemption" $ do
+          secret <- syntheticRateSecret
+          firstDelivery <- issueSyntheticChallenge secret "synthetic-caller-deleting" "closed@example.invalid"
+          grant <- redeemSyntheticChallenge firstDelivery >>= expectJust
+          nextDelivery <- issueSyntheticChallenge secret "synthetic-caller-deleting" "closed@example.invalid"
+          withAuthLab $ \connection -> do
+            _ <- query connection "SELECT public.lab_mark_account_deleting(?)::text" (Only (accountUUID (grantAccount grant))) :: IO [Only T.Text]
+            closedContext <- authenticate connection (grantAccessToken grant)
+            (case closedContext of Nothing -> True; Just _ -> False) `shouldBe` True
+            closedGrant <- redeemMagicLink connection (deliveryToken nextDelivery)
+            (case closedGrant of Nothing -> True; Just _ -> False) `shouldBe` True
+        it "permits exactly one simultaneous redemption of a challenge" $ do
+          secret <- syntheticRateSecret
+          delivery <- issueSyntheticChallenge secret "synthetic-caller-C" "one-use@example.invalid"
+          results <- mapConcurrently (\_ -> redeemSyntheticChallenge delivery) [1, 2 :: Int]
+          length [() | Just _ <- results] `shouldBe` 1
+
+        it "separate concurrent challenges for the same verified email share one account" $ do
+          secret <- syntheticRateSecret
+          first <- issueSyntheticChallenge secret "synthetic-caller-D" "same@example.invalid"
+          second <- issueSyntheticChallenge secret "synthetic-caller-E" "same@EXAMPLE.INVALID"
+          results <- mapConcurrently redeemSyntheticChallenge [first, second]
+          case results of
+            [Just firstGrant, Just secondGrant] -> do
+              grantAccount firstGrant `shouldBe` grantAccount secondGrant
+              (grantAccessToken firstGrant == grantAccessToken secondGrant) `shouldBe` False
+            _ -> expectationFailure "both independently verified challenges should redeem"
+
+        it "bounds concurrent address and caller requests using normalized address keys" $ do
+          secret <- syntheticRateSecret
+          addressResults <-
+            mapConcurrently
+              ( \number -> withAuthLab $ \connection ->
+                  requestMagicLink
+                    connection
+                    secret
+                    (T.pack (printf "caller-%d" number))
+                    (if even number then "limits@example.invalid" else "limits@EXAMPLE.INVALID")
+              )
+              [1 .. 6 :: Int]
+          length [() | Right (Just _) <- addressResults] `shouldBe` 5
+          callerResults <-
+            mapM
+              ( \number -> withAuthLab $ \connection ->
+                  requestMagicLink connection secret "same-caller" (T.pack (printf "distinct-%d@example.invalid" number))
+              )
+              [1 .. 21 :: Int]
+          length [() | Right (Just _) <- callerResults] `shouldBe` 20
+          withAuthLab $ \connection -> do
+            _ <- query_ connection "SELECT public.lab_expire_login_rate_buckets()::text" :: IO [Only T.Text]
+            renewed <- requestMagicLink connection secret "same-caller" "limits@example.invalid"
+            (case renewed of Right (Just _) -> True; _ -> False) `shouldBe` True
+          invalid <- withAuthLab $ \connection ->
+            requestMagicLink connection secret "synthetic" "bad address"
+          (case invalid of Left InvalidEmailAddress -> True; _ -> False) `shouldBe` True
+
+        it "rolls back challenge consumption and account creation if session insertion fails" $ do
+          secret <- syntheticRateSecret
+          delivery <- issueSyntheticChallenge secret "synthetic-caller-F" "rollback@example.invalid"
+          challengeDigest <- expectJust (fingerprintPresentedToken (deliveryToken delivery))
+          existingDigest <- expectJust (fingerprintPresentedToken (T.replicate 64 "A"))
+          withAuthLab $ \connection -> do
+            failed <-
+              try
+                ( query
+                    connection
+                    "SELECT account_id, session_expires_at FROM genesis.redeem_login_challenge(?, ?)"
+                    (Binary challengeDigest, Binary existingDigest) ::
+                    IO [(UUID.UUID, UTCTime)]
+                ) ::
+                IO (Either SqlError [(UUID.UUID, UTCTime)])
+            case failed of
+              Left sqlErrorValue -> sqlState sqlErrorValue `shouldBe` "23505"
+              Right _ -> expectationFailure "duplicate session digest must roll back"
+          _ <- redeemSyntheticChallenge delivery >>= expectJust
+          pure ()
+
+        it "denies raw session issuance and challenge state mutation by the auth runtime" $ withAuthLab $ \connection -> do
+          rawInsert <-
+            try
+              ( execute_
+                  connection
+                  "INSERT INTO genesis.auth_sessions (token_hash, owner_id, family_id, expires_at, last_seen_at) SELECT sha256(convert_to('synthetic', 'UTF8')), 'fba009a3-bdc3-4675-8217-61c259bca6ee', gen_random_uuid(), now(), now()"
+              ) ::
+              IO (Either SqlError Int64)
+          rawUpdate <- try (execute_ connection "UPDATE genesis.auth_sessions SET last_seen_at = now()") :: IO (Either SqlError Int64)
+          rawChallenge <- try (execute_ connection "UPDATE genesis.login_challenges SET used_at = now()") :: IO (Either SqlError Int64)
+          forM_ [rawInsert, rawUpdate, rawChallenge] $ \result ->
+            case result of
+              Left denied -> sqlState denied `shouldBe` "42501"
+              Right _ -> expectationFailure "raw identity mutation unexpectedly permitted"
+
     before_ (withLab $ \c -> do _ <- query_ c "SELECT public.lab_reset()::text" :: IO [Only T.Text]; pure ()) $ describe "native PostgreSQL role and transactional archive" $ do
       it "round-trips fixture, original exact bytes, first commit and replay stable" $ withLab $ \c -> do
         raw <- B.readFile "contracts/fixtures/archive-request.json"
@@ -200,6 +368,17 @@ main = do
           rows `shouldBe` [(originalDigest (arOriginal r), searchProjection (arOriginal r), utf16Units (arOriginal r))]
           forbidden <- query c "SELECT count(*) FROM genesis.originals WHERE owner_id=?" (Only (accountUUID accountB)) :: IO [Only Int64]
           forbidden `shouldBe` [Only 0]
+      it "seeds exact original and verified identity for recovery" $ withLab $ \connection -> do
+        raw <- B.readFile "contracts/fixtures/archive-request.json"
+        request <- expectRight (decodeArchiveRequest raw opText)
+        _ <- archiveSession connection ctxA accountA request >>= expectRight
+        projectOne connection ctxA `shouldReturn` Indexed
+        secret <- syntheticRateSecret
+        delivery <- issueSyntheticChallenge secret "synthetic-restore-caller" "restore@example.invalid"
+        grant <- redeemSyntheticChallenge delivery >>= expectJust
+        withAuthLab $ \authConnection -> do
+          verified <- authenticate authConnection (grantAccessToken grant) >>= expectJust
+          accountId verified `shouldBe` grantAccount grant
       it "denies caller account mismatch and other owner's original" $ withLab $ \c -> do
         let a = req 77 77 "OWNER A ONLY"
         _ <- archiveSession c ctxA accountA a >>= expectRight
