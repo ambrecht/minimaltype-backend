@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 T=/tmp/mt-toolchain
 export LD_LIBRARY_PATH="$T/usr/lib/x86_64-linux-gnu"
 GHC="$T/usr/lib/ghc/bin/ghc"
-args=(-B"$T/usr/lib/ghc/lib" -isrc -fno-code -fforce-recomp -Wall -Wcompat -Wincomplete-patterns -Werror -package aeson -package crypton -package memory -package uuid -package postgresql-simple -package hspec -package async -package QuickCheck)
+args=(-B"$T/usr/lib/ghc/lib" -isrc -itest -fno-code -fforce-recomp -Wall -Wcompat -Wincomplete-patterns -Werror -package aeson -package crypton -package memory -package uuid -package postgresql-simple -package hspec -package async -package QuickCheck)
 "$GHC" "${args[@]}" test/Main.hs
 "$GHC" "${args[@]}" -package wai -package warp -package http-types -package network -package process -package servant-server -package tagged test/IdentityHttpLab.hs
 probe=$(mktemp -d /tmp/mt-identity-probe.XXXXXX)

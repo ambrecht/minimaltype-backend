@@ -17,6 +17,7 @@ import Infrastructure.HTTP.Identity (identityApplication)
 import Infrastructure.HTTP.Transport
 import Modules.Identity.Login (ChallengeDelivery)
 import Modules.Identity.Token (RateLimitSecret)
+import Modules.Sync.Cursor (CursorSecret)
 import Network.HTTP.Types
 import Network.Wai (Application, rawPathInfo, rawQueryString, requestMethod)
 import Servant (Proxy (..), Raw, serve, type (:<|>) (..), type (:>))
@@ -28,9 +29,10 @@ privateApplication ::
   DatabaseSlot ->
   DatabaseSlot ->
   RateLimitSecret ->
+  CursorSecret ->
   (ChallengeDelivery -> IO ()) ->
   IO Application
-privateApplication expectedHost authSlot archiveSlot rateSecret deliver = do
+privateApplication expectedHost authSlot archiveSlot rateSecret cursorSecret deliver = do
   identityAdmission <- newAdmission 4
   archiveAdmission <- newAdmission 1
   deliverySlot <- newMVar ()
@@ -41,7 +43,7 @@ privateApplication expectedHost authSlot archiveSlot rateSecret deliver = do
       archive =
         withResponseAdmission
           archiveAdmission
-          (archiveApplication expectedHost authSlot archiveSlot)
+          (archiveApplication expectedHost authSlot archiveSlot cursorSecret)
       dispatch request respond
         | "/api/v1/auth/" `B.isPrefixOf` rawPathInfo request = identity request respond
         | otherwise = archive request respond

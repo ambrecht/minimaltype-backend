@@ -14,6 +14,7 @@ import time
 from http_support import counts, db_query, error, request, require, validate_schema
 from archive_http import run_archive
 from reliability_http import run_reliability
+from sync_http import run_sync
 from wire_contract import probe_planned_routes, finish_audit
 
 BACKEND_PORT = int(sys.argv[1])
@@ -316,6 +317,13 @@ def run():
     print("PASS elapsed delivery timeout and slot reuse")
     run_archive(BACKEND_PORT, second_grant, new_grant)
     run_reliability(BACKEND_PORT, second_grant)
+    def reauthenticate_sync():
+        require(login("sync-fixture@example.invalid")[0] == 202, "sync login")
+        result = redeem(mails()[-1]["token"])
+        require(result[0] == 200, "sync redeem")
+        return validate_schema(result[2], "login-token.json")
+    sync_grant = reauthenticate_sync()
+    run_sync(BACKEND_PORT, sync_grant, second_grant, reauthenticate_sync)
     probe_planned_routes(BACKEND_PORT, second_grant, request)
     error(private("POST", "logout", b""), 401, "unauthenticated")
     error(private("POST", "logout", b"", {"Authorization": "Bearer " + access_token}),

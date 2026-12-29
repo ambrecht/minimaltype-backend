@@ -3,7 +3,7 @@
 module Main (main) where
 
 import Control.Concurrent (newEmptyMVar, putMVar, takeMVar)
-import Control.Concurrent.Async (async, mapConcurrently, wait)
+import Control.Concurrent.Async (async, mapConcurrently, wait, withAsync)
 import Control.Exception (bracket, try)
 import Control.Monad (forM_, replicateM)
 import Core.Error
@@ -27,9 +27,12 @@ import Modules.Identity.Context
 import Modules.Identity.Login
 import Modules.Identity.Token (RateLimitSecret, fingerprintPresentedToken, mkRateLimitSecret)
 import Modules.Search.PostgreSQL
+import Modules.Sync.Cursor (mkCursorSecret)
 import Modules.Sync.Domain
+import Modules.Sync.PostgreSQL (pullChangesPage)
 import Modules.Writing.Contract.V1
 import Modules.Writing.Domain
+import SyncSpec (syncCursorSpec)
 import System.Timeout (timeout)
 import Test.Hspec
 import Test.Hspec.QuickCheck (prop)
@@ -123,6 +126,7 @@ main = do
     b <- authenticate c (T.replicate 64 "B")
     case (a, b) of (Just x, Just y) -> pure (x, y); _ -> fail "synthetic auth failed"
   hspec $ do
+    syncCursorSpec
     describe "strict shared contract" $ do
       it "decodes exact TypeScript shared fixture including NUL, CRLF and Unicode" $ do
         raw <- B.readFile "contracts/fixtures/archive-request.json"
@@ -190,19 +194,19 @@ main = do
             invalidWindows =
               [ Window (-1) 0 [] True,
                 Window 2 1 [] False,
-                Window 0 2 [Change 2 session] False,
-                Window 0 2 [Change 1 session, Change 1 session] True,
+                Window 0 2 [Change 2 session Archived] False,
+                Window 0 2 [Change 1 session Archived, Change 1 session Archived] True,
                 Window 0 1 [] True,
-                Window 0 2 [Change 1 session] False,
-                Window 0 501 [Change n session | n <- [1 .. 501]] False,
-                Window maxBound maxBound [Change minBound session] False
+                Window 0 2 [Change 1 session Archived] False,
+                Window 0 501 [Change n session Archived | n <- [1 .. 501]] False,
+                Window maxBound maxBound [Change minBound session Archived] False
               ]
         forM_ invalidWindows $ \window -> do
           validateWindow window `shouldBe` False
           nextPosition window `shouldBe` Nothing
       it "accepts the final Int64 sequence without overflow" $ do
         let session = arSession (req 1 1 "window fixture")
-            finalWindow = Window (maxBound - 1) maxBound [Change maxBound session] False
+            finalWindow = Window (maxBound - 1) maxBound [Change maxBound session Archived] False
         validateWindow finalWindow `shouldBe` True
         nextPosition finalWindow `shouldBe` Just maxBound
       prop "a contiguous bounded window advances to its exact last change" $
@@ -210,7 +214,7 @@ main = do
           QC.forAll (QC.choose (0, 500 :: Int)) $ \size ->
             let session = arSession (req 1 1 "window fixture")
                 finalSequence = startSequence + fromIntegral size
-                window = Window startSequence finalSequence [Change n session | n <- [startSequence + 1 .. finalSequence]] False
+                window = Window startSequence finalSequence [Change n session Archived | n <- [startSequence + 1 .. finalSequence]] False
              in validateWindow window && nextPosition window == Just finalSequence
     describe "property-based original and projection invariants" $ do
       prop "valid scalar strings preserve exact bytes and UTF16 size" $ QC.forAll (QC.listOf1 (QC.arbitrary `QC.suchThat` (\x -> let n = ord x in n < 0xd800 || n > 0xdfff))) $ \xs ->
@@ -501,6 +505,39 @@ main = do
         length (changes next) `shouldBe` 1
         other <- pullWindow c ctxB accountB 0 Nothing 500 >>= expectRight
         highWater other `shouldBe` 1
+
+      it "signed pagination remains frozen while independent PostgreSQL writers append" $ withLab $ \reader -> do
+        let key = fromJust (mkCursorSecret (B.replicate 32 29))
+            pull cursor = pullChangesPage reader ctxA accountA key cursor 4 >>= expectRight
+        forM_ [8100 .. 8119 :: Int] $ \n ->
+          archiveSession reader ctxA accountA (req n n "frozen fixture") >>= expectRight >> pure ()
+        firstPage <- pull Nothing
+        let frozen = highWater (pageWindow firstPage)
+            drain current
+              | hasMore (pageWindow current) = do
+                  following <- pull (Just (pageNextCursor current))
+                  highWater (pageWindow following) `shouldBe` frozen
+                  (changes (pageWindow current) ++) <$> drain following
+              | otherwise = pure (changes (pageWindow current))
+        let appendOnIndependentConnections =
+              mapConcurrently
+                ( \number -> withLab $ \connection ->
+                    archiveSession
+                      connection
+                      ctxA
+                      accountA
+                      (req number number "concurrent append")
+                      >>= expectRight
+                )
+                [8200 .. 8239 :: Int]
+        observed <- withAsync appendOnIndependentConnections $ \writer -> do
+          frozenChanges <- drain firstPage
+          _ <- wait writer
+          pure frozenChanges
+        map sequenceNumber observed `shouldBe` [1 .. frozen]
+        all ((== Archived) . changeEvent) observed `shouldBe` True
+        openWindow <- pullChangesPage reader ctxA accountA key Nothing 500 >>= expectRight
+        highWater (pageWindow openWindow) `shouldBe` frozen + 40
 
       it "accepts a large valid original with 180000 distinct lexical terms; indexes after commit" $ withLab $ \c -> do
         let text = T.unwords [T.pack (printf "w%07d" n) | n <- [1 .. 180000 :: Int]]; r = req 5000 5000 text

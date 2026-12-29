@@ -14,5 +14,6 @@ data DomainError
   | SessionPurged
   | AccountUnavailable
   | CloudNotEntitled
+  | CursorExpired
   | UnexpectedStorage
   deriving (Eq, Show)

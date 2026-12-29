@@ -9,20 +9,26 @@ import json
 import pathlib
 import re
 import uuid
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 
 import jsonschema
+from referencing import Registry, Resource
 
 CONTRACT_ROOT = pathlib.Path("contracts")
 CONTRACT = json.loads((CONTRACT_ROOT / "openapi.yaml").read_text())
 PREFIX = CONTRACT["servers"][0]["url"]
 IMPLEMENTED = {
     "requestMagicLink", "redeemMagicLink", "logout",
-    "getAccount", "archiveSession", "readOriginal",
+    "getAccount", "archiveSession", "readOriginal", "pullChanges",
 }
 OBSERVED = set()
 SUCCESS = set()
 PLANNED_OBSERVED = set()
+SCHEMA_REGISTRY = Registry().with_resources(
+    (schema["$id"], Resource.from_contents(schema))
+    for schema in (json.loads(path.read_text()) for path in (CONTRACT_ROOT / "schemas").glob("*.json"))
+    if "$id" in schema
+)
 OPERATIONS = {
     (method.upper(), path): operation
     for path, methods in CONTRACT["paths"].items()
@@ -43,7 +49,8 @@ def verify_schema(value, schema, label):
     try:
         if "$ref" in schema:
             schema = resolve_schema(schema["$ref"])
-        jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker()).validate(value)
+        jsonschema.Draft202012Validator(schema, registry=SCHEMA_REGISTRY,
+                                          format_checker=jsonschema.FormatChecker()).validate(value)
     except Exception:
         # Never include payload or bearer in a test error.
         raise AssertionError("OpenAPI schema mismatch: " + label) from None
@@ -100,6 +107,12 @@ def audit_exchange(method, path, body, request_headers, result):
             value = supplied.get(parameter["name"].lower())
         elif parameter["in"] == "path":
             value = path_parameters.get(parameter["name"])
+        elif parameter["in"] == "query":
+            values = parse_qs(urlsplit(path).query, keep_blank_values=True).get(parameter["name"], [])
+            require(len(values) <= 1, "duplicate query parameter: " + name)
+            value = values[0] if values else None
+            if value is not None and parameter["schema"].get("type") == "integer":
+                value = int(value)
         else:
             continue
         if parameter.get("required"):

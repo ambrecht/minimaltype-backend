@@ -17,6 +17,7 @@ import Infrastructure.DB.ConnectionSlot (withDatabaseSlot)
 import Infrastructure.HTTP.PrivateAPI (privateApplication)
 import Modules.Identity.Login (ChallengeDelivery, deliveryEmail, deliveryToken)
 import Modules.Identity.Token (mkRateLimitSecret)
+import Modules.Sync.Cursor (mkCursorSecret)
 import Network.Socket hiding (close)
 import qualified Network.Socket as Socket
 import qualified Network.Socket.ByteString as SocketBytes
@@ -39,7 +40,8 @@ runIdentityLab =
     withDatabaseSlot (connectLab "mt_app" "mt_http_archive") $ \archiveSlot ->
       bracket (openBinaryTempFile "/tmp" "mt-synthetic-mail.") closeMailbox $ \(mailboxPath, mailbox) -> do
         secret <- maybe (fail "synthetic rate key invalid") pure (mkRateLimitSecret (B.replicate 32 19))
-        application <- privateApplication "minimaltype-backend.invalid" slot archiveSlot secret (captureMail mailboxPath mailbox)
+        cursorSecret <- maybe (fail "synthetic cursor key invalid") pure (mkCursorSecret (B.replicate 32 29))
+        application <- privateApplication "minimaltype-backend.invalid" slot archiveSlot secret cursorSecret (captureMail mailboxPath mailbox)
         withLoopbackServer application $ \port ->
           callProcess "python3" ["test/identity_http.py", show port, mailboxPath]
 

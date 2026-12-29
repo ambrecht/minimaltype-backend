@@ -11,9 +11,9 @@ Nothing below implies an approved public release.
 | Area | Actual state |
 | --- | --- |
 | Identity, fixed P0 token deadline, archive and full original read, owner-scoped transactions | Implemented and CI-verified on [BE-E01 5dcfe99](https://github.com/ambrecht/minimaltype-backend/actions/runs/52587405497). Six private HTTP operations in the separate synthetic laboratory. |
-| HTTP admission, delivery independence, bounded reconnectable database slots, timeout/readiness/shutdown and OpenAPI audit | Implemented and locally verified in [BE-E02](docs/QUALITY_CYCLE_BE-E02.md); exact candidate target CI required. |
+| HTTP admission, delivery independence, bounded reconnectable database slots, timeout/readiness/shutdown and OpenAPI audit | Implemented and CI-verified in [BE-E02](https://github.com/ambrecht/minimaltype-backend/actions/runs/52593242511); see [technical report](docs/QUALITY_CYCLE_BE-E02.md). |
 | Nine versioned database migrations and fresh-cluster recovery | CI-verified at BE-E01; repeated on the current synthetic candidate. No production migration or backup approval. |
-| Sync delta cursor and full typed changefeed | Planned BE-F01; internal commit-ordered window only. |
+| Sync delta cursor and full typed changefeed | [BE-F01](docs/QUALITY_CYCLE_BE-F01.md): isolated authenticated GET, account/epoch/HMAC and freeze, native test; exact CI and actual frontend integration separate. |
 | Snapshot/recovery across devices | Planned BE-F02; no compaction or purge enabled. |
 | Actual frontend Cloud adapter, BFF, external mail delivery, TLS, deployment, device acceptance | Not integrated or released. |
 | REFINE, LIVE, Billing | Deferred independent product domains. |

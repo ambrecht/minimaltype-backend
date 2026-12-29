@@ -17,21 +17,28 @@ import Infrastructure.HTTP.Transport
 import Modules.Entitlements.Policy (ActiveEntitlement (..))
 import Modules.Identity.Account
 import Modules.Identity.Context
+import Modules.Sync.Contract.V1 (syncPageValue)
+import Modules.Sync.Cursor (CursorSecret)
+import Modules.Sync.PostgreSQL (pullChangesPage)
 import Modules.Writing.Contract.V1
 import Modules.Writing.PostgreSQL
 import Modules.Writing.ReadPostgreSQL
 import Network.HTTP.Types
 import Network.Wai
+import Text.Read (readMaybe)
 
-archiveApplication :: B.ByteString -> DatabaseSlot -> DatabaseSlot -> Application
-archiveApplication expectedHost authSlot archiveSlot request respond =
-  withRequestId (routeArchive expectedHost authSlot archiveSlot request)
+archiveApplication :: B.ByteString -> DatabaseSlot -> DatabaseSlot -> CursorSecret -> Application
+archiveApplication expectedHost authSlot archiveSlot cursorSecret request respond =
+  withRequestId (routeArchive expectedHost authSlot archiveSlot cursorSecret request)
     >>= respond . closeRejectedBody request
 
-routeArchive :: B.ByteString -> DatabaseSlot -> DatabaseSlot -> Request -> T.Text -> IO Response
-routeArchive expectedHost authSlot archiveSlot request requestId
+routeArchive :: B.ByteString -> DatabaseSlot -> DatabaseSlot -> CursorSecret -> Request -> T.Text -> IO Response
+routeArchive expectedHost authSlot archiveSlot cursorSecret request requestId
   | not (isPrivateLoopbackRequest expectedHost request) =
       pure (failureResponse requestId status403 "forbidden" False)
+  | requestMethod request == methodGet && rawPathInfo request == "/api/v1/sync/pull" =
+      withVerifiedExpectedAccount authSlot request requestId $ \context expected ->
+        withConnectionSlot archiveSlot requestId (syncResponse cursorSecret context expected request requestId)
   | not (B.null (rawQueryString request)) = pure (invalidRequest requestId)
   | otherwise = case (requestMethod request, rawPathInfo request) of
       ("GET", "/api/v1/account") ->
@@ -142,6 +149,38 @@ canonicalSession bytes = do
   session <- mkSessionId candidate
   if UUID.toText (sessionUUID session) == candidate then Just session else Nothing
 
+syncResponse :: CursorSecret -> AccountContext -> AccountId -> Request -> T.Text -> Connection -> IO Response
+syncResponse secret context expected request requestId connection
+  | not (noRequestBody request) = pure (invalidRequest requestId)
+  | otherwise = case syncQuery request of
+      Nothing -> pure (invalidRequest requestId)
+      Just (cursor, limit) -> do
+        result <- pullChangesPage connection context expected secret cursor limit
+        pure (either (domainErrorResponse requestId) (jsonResponse status200 . syncPageValue) result)
+
+syncQuery :: Request -> Maybe (Maybe T.Text, Int)
+syncQuery request = do
+  if B.length (rawQueryString request) <= 8192 then Just () else Nothing
+  let parameters = queryString request
+  if all (\(name, _) -> name == "cursor" || name == "limit") parameters then Just () else Nothing
+  cursor <- optionalParameter "cursor" parameters
+  limit <- optionalParameter "limit" parameters
+  parsedCursor <- traverse decodeCursorParameter cursor
+  parsedLimit <- maybe (Just 100) decodeLimit limit
+  pure (parsedCursor, parsedLimit)
+  where
+    optionalParameter name parameters = case [value | (key, value) <- parameters, key == name] of
+      [] -> Just Nothing
+      [Just value] -> Just (Just value)
+      _ -> Nothing
+    decodeCursorParameter input = do
+      value <- either (const Nothing) Just (TE.decodeUtf8' input)
+      if not (T.null value) && T.length value <= 2048 then Just value else Nothing
+    decodeLimit input = do
+      value <- either (const Nothing) Just (TE.decodeUtf8' input)
+      parsed <- readMaybe (T.unpack value)
+      if parsed >= 1 && parsed <= 500 && T.pack (show (parsed :: Int)) == value then Just parsed else Nothing
+
 -- The approved error contract is explicit. Never expose a SQL/decoder diagnostic.
 domainErrorResponse :: T.Text -> DomainError -> Response
 domainErrorResponse requestId domainError =
@@ -159,6 +198,7 @@ domainErrorResponse requestId domainError =
     SessionPurged -> clientFailure status410 "session_purged"
     AccountUnavailable -> unauthenticated requestId
     CloudNotEntitled -> clientFailure status403 "cloud_not_entitled"
+    CursorExpired -> clientFailure status410 "cursor_expired"
     UnexpectedStorage -> temporaryFailure requestId
   where
     clientFailure status reason = failureResponse requestId status reason False
