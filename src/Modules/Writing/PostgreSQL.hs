@@ -56,21 +56,20 @@ archiveSession ::
   IO (Either DomainError ArchiveResult)
 archiveSession connection context expectedAccount request
   | accountId context /= expectedAccount = pure (Left WrongAccount)
-  | otherwise = asResult $ withTransaction connection $ do
+  | otherwise = asResult $ do
       validatedRequest <- either reject pure (validateRequest request)
-      owner <- ownerContext connection context
-      previousSequence <- assertAccount connection context owner ArchiveSession ExclusiveWrite
-      rejectDeletedOrTrashedSession connection owner validatedRequest
-      existingReceipt <- findOperationReceipt connection owner (arOperation validatedRequest)
-      existingOriginal <- findOriginal connection owner (arSession validatedRequest)
-      case (existingReceipt, existingOriginal) of
-        (Just receipt, Just original) ->
-          replayVerifiedOperation expectedAccount validatedRequest receipt original
-        (Just _, Nothing) -> reject OperationConflict
-        (Nothing, Just original) ->
-          acknowledgeExistingOriginal connection expectedAccount owner validatedRequest original
-        (Nothing, Nothing) ->
-          archiveNewOriginal connection expectedAccount owner validatedRequest previousSequence
+      withAuthorizedAccount connection context expectedAccount ArchiveSession ExclusiveWrite $ \transactionConnection owner previousSequence -> do
+        rejectDeletedOrTrashedSession transactionConnection owner validatedRequest
+        existingReceipt <- findOperationReceipt transactionConnection owner (arOperation validatedRequest)
+        existingOriginal <- findOriginal transactionConnection owner (arSession validatedRequest)
+        case (existingReceipt, existingOriginal) of
+          (Just receipt, Just original) ->
+            replayVerifiedOperation expectedAccount validatedRequest receipt original
+          (Just _, Nothing) -> reject OperationConflict
+          (Nothing, Just original) ->
+            acknowledgeExistingOriginal transactionConnection expectedAccount owner validatedRequest original
+          (Nothing, Nothing) ->
+            archiveNewOriginal transactionConnection expectedAccount owner validatedRequest previousSequence
 
 rejectDeletedOrTrashedSession :: Connection -> UUID -> ArchiveRequest -> IO ()
 rejectDeletedOrTrashedSession connection owner request = do
@@ -273,8 +272,7 @@ loadOriginal ::
   IO (Either DomainError (Maybe B.ByteString))
 loadOriginal connection context expectedAccount session
   | accountId context /= expectedAccount = pure (Left WrongAccount)
-  | otherwise = asResult $ withTransaction connection $ do
-      owner <- ownerContext connection context
-      _ <- assertAccount connection context owner ReadOwnArchive SharedRead
-      original <- findOriginal connection owner session
-      pure (storedBytes <$> original)
+  | otherwise = asResult $
+      withAuthorizedAccount connection context expectedAccount ReadOwnArchive SharedRead $ \transactionConnection owner _ -> do
+        original <- findOriginal transactionConnection owner session
+        pure (storedBytes <$> original)

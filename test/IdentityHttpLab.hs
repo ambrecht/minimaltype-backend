@@ -13,7 +13,7 @@ import qualified Data.ByteString as B
 import qualified Data.ByteString.Lazy as BL
 import qualified Data.Text as T
 import Database.PostgreSQL.Simple
-import Infrastructure.HTTP.Identity (identityApplication)
+import Infrastructure.HTTP.PrivateAPI (privateApplication)
 import Modules.Identity.Login (ChallengeDelivery, deliveryEmail, deliveryToken)
 import Modules.Identity.Token (mkRateLimitSecret)
 import Network.Socket hiding (close)
@@ -29,16 +29,17 @@ main :: IO ()
 main =
   withLabConnection "mt_app" $ \appConnection -> do
     resetLab appConnection
-    runIdentityLab `finally` resetLab appConnection
+    runIdentityLab appConnection `finally` resetLab appConnection
 
-runIdentityLab :: IO ()
-runIdentityLab =
+runIdentityLab :: Connection -> IO ()
+runIdentityLab appConnection =
   withLabConnection "mt_auth" $ \authConnection ->
     bracket (openBinaryTempFile "/tmp" "mt-synthetic-mail.") closeMailbox $ \(mailboxPath, mailbox) -> do
       slot <- newMVar authConnection
       secret <- maybe (fail "synthetic rate key invalid") pure (mkRateLimitSecret (B.replicate 32 19))
-      let privateApplication = identityApplication "minimaltype-backend.invalid" slot secret (captureMail mailboxPath mailbox)
-      withLoopbackServer privateApplication $ \port ->
+      archiveSlot <- newMVar appConnection
+      let application = privateApplication "minimaltype-backend.invalid" slot archiveSlot secret (captureMail mailboxPath mailbox)
+      withLoopbackServer application $ \port ->
         callProcess "python3" ["test/identity_http.py", show port, mailboxPath]
 
 withLabConnection :: B.ByteString -> (Connection -> IO a) -> IO a

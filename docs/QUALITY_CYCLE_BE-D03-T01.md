@@ -6,6 +6,8 @@ Independent review supplied by the founder at 19:17 CET identified the
 The exact BE-D03 [CI 52582830376](https://github.com/ambrecht/minimaltype-backend/actions/runs/52582830376) passed all three jobs with 44 Hspec/300 properties, seven HTTP acceptance groups and 23-table recovery. The first private HTTP transport is already implemented in BE-D03; this
 correction precedes the authenticated account/archive vertical slice.
 
+**Exact target verification:** [CI 52585127746](https://github.com/ambrecht/minimaltype-backend/actions/runs/52585127746) all three jobs passed for 6ea33ffe8309212773eb004c83a2acfd1027f149. Actual GHC 9.10.3: 45 examples, 300 generated cases, 23-table recovery, reproduced historical failure and exact new deadline.
+
 ## Reproduction and concrete policy
 
 A new real HTTP regression against the exact D03 behavior failed:
@@ -85,7 +87,7 @@ as a production browser result.
   SHA manifest, immutable original/receipt, schema/ACL/roles, truncated backup
   rejection and health pass. No production data. Strict compiler/negative
   AccountContext probe, Ormolu0.7.2.0, nine schema tests and shell syntax pass.
-- Exact target GHC9.10.3/Stack LTS24.71 CI required on the new commit.
+- Exact target GHC9.10.3/Stack LTS24.71 CI passed on the commit above.
 
 ## Code Quality Guide §18
 
@@ -98,7 +100,7 @@ as a production browser result.
 | Integrity/isolation | Legacy rows untouched, original/receipt and archive race suites pass. |
 | Effects/errors | Credential expiry denies, no renewal, failure does not refund rate limit. |
 | API/migration | 008 additive, seven previous immutable, unchanged wire shape; contract docs clarified. |
-| Tests | Native, HTTP, recovery, strict, format, schema pass; exact target CI pending. |
+| Tests | Native, HTTP, recovery, strict, format, schema pass; exact target CI passed. |
 | Security/privacy | Actual roles/denials/DST/revocation, synthetic only. |
 | Limits | Actual browser BFF, mail delivery/timing and operational policies are open. |
 | Documentation | Auth contract, CHANGELOG, backlog, historical evidence and this report. |

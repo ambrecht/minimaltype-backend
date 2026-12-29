@@ -37,7 +37,7 @@ else
   packages=(-package aeson -package crypton -package memory -package uuid -package postgresql-simple -package hspec -package async -package QuickCheck)
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir /tmp/mt-genesis-build/test -Wall -Werror=incomplete-patterns -threaded "${packages[@]}" -L"$T/usr/lib/x86_64-linux-gnu" test/Main.hs -o /tmp/mt-genesis-build/tests
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir /tmp/mt-genesis-build/app -Wall -threaded -package servant-server -package warp -package aeson -L"$T/usr/lib/x86_64-linux-gnu" app/Main.hs -o /tmp/mt-genesis-build/health
-  "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir /tmp/mt-genesis-build/identity-http -Wall -Werror -threaded "${packages[@]}" -package wai -package warp -package http-types -package network -package process -L"$T/usr/lib/x86_64-linux-gnu" test/IdentityHttpLab.hs -o /tmp/mt-genesis-build/identity-http-tests
+  "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir /tmp/mt-genesis-build/identity-http -Wall -Werror -threaded "${packages[@]}" -package wai -package warp -package http-types -package network -package process -package servant-server -package tagged -L"$T/usr/lib/x86_64-linux-gnu" test/IdentityHttpLab.hs -o /tmp/mt-genesis-build/identity-http-tests
   identity_http_command=(/tmp/mt-genesis-build/identity-http-tests)
   test_command=(/tmp/mt-genesis-build/tests "$@" +RTS -N2)
   restore_seed_command=(/tmp/mt-genesis-build/tests --match 'seeds exact original and verified identity for recovery' +RTS -N2)
@@ -233,6 +233,51 @@ END;
 $$;
 \echo PASS fixed deadline migration preserves existing expired credential, does not revive it
 SQL_EXPIRY
+# Ensure the new detail capability preserves a live issued credential as well
+# as rejecting the old expired credential from the previous upgrade.
+"${psql[@]}" -d mt_genesis_lab <<'SQL_DETAIL'
+DO $$
+DECLARE
+    login_digest bytea := sha256(convert_to('synthetic detail upgrade challenge', 'UTF8'));
+    access_digest bytea := sha256(convert_to('synthetic detail upgrade access', 'UTF8'));
+    issued record;
+BEGIN
+    IF NOT genesis.issue_login_challenge(
+        login_digest, 'detail-upgrade@example.invalid',
+        sha256(convert_to('detail-upgrade-address', 'UTF8')),
+        sha256(convert_to('detail-upgrade-caller', 'UTF8'))
+    ) THEN RAISE EXCEPTION 'could not seed pre-detail credential'; END IF;
+    SELECT * INTO STRICT issued FROM genesis.redeem_login_challenge(login_digest, access_digest);
+    IF genesis.authenticate_token(access_digest) IS DISTINCT FROM issued.account_id THEN
+        RAISE EXCEPTION 'pre-detail credential does not authenticate';
+    END IF;
+END;
+$$;
+SQL_DETAIL
+apply_lab_migration mt_genesis_lab 009_authenticated_session_details.sql
+"${psql[@]}" -d mt_genesis_lab <<'SQL_DETAIL'
+DO $$
+DECLARE
+    access_digest bytea := sha256(convert_to('synthetic detail upgrade access', 'UTF8'));
+    verified record;
+BEGIN
+    SELECT * INTO STRICT verified FROM genesis.authenticate_session(access_digest);
+    IF NOT EXISTS (
+        SELECT 1 FROM genesis.auth_sessions
+        WHERE owner_id = verified.account_id AND token_hash = access_digest
+          AND expires_at = verified.session_expires_at AND revoked_at IS NULL
+    ) OR genesis.authenticate_token(access_digest) IS DISTINCT FROM verified.account_id
+      OR EXISTS (
+        SELECT 1 FROM genesis.authenticate_session(
+            sha256(convert_to('synthetic expiry upgrade access', 'UTF8'))
+        )
+      ) THEN
+        RAISE EXCEPTION 'detail migration altered or revived credentials';
+    END IF;
+END;
+$$;
+\echo PASS authenticated detail migration preserves active grant and rejects expired legacy token
+SQL_DETAIL
 assert_lab_migrations_complete mt_genesis_lab
 probe_interrupted_migration
 apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql

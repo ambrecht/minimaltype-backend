@@ -16,6 +16,7 @@ BEGIN
         JOIN pg_roles AS owner_role ON owner_role.oid = routine.proowner
         WHERE routine.oid IN (
             'genesis.authenticate_token(bytea)'::regprocedure,
+            'genesis.authenticate_session(bytea)'::regprocedure,
             'genesis.issue_login_challenge(bytea,text,bytea,bytea)'::regprocedure,
             'genesis.redeem_login_challenge(bytea,bytea)'::regprocedure
         )
@@ -26,7 +27,8 @@ BEGIN
             OR ('search_path=pg_catalog, genesis, pg_temp' = ANY(routine.proconfig))
                 IS DISTINCT FROM true
             OR CASE
-                WHEN routine.oid = 'genesis.authenticate_token(bytea)'::regprocedure
+                WHEN routine.oid IN ('genesis.authenticate_token(bytea)'::regprocedure,
+                                    'genesis.authenticate_session(bytea)'::regprocedure)
                 THEN owner_role.rolname <> 'genesis_token_check'
                 ELSE owner_role.rolname <> 'genesis_identity_issuer'
             END
@@ -52,6 +54,7 @@ BEGIN
     END IF;
 
     IF has_function_privilege('mt_app', 'genesis.authenticate_token(bytea)', 'EXECUTE')
+       OR has_function_privilege('mt_app', 'genesis.authenticate_session(bytea)', 'EXECUTE')
        OR has_function_privilege(
            'mt_app', 'genesis.issue_login_challenge(bytea,text,bytea,bytea)', 'EXECUTE'
        )
@@ -60,6 +63,7 @@ BEGIN
     END IF;
 
     IF NOT has_function_privilege('mt_auth', 'genesis.authenticate_token(bytea)', 'EXECUTE')
+       OR NOT has_function_privilege('mt_auth', 'genesis.authenticate_session(bytea)', 'EXECUTE')
        OR NOT has_function_privilege(
            'mt_auth', 'genesis.issue_login_challenge(bytea,text,bytea,bytea)', 'EXECUTE'
        )
@@ -75,6 +79,7 @@ BEGIN
              aclexplode(coalesce(routine.proacl, acldefault('f', routine.proowner))) AS privilege
         WHERE routine.oid IN (
             'genesis.authenticate_token(bytea)'::regprocedure,
+            'genesis.authenticate_session(bytea)'::regprocedure,
             'genesis.issue_login_challenge(bytea,text,bytea,bytea)'::regprocedure,
             'genesis.redeem_login_challenge(bytea,bytea)'::regprocedure
         )

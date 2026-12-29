@@ -4,6 +4,7 @@ module Modules.Identity.Context
   ( AccountContext,
     authenticate,
     accountId,
+    accountSessionExpiresAt,
     revalidateContext,
     revokeToken,
   )
@@ -12,6 +13,7 @@ where
 import Core.Types
 import qualified Data.ByteString as B
 import qualified Data.Text as T
+import Data.Time (UTCTime)
 import Data.UUID (UUID)
 import qualified Data.UUID as UUID
 import Database.PostgreSQL.Simple
@@ -19,10 +21,13 @@ import Modules.Identity.Token (fingerprintPresentedToken)
 
 -- Only this module can construct an authenticated account capability.
 -- Do not derive Show: opaque credentials and fingerprints must never appear in logs.
-data AccountContext = AccountContext AccountId B.ByteString
+data AccountContext = AccountContext AccountId B.ByteString UTCTime
 
 accountId :: AccountContext -> AccountId
-accountId (AccountContext authenticatedAccount _) = authenticatedAccount
+accountId (AccountContext authenticatedAccount _ _) = authenticatedAccount
+
+accountSessionExpiresAt :: AccountContext -> UTCTime
+accountSessionExpiresAt (AccountContext _ _ expiry) = expiry
 
 -- Caller supplies dedicated auth-role connection, not manuscript role.
 authenticate :: Connection -> T.Text -> IO (Maybe AccountContext)
@@ -36,16 +41,16 @@ lookupActiveAccount authConnection digest = do
   matchingAccounts <-
     query
       authConnection
-      "SELECT genesis.authenticate_token(?)"
+      "SELECT account_id, session_expires_at FROM genesis.authenticate_session(?)"
       (Only (Binary digest)) ::
-      IO [Only (Maybe UUID)]
+      IO [(UUID, UTCTime)]
   pure $ case matchingAccounts of
-    [Only (Just owner)] -> fmap (`AccountContext` digest) (mkAccountId (UUID.toText owner))
+    [(owner, expiry)] -> fmap (\account -> AccountContext account digest expiry) (mkAccountId (UUID.toText owner))
     _ -> Nothing
 
 -- Must be called after owner context set and owner lock acquired by caller.
 revalidateContext :: Connection -> AccountContext -> IO Bool
-revalidateContext connection (AccountContext _ digest) = do
+revalidateContext connection (AccountContext _ digest _) = do
   validity <-
     query
       connection

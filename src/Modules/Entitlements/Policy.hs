@@ -1,6 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Modules.Entitlements.Policy (Capability (..), requireCapability) where
+module Modules.Entitlements.Policy (Capability (..), ActiveEntitlement (..), requireCapability, activeEntitlements) where
 
 import Core.Error
 import qualified Data.Text as T
@@ -8,7 +8,8 @@ import Data.UUID (UUID)
 import Database.PostgreSQL.Simple
 
 data Capability
-  = ReadOwnArchive
+  = ReadOwnAccount
+  | ReadOwnArchive
   | ExportOwnArchive
   | ArchiveSession
   | SynchronizeDevices
@@ -21,6 +22,7 @@ data Capability
 requireCapability :: Connection -> UUID -> Capability -> IO (Either DomainError ())
 requireCapability connection owner capability =
   case capability of
+    ReadOwnAccount -> pure (Right ())
     ReadOwnArchive -> pure (Right ())
     ExportOwnArchive -> pure (Right ())
     DeleteOwnAccount -> pure (Left AdditionalAuthorizationRequired)
@@ -43,3 +45,24 @@ requireActiveEntitlement connection owner entitlement = do
       (owner, entitlement) ::
       IO [Only Bool]
   pure $ if active == [Only True] then Right () else Left CloudNotEntitled
+
+-- Account responses and capability checks share the same active-entitlement
+-- vocabulary. The caller has already entered an authorized owner transaction.
+data ActiveEntitlement = CloudSync | LivePublish deriving (Eq, Show)
+
+activeEntitlements :: Connection -> UUID -> IO (Either DomainError [ActiveEntitlement])
+activeEntitlements connection owner = do
+  rows <-
+    query
+      connection
+      "SELECT entitlement \
+      \FROM genesis.entitlements \
+      \WHERE owner_id = ? AND valid_until > clock_timestamp() \
+      \ORDER BY entitlement"
+      (Only owner) ::
+      IO [Only T.Text]
+  pure (traverse decodeEntitlement rows)
+  where
+    decodeEntitlement (Only "cloud_sync") = Right CloudSync
+    decodeEntitlement (Only "live_publish") = Right LivePublish
+    decodeEntitlement _ = Left UnexpectedStorage

@@ -2,8 +2,7 @@
 
 module Infrastructure.DB.Transaction
   ( LockMode (..),
-    ownerContext,
-    assertAccount,
+    withAuthorizedAccount,
     reject,
     asResult,
   )
@@ -38,6 +37,24 @@ asResult operation = do
   pure $ case result of
     Left (Rejected domainError) -> Left domainError
     Right value -> Right value
+
+-- This is the only supported entry to an owner-scoped operation. It
+-- acquires and validates on the very connection supplied to the callback.
+-- The callback cannot begin until all authorization steps have succeeded.
+withAuthorizedAccount ::
+  Connection ->
+  AccountContext ->
+  AccountId ->
+  Capability ->
+  LockMode ->
+  (Connection -> UUID -> Int64 -> IO a) ->
+  IO a
+withAuthorizedAccount connection context expectedAccount capability lockMode operation
+  | accountId context /= expectedAccount = reject WrongAccount
+  | otherwise = withTransaction connection $ do
+      owner <- ownerContext connection context
+      sequenceNumber <- assertAccount connection context owner capability lockMode
+      operation connection owner sequenceNumber
 
 ownerContext :: Connection -> AccountContext -> IO UUID
 ownerContext connection accountContext = do

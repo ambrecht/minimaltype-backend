@@ -2,61 +2,26 @@
 The tiny browser-side confirmation bridge is a test surrogate, not production
 BFF code. It intentionally never sends or prints captured authentication tokens.
 """
-import contextlib
 import hashlib
-import http.client
+from concurrent.futures import ThreadPoolExecutor
 import http.server
 import json
 import pathlib
-import subprocess
 import sys
 import threading
 import time
 
-import jsonschema
+from http_support import counts, db_query, error, request, require, validate_schema
+from archive_http import run_archive
 
 BACKEND_PORT = int(sys.argv[1])
 MAILBOX = pathlib.Path(sys.argv[2])
 HOST = "minimaltype-backend.invalid"
 PREFIX = "/api/v1/auth/"
-SCHEMAS = pathlib.Path("contracts/schemas")
-PSQL = "/tmp/mt-toolchain/usr/lib/postgresql/17/bin/psql"
-ADMIN = subprocess.check_output(["id", "-un"], text=True).strip()
-
-
-def require(condition, label):
-    if not condition:
-        raise AssertionError(label)
-
-
-def db_query(sql):
-    result = subprocess.run(
-        [PSQL, "-X", "-h", "127.0.0.1", "-p", "58717", "-U", ADMIN,
-         "-d", "mt_genesis_lab", "-At", "-F", "|", "-v", "ON_ERROR_STOP=1",
-         "-c", sql],
-        capture_output=True, text=True, check=True,
-    )
-    return result.stdout.strip()
-
-
-def counts():
-    return db_query(
-        "SELECT (SELECT count(*) FROM genesis.accounts),"
-        "(SELECT count(*) FROM genesis.identities),"
-        "(SELECT count(*) FROM genesis.auth_sessions),"
-        "(SELECT count(*) FROM genesis.login_challenges WHERE used_at IS NOT NULL)"
-    )
-
 
 def mails():
     return [json.loads(line) for line in MAILBOX.read_text().splitlines()]
 
-
-def request(port, method, path, body=None, headers=None, chunked=False):
-    with contextlib.closing(http.client.HTTPConnection("127.0.0.1", port, timeout=5)) as client:
-        client.request(method, path, body, headers or {}, encode_chunked=chunked)
-        response = client.getresponse()
-        return response.status, dict(response.getheaders()), response.read()
 
 
 def private(method, path, body=None, headers=None, chunked=False):
@@ -66,25 +31,6 @@ def private(method, path, body=None, headers=None, chunked=False):
     supplied.update(headers or {})
     return request(BACKEND_PORT, method, PREFIX + path, body, supplied, chunked)
 
-
-def validate_schema(body, name):
-    try:
-        instance = json.loads(body)
-        schema = json.loads((SCHEMAS / name).read_text())
-        jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker()).validate(instance)
-        return instance
-    except Exception:
-        raise AssertionError("response schema failed: " + name) from None
-
-
-def error(response, status, code):
-    actual, headers, body = response
-    require(actual == status, "unexpected error status")
-    require(headers.get("Cache-Control") == "no-store", "error cache policy")
-    require("Access-Control-Allow-Origin" not in headers, "unexpected CORS permission")
-    value = validate_schema(body, "error.json")
-    require(value["error"] == code, "unexpected error code")
-    require(value["retryable"] == (status in (429, 503)), "incorrect retry semantics")
 
 
 def login(email):
@@ -126,7 +72,10 @@ class ConfirmationBridge(http.server.BaseHTTPRequestHandler):
                 or self.headers.get_all("Host") != [expected_host]
                 or self.headers.get_all("Origin") != ["http://" + expected_host]
                 or self.headers.get_all("Sec-Fetch-Site") != ["same-origin"]
-                or self.headers.get_all("Content-Type") != ["application/json"]):
+                or self.headers.get_all("Content-Type") != ["application/json"]
+                # The test bridge deliberately has no account-switch workflow.
+                # An existing cookie requires separate deliberate state change.
+                or self.headers.get_all("Cookie") is not None):
             self.send_result(403)
             return
         try:
@@ -223,6 +172,12 @@ def run():
             access_token = cookie.split(";", 1)[0].split("=", 1)[1]
             replay = request(browser_port, "POST", "/login/confirm", payload, headers)
             require(replay[0] == 401 and "Set-Cookie" not in replay[1], "replayed browser confirmation")
+            before_switch = counts()
+            switched = request(browser_port, "POST", "/login/confirm",
+                               json.dumps({"token": mails()[1]["token"]}),
+                               dict(headers, Cookie="__Host-mt_cloud=" + access_token))
+            require(switched[0] == 403 and counts() == before_switch and
+                    "Set-Cookie" not in switched[1], "unintended existing-account switch")
         finally:
             bridge.shutdown()
             worker.join(timeout=5)
@@ -232,8 +187,23 @@ def run():
     print("PASS scanner GET/HEAD and cross-origin denial; explicit same-origin test BFF confirmation once")
 
     # Successful private redeem matches the real contract; separate accounts.
-    second = redeem(mails()[1]["token"])
-    require(second[0] == 200 and second[1].get("Cache-Control") == "no-store", "private redeem")
+    parallel_token = mails()[1]["token"]
+    before_parallel = tuple(map(int, counts().split("|")))
+    barrier = threading.Barrier(2)
+    def race_redeem():
+        barrier.wait(timeout=3)
+        return redeem(parallel_token)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(race_redeem) for _ in range(2)]
+        results = [future.result(timeout=7) for future in futures]
+    winners = [result for result in results if result[0] == 200]
+    require(len(winners) == 1 and all(result[0] in (200, 401, 503) for result in results),
+            "concurrent HTTP redemption did not grant exactly once")
+    require(tuple(map(int, counts().split("|"))) == tuple(value + 1 for value in before_parallel),
+            "concurrent HTTP redemption duplicated account, session or consumed challenge")
+    second = winners[0]
+    require(second[1].get("Cache-Control") == "no-store", "private redeem")
+    print("PASS concurrent HTTP redemption once; existing-account switch denied in test bridge")
     second_grant = validate_schema(second[2], "login-token.json")
     require(second_grant["accessToken"] != access_token, "independent credentials")
     # Regression: v1 expiresAt must match the effective non-renewable
@@ -326,6 +296,7 @@ def run():
     for _ in range(5):
         require(login("synthetic-http@example.invalid")[0] == 202, "rate-limited generic response")
     require(len(mails()) == before + 4, "rate cap did not hold")
+    run_archive(BACKEND_PORT, second_grant, new_grant)
     error(private("POST", "logout", b""), 401, "unauthenticated")
     require(private("POST", "logout", b"", {"Authorization": "Bearer " + access_token})[0] == 204,
             "logout failed")

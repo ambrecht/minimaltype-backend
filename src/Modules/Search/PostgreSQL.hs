@@ -58,17 +58,16 @@ projectionChunks text
 -- Shared account lock and exclusive job lock coordinate revoke/delete and
 -- prevent two workers from indexing the same original simultaneously.
 projectOne :: Connection -> AccountContext -> IO ProjectionResult
-projectOne connection context = withTransaction connection $ do
-  owner <- ownerContext connection context
-  _ <- assertAccount connection context owner ReadOwnArchive SharedRead
-  pending <- claimNextPendingJob connection owner
-  case pending of
-    Nothing -> pure NoPendingJob
-    Just job -> do
-      source <- loadProjectionSource connection owner (jobSession job)
-      case source of
-        Nothing -> markInvalidOriginal connection owner job
-        Just original -> indexAndRecordResult connection owner job original
+projectOne connection context =
+  withAuthorizedAccount connection context (accountId context) ReadOwnArchive SharedRead $ \transactionConnection owner _ -> do
+    pending <- claimNextPendingJob transactionConnection owner
+    case pending of
+      Nothing -> pure NoPendingJob
+      Just job -> do
+        source <- loadProjectionSource transactionConnection owner (jobSession job)
+        case source of
+          Nothing -> markInvalidOriginal transactionConnection owner job
+          Just original -> indexAndRecordResult transactionConnection owner job original
 
 claimNextPendingJob :: Connection -> UUID -> IO (Maybe PendingJob)
 claimNextPendingJob connection owner = do

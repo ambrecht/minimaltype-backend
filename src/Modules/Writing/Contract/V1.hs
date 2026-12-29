@@ -1,6 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Modules.Writing.Contract.V1 (receiptValue, requestFingerprint) where
+module Modules.Writing.Contract.V1 (receiptValue, requestFingerprint, sessionValue) where
 
 import Core.Types
 import Crypto.Hash (Digest, SHA256, hash)
@@ -13,6 +13,7 @@ import Data.Time (UTCTime)
 import Data.Time.Format (defaultTimeLocale, formatTime)
 import qualified Data.UUID as UUID
 import Modules.Writing.Domain
+import Modules.Writing.ReadModel
 
 -- The approved fingerprint is a sorted-key serialization of exact immutable
 -- fields. This is the contract's fixed JCS subset, not a general JSON canonicalizer.
@@ -52,3 +53,33 @@ receiptValue receipt =
 
 formatWireInstant :: UTCTime -> String
 formatWireInstant = formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%S%3QZ"
+
+sessionValue :: ArchivedSession -> Value
+sessionValue session =
+  object
+    [ "accountId" .= UUID.toText (accountUUID (archivedAccount session)),
+      "sessionId" .= UUID.toText (sessionUUID (archivedSession session)),
+      "schemaVersion" .= (1 :: Int),
+      "text" .= originalText (archivedOriginal session),
+      "textSha256" .= originalDigest (archivedOriginal session),
+      "startedAt" .= fmap formatWireInstant (archivedStartedAt session),
+      "completedAt" .= formatWireInstant (archivedCompletedAt session),
+      "archivedAt" .= formatWireInstant (archivedAt session),
+      "lifecycleRevision" .= show (archivedLifecycleRevision session),
+      "trashedAt" .= fmap formatWireInstant (archivedTrashedAt session),
+      "metadata" .= metadataValue (archivedMetadata session)
+    ]
+
+metadataValue :: SessionMetadata -> Value
+metadataValue metadata =
+  object
+    [ "title" .= metadataTitle metadata,
+      "tags" .= metadataTags metadata,
+      "status" .= statusValue (metadataStatus metadata)
+    ]
+  where
+    statusValue :: SessionStatus -> T.Text
+    statusValue Draft = "draft"
+    statusValue InProgress = "in_progress"
+    statusValue Revised = "revised"
+    statusValue Final = "final"
