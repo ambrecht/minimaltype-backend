@@ -43,5 +43,5 @@ executable minimaltype-mvp-lab
   import: warnings
   hs-source-dirs: dev
   main-is: MvpMain.hs
-  build-depends: minimaltype-backend, warp, network, directory, filepath, unix
+  build-depends: minimaltype-backend, warp, wai, http-types, network, directory, filepath, unix
   ghc-options: -threaded -rtsopts
