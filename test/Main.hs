@@ -105,6 +105,20 @@ main = do
       it "rejects raw escaped isolated high/low surrogate in otherwise valid JSON" $ do
         let prefix = "{\"sessionId\":\"c865fd8a-bd76-40bf-88b6-6b790fe90a49\",\"operationId\":\"b7211b34-822e-4569-90f4-11b132c3dd98\",\"schemaVersion\":1,\"startedAt\":null,\"completedAt\":\"2026-12-29T13:24:00.000Z\",\"text\":\""
         forM_ ["\\ud800", "\\udc00", "\\ud800x"] $ \str -> isLeftE (decodeArchiveRequest (prefix <> str <> "\"}") opText) `shouldBe` True
+      it "rejects nested values, duplicate decoded keys, extra members and non-JSON trailing whitespace" $ do
+        valid <- B.readFile "contracts/fixtures/archive-request.json"
+        let inject prefix = BC.concat [prefix, B.drop 1 valid]
+            invalidBodies =
+              [ inject "{\"nested\":{\"text\":\"x\"},",
+                inject "{\"nested\":[1,2],",
+                inject "{\"te\\u0078t\":\"duplicate\",",
+                inject "{\"schemaVersion\":1,",
+                valid <> B.singleton 11,
+                valid <> B.singleton 12
+              ]
+        forM_ invalidBodies $ \body ->
+          either Just (const Nothing) (decodeArchiveRequest body opText) `shouldBe` Just InvalidJson
+        isLeftE (decodeArchiveRequest (valid <> " \r\n\t") opText) `shouldBe` False
       it "enforces UTF16 and byte limits without trimming" $ do
         isLeftE (mkOriginal "") `shouldBe` True
         isLeftE (mkOriginal (T.replicate 2000001 "界")) `shouldBe` True

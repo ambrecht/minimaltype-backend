@@ -75,3 +75,29 @@ It did not compile the target. The runner now creates its own mode-0700 Stack
 root first and rejects a symlink/non-owned directory. Stack's ownership guard is
 not disabled. Local owner/mode check and snapshot resolution succeeded up to the
 expected missing compiler; fresh target CI must verify the corrected full path.
+
+### Target decoder dependency compatibility
+
+Inspection of the **actual aeson-2.2.5.1 source distribution** from
+https://hackage.haskell.org/package/aeson-2.2.5.1 (cabal exposed modules and
+Data.Aeson.Decoding.Tokens/ByteString) shows that Data.Aeson.Parser is no longer
+exposed. The native installed aeson-2.1.2.1 and target distribution both expose
+the public token interface. The old default-to-Value path must not be used:
+it accepts duplicate object keys before the application can check them.
+
+The compatibility commit therefore reads a flat archive object using the
+public Aeson tokens. Decoded keys are checked before insertion, at most six
+members admitted, nesting rejected and trailing bytes must be JSON whitespace.
+The existing typed field, Unicode, timestamp and idempotency checks remain.
+This is a compatibility correction, not a substitute for the target CI.
+The separate native run passed 30 Hspec examples (one new regression covering
+nested/duplicate/extra inputs and invalid trailing whitespace), 200 property
+cases, strict compiler check, formatter and health. Removed direct attoparsec
+dependency, retained transitive native lock. The package source inspection
+establishes the missing export, not a target compilation result.
+
+Baseline direct native probe of `jsonNoDup' <* skipSpace <* endOfInput`
+accepted both vertical-tab (0x0B) and form-feed (0x0C) after a complete object.
+The new regression rejects both; valid CR/LF/tab/space still accepted.
+Inspected aeson source tar SHA-256
+ea82d650c0bbd8877dbf13a03b9baae3be7ed4a65f4e8cfe5b4eacb4f5beae75.

@@ -5,10 +5,11 @@ module Infrastructure.HTTP.Json (decodeArchiveRequest) where
 import Core.Error
 import Core.Types
 import Data.Aeson (Value (..), withObject, (.:))
+import Data.Aeson.Decoding (toEitherValue)
+import Data.Aeson.Decoding.ByteString (bsToTokens)
+import qualified Data.Aeson.Decoding.Tokens as JsonToken
 import qualified Data.Aeson.KeyMap as KM
-import Data.Aeson.Parser (jsonNoDup')
 import Data.Aeson.Types (Parser, parseEither)
-import qualified Data.Attoparsec.ByteString.Char8 as A
 import qualified Data.ByteString as B
 import qualified Data.Set as S
 import qualified Data.Text as T
@@ -23,9 +24,7 @@ decodeArchiveRequest raw header
   | B.length raw > 13 * 1024 * 1024 = Left OriginalTooLarge
   | otherwise = do
       _ <- either (const (Left InvalidUnicode)) Right (TE.decodeUtf8' raw)
-      -- Aeson 2.1.2.1 rejects malformed escaped UTF-16 (tested); no-duplicate
-      -- parser also rejects escape-equivalent duplicate keys. Require full input.
-      value <- either (const (Left InvalidJson)) Right (A.parseOnly (jsonNoDup' <* A.skipSpace <* A.endOfInput) raw)
+      value <- decodeFlatArchiveObject raw
       (sid, op, t, start, completed) <- either (const (Left InvalidJson)) Right (parseEither fields value)
       session <- maybe (Left InvalidJson) Right (mkSessionId sid)
       operation <- maybe (Left InvalidJson) Right (mkOperationId op)
@@ -47,3 +46,40 @@ decodeArchiveRequest raw header
     instant x = case parseTimeM True defaultTimeLocale "%Y-%m-%dT%H:%M:%S%QZ" (T.unpack x) of
       Just u | T.pack (formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%S%3QZ" u) == x -> Right u
       _ -> Left InvalidTimestamp
+
+-- Aeson 2.2 removed the old Data.Aeson.Parser API. The public token interface
+-- is available in both approved native and target versions. A default Value
+-- decoder hides duplicate keys; examine decoded keys before inserting them.
+-- Archive v1 admits only one bounded flat object with six scalar fields.
+decodeFlatArchiveObject :: B.ByteString -> Either DomainError Value
+decodeFlatArchiveObject body =
+  case bsToTokens body of
+    JsonToken.TkRecordOpen fields -> readObjectFields KM.empty fields
+    _ -> Left InvalidJson
+
+readObjectFields ::
+  KM.KeyMap Value ->
+  JsonToken.TkRecord B.ByteString String ->
+  Either DomainError Value
+readObjectFields fields remaining =
+  case remaining of
+    JsonToken.TkPair key tokens
+      | KM.member key fields -> Left InvalidJson
+      | KM.size fields >= 6 -> Left InvalidJson
+      | otherwise -> do
+          (value, nextFields) <- readScalarField tokens
+          readObjectFields (KM.insert key value fields) nextFields
+    JsonToken.TkRecordEnd trailing
+      | B.all isJsonWhitespace trailing -> Right (Object fields)
+    _ -> Left InvalidJson
+  where
+    isJsonWhitespace byte = byte == 32 || byte == 9 || byte == 10 || byte == 13
+
+readScalarField ::
+  JsonToken.Tokens (JsonToken.TkRecord B.ByteString String) String ->
+  Either DomainError (Value, JsonToken.TkRecord B.ByteString String)
+readScalarField tokens =
+  case tokens of
+    JsonToken.TkArrayOpen _ -> Left InvalidJson
+    JsonToken.TkRecordOpen _ -> Left InvalidJson
+    _ -> either (const (Left InvalidJson)) Right (toEitherValue tokens)

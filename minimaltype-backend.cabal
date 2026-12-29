@@ -7,7 +7,7 @@ synopsis: Local-first literary memory backend, isolated Genesis foundation
 common warnings
   default-language: Haskell2010
   ghc-options: -Wall -Wcompat -Wincomplete-patterns -Werror=incomplete-patterns
-  build-depends: base >=4.18 && <5, aeson >=2.1 && <2.3, bytestring, text >=2.0 && <2.2, time, uuid, crypton, memory, postgresql-simple, attoparsec, scientific, containers
+  build-depends: base >=4.18 && <5, aeson >=2.1.2 && <2.3, bytestring, text >=2.0 && <2.2, time, uuid, crypton, memory, postgresql-simple, scientific, containers
 
 library
   import: warnings
