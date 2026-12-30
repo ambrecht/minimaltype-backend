@@ -21,8 +21,8 @@ import Modules.Identity.Context
 import Modules.Sync.Contract.V1 (snapshotPageValue, syncPageValue)
 import Modules.Sync.Cursor (CursorSecret)
 import Modules.Sync.PostgreSQL (pullChangesPage)
-import Modules.Sync.Snapshot (maximumPageBytes)
-import Modules.Sync.SnapshotPostgreSQL (recoverSnapshotPageWithLimit)
+import Modules.Sync.Snapshot (SnapshotPage, maximumPageBytes)
+import Modules.Sync.SnapshotPostgreSQL (exportSnapshotPageWithLimit, recoverSnapshotPageWithLimit)
 import Modules.Writing.Contract.V1
 import Modules.Writing.PostgreSQL
 import Modules.Writing.ReadPostgreSQL
@@ -68,7 +68,12 @@ routeArchive accepted verify requestLimit snapshotLimit authSlot archiveSlot cur
         withConnectionSlot archiveSlot requestId (syncResponse cursorSecret context expected request requestId)
   | requestMethod request == methodGet && rawPathInfo request == "/api/v1/sync/snapshot" =
       withVerifiedExpectedAccount verify authSlot request requestId $ \context expected ->
-        withConnectionSlot archiveSlot requestId (snapshotResponse snapshotLimit cursorSecret context expected request requestId)
+        withConnectionSlot archiveSlot requestId $
+          snapshotResponse recoverSnapshotPageWithLimit snapshotLimit cursorSecret context expected request requestId
+  | requestMethod request == methodGet && rawPathInfo request == "/api/v1/export/snapshot" =
+      withVerifiedExpectedAccount verify authSlot request requestId $ \context expected ->
+        withConnectionSlot archiveSlot requestId $
+          snapshotResponse exportSnapshotPageWithLimit snapshotLimit cursorSecret context expected request requestId
   | not (B.null (rawQueryString request)) = pure (invalidRequest requestId)
   | otherwise = case (requestMethod request, rawPathInfo request) of
       ("GET", "/api/v1/account") ->
@@ -212,13 +217,31 @@ syncQuery request = do
       parsed <- readMaybe (T.unpack value)
       if parsed >= 1 && parsed <= 500 && T.pack (show (parsed :: Int)) == value then Just parsed else Nothing
 
-snapshotResponse :: Int64 -> CursorSecret -> AccountContext -> AccountId -> Request -> T.Text -> Connection -> IO Response
-snapshotResponse snapshotLimit secret context expected request requestId connection
+type SnapshotPageLoader =
+  Int64 ->
+  Connection ->
+  AccountContext ->
+  AccountId ->
+  CursorSecret ->
+  Maybe T.Text ->
+  IO (Either DomainError SnapshotPage)
+
+snapshotResponse ::
+  SnapshotPageLoader ->
+  Int64 ->
+  CursorSecret ->
+  AccountContext ->
+  AccountId ->
+  Request ->
+  T.Text ->
+  Connection ->
+  IO Response
+snapshotResponse loadPage snapshotLimit secret context expected request requestId connection
   | not (noRequestBody request) = pure (invalidRequest requestId)
   | otherwise = case snapshotQuery request of
       Nothing -> pure (invalidRequest requestId)
       Just page -> do
-        result <- recoverSnapshotPageWithLimit snapshotLimit connection context expected secret page
+        result <- loadPage snapshotLimit connection context expected secret page
         pure (either (domainErrorResponse requestId) (jsonResponse status200 . snapshotPageValue) result)
 
 snapshotQuery :: Request -> Maybe (Maybe T.Text)

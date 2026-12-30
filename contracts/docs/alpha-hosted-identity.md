@@ -101,3 +101,11 @@ than the existing laboratory's 13 MiB / 16 MiB. Snapshot ordinals advance
 only for complete records; no truncation. An oversize local original must
 remain local and not be split or silently discarded. No automatic transfer
 of older archives. Other planned routes remain unavailable.
+
+REL-EXIT-02 candidate adds `GET /api/v1/export/snapshot` to the same owner,
+service, admission and response-size boundaries, and explicitly to the Alpha
+Nginx GET allowlist. It requires verified owner identity, not an active paid
+cloud_sync entitlement. No synthetic grants, no anonymous export and no new DB
+privileges. Ordinary synchronization and uploads remain gated. Update the
+Alpha-only ingress snippet and matching BFF together only after deployment
+approval; existing infrastructure and the old API remain untouched.

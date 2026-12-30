@@ -15,3 +15,15 @@ Under owner lock, freeze epoch/H and a bounded materialized manifest (immutable 
 
 ## REFINE, Memory and LIVE
 Working text on a device stays local; explicit version saves create immutable versions with UUID and parent one existing immutable revision or null root. Concurrent branches are preserved and visible; no automatic last-write-wins; choose/merge as new revision. Version metadata and title/tag edits use expected lifecycle/metadata revision and 409 on conflict. History and exact query can use complete local synced copies (native Strg+F). Cloud full-text search is optional ranked candidate selection; never claim it matches local substring semantics or is complete when original missing; load/verify all relevant full originals. History/search use the same bounded byte budget, stable per-query cursor (tie-break UUID and completedAt). Rediscover explicitly returns a nontrashed owner original or 204, never triggers automatically. Cloud search text and publication events not logged. LIVE only explicitly started paid broadcaster; separate broadcast ID and ordered line events; send only knowingly released confirmed text, not an automatic outbox of private sessions, no write-latency dependency. SSE replay subject to visibility, ACL, retention, heartbeat and stop; unlisted capability viewer design must be verified before endpoint enablement.
+
+## Retained archive exit
+
+GET `/api/v1/export/snapshot` is an explicit, authenticated owner export of the
+same bounded, frozen originals and their lifecycle metadata. It uses
+`ExportOwnArchive`, which is independent of paid entitlement while originals
+are retained. The owner and token are revalidated on every page; page tokens
+are bound to the same owner/epoch/manifest. A final resume cursor is only a
+snapshot completion proof here, never a grant to pull paid deltas. The existing
+`/sync/snapshot`, `/sync/pull` and `POST /sessions` still require active cloud_sync.
+The planned NDJSON `/export` route and retention/deletion policy are unchanged.
+The frontend must verify every page before producing a complete export file.

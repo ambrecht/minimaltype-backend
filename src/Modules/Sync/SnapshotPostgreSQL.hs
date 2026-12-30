@@ -1,6 +1,11 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Modules.Sync.SnapshotPostgreSQL (recoverSnapshotPage, recoverSnapshotPageWithLimit) where
+module Modules.Sync.SnapshotPostgreSQL
+  ( recoverSnapshotPage,
+    recoverSnapshotPageWithLimit,
+    exportSnapshotPageWithLimit,
+  )
+where
 
 import Control.Monad (unless, when)
 import Core.Error
@@ -13,7 +18,7 @@ import Data.UUID (UUID)
 import qualified Data.UUID as UUID
 import Database.PostgreSQL.Simple
 import Infrastructure.DB.Transaction
-import Modules.Entitlements.Policy (Capability (SynchronizeDevices))
+import Modules.Entitlements.Policy (Capability (ExportOwnArchive, SynchronizeDevices))
 import Modules.Identity.Context
 import Modules.Sync.Cursor
 import Modules.Sync.PostgreSQL (loadEpochAndClock)
@@ -44,8 +49,31 @@ recoverSnapshotPage = recoverSnapshotPageWithLimit maximumPageBytes
 -- The hosted BFF imposes a smaller platform transport budget than the laboratory.
 -- Keep the same immutable manifest and continuation semantics.
 recoverSnapshotPageWithLimit :: Int64 -> Connection -> AccountContext -> AccountId -> CursorSecret -> Maybe T.Text -> IO (Either DomainError SnapshotPage)
-recoverSnapshotPageWithLimit maxPageBytes connection context expected secret presented = asResult $
-  withAuthorizedAccount connection context expected SynchronizeDevices lockMode $
+recoverSnapshotPageWithLimit = readSnapshotPageWithCapability SynchronizeDevices
+
+-- Retained originals can be exported by their authenticated owner even after
+-- the upload/synchronization entitlement ends. Page tokens convey no rights.
+exportSnapshotPageWithLimit ::
+  Int64 ->
+  Connection ->
+  AccountContext ->
+  AccountId ->
+  CursorSecret ->
+  Maybe T.Text ->
+  IO (Either DomainError SnapshotPage)
+exportSnapshotPageWithLimit = readSnapshotPageWithCapability ExportOwnArchive
+
+readSnapshotPageWithCapability ::
+  Capability ->
+  Int64 ->
+  Connection ->
+  AccountContext ->
+  AccountId ->
+  CursorSecret ->
+  Maybe T.Text ->
+  IO (Either DomainError SnapshotPage)
+readSnapshotPageWithCapability capability maxPageBytes connection context expected secret presented = asResult $
+  withAuthorizedAccount connection context expected capability lockMode $
     \transactionConnection owner currentSequence -> do
       (epoch, now) <- loadEpochAndClock transactionConnection owner
       (manifest, ordinal) <- case presented of

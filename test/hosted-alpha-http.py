@@ -235,8 +235,36 @@ try:
             break
         assert pages < 10
     assert len(sessions) == 3 and pages >= 2
+    sql(f"UPDATE genesis.entitlements SET valid_until=clock_timestamp()-interval '1 second' "
+        f"WHERE owner_id='{owner}' AND entitlement='cloud_sync'")
+    request("GET", "/api/v1/sync/snapshot", token=token, account=owner, expected=403)
+    archive(token, "Denied expired write", expected=403)
+    request("GET", "/api/v1/export/snapshot", token=token, account=foreign, expected=403)
+    request("GET", "/api/v1/export/snapshot", account=owner, expected=401)
+    request("GET", "/api/v1/export/snapshot", token=token, account=owner, service="0"*64, expected=403)
+    exported = []
+    next_page = None
+    for _ in range(10):
+        path = "/api/v1/export/snapshot"
+        if next_page:
+            path += "?page=" + urllib.parse.quote(next_page, safe="")
+        export_page = request("GET", path, token=token, account=owner)
+        assert len(json.dumps(export_page, ensure_ascii=False).encode()) < 3800000
+        exported.extend(export_page["sessions"])
+        next_page = export_page["nextPage"]
+        if next_page is None:
+            break
+    assert next_page is None and exported == sessions
+    for original in exported:
+        assert hashlib.sha256(original["text"].encode("utf-8")).hexdigest() == original["textSha256"]
+    request("GET", "/api/v1/sync/pull?cursor=" + urllib.parse.quote(export_page["resumeCursor"], safe=""),
+            token=token, account=owner, expected=403)
+    sql(f"UPDATE genesis.entitlements SET valid_until=clock_timestamp()+interval '1 day' "
+        f"WHERE owner_id='{owner}' AND entitlement='cloud_sync'")
+    print("PASS hosted complete owner export after entitlement expiry; upload and sync remain denied")
     request("POST", "/api/v1/auth/logout", token=zero_grant["accessToken"], account=owner, expected=204)
     request("GET", "/api/v1/account", token=zero_grant["accessToken"], expected=401)
+    request("GET", "/api/v1/export/snapshot", token=zero_grant["accessToken"], account=owner, expected=401)
     print("PASS exact archive and independent hash, idempotency, hosted body/snapshot budgets, revocation")
 
     stop(process)

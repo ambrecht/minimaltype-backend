@@ -18,6 +18,11 @@ def snapshot(port, grant, page_token=None):
     return wire("GET", port, "sync/snapshot" + query, grant, expected=grant["accountId"])
 
 
+def export_snapshot(port, grant, page_token=None):
+    query = "?" + urlencode({"page": page_token}) if page_token is not None else ""
+    return wire("GET", port, "export/snapshot" + query, grant, expected=grant["accountId"])
+
+
 def verified_page(response, grant, high_water):
     require(response[0] == 200 and len(response[2]) <= 16 * 1024 * 1024, "bounded snapshot response")
     page = json.loads(response[2])
@@ -75,6 +80,11 @@ def abort_page_then_retry(port, grant, token, high_water):
 def run_snapshot(port, grant, other, executable):
     account = grant["accountId"]
     error(snapshot(port, grant), 403, "cloud_not_entitled")
+    free_response = export_snapshot(port, grant)
+    require(free_response[0] == 200, "owner export expected HTTP 200, got " + str(free_response[0]))
+    free_export = verified_page(free_response, grant, 0)
+    require(free_export["sessions"] == [] and free_export["resumeCursor"], "empty owner export")
+    error(pull(port, grant, free_export["resumeCursor"]), 403, "cloud_not_entitled")
     explicit_entitlement(account)
     empty = verified_page(snapshot(port, grant), grant, 0)
     require(empty["sessions"] == [] and empty["resumeCursor"], "empty recovery")
@@ -170,6 +180,45 @@ def run_snapshot(port, grant, other, executable):
     db_query("UPDATE genesis.accounts SET sync_epoch=gen_random_uuid() WHERE owner_id='" + account + "'")
     error(snapshot(port, grant, refreshed["nextPage"]), 410, "cursor_expired")
     print("PASS cross-account and cross-purpose token denial, damaged original and manifest fail closed, expiry cleanup, stale epoch")
+
+    # A fresh export after entitlement expiry uses the existing owner-bound
+    # manifest machinery, not a paid sync or write capability.
+    db_query("UPDATE genesis.entitlements SET valid_until=clock_timestamp()-interval '1 second' "
+             "WHERE owner_id='" + account + "' AND entitlement='cloud_sync'")
+    error(snapshot(port, grant), 403, "cloud_not_entitled")
+    error(archive(port, grant, archive_payload()), 403, "cloud_not_entitled")
+    exported = verified_page(export_snapshot(port, grant), grant, 105)
+    export_identity = (exported["snapshotId"], exported["epoch"], exported["highWater"])
+    require(exported["nextPage"] is not None, "multi-page retained export")
+    error(export_snapshot(port, other, exported["nextPage"]), 410, "cursor_expired")
+    error(wire("GET", port, "export/snapshot"), 401, "unauthenticated")
+    error(wire("GET", port, "export/snapshot", grant, expected=other["accountId"]), 403, "forbidden")
+    error(wire("GET", port, "export/snapshot?page=x&page=y", grant, expected=account), 400, "validation_error")
+    all_exported = list(exported["sessions"])
+    for _ in range(5):
+        if exported["nextPage"] is None:
+            break
+        continuation = exported["nextPage"]
+        error(snapshot(port, grant, continuation), 403, "cloud_not_entitled")
+        exported = verified_page(export_snapshot(port, grant, continuation), grant, 105)
+        require((exported["snapshotId"], exported["epoch"], exported["highWater"]) == export_identity,
+                "export manifest changed")
+        all_exported.extend(exported["sessions"])
+    require(exported["nextPage"] is None and exported["resumeCursor"], "export never completed")
+    expected_text = {payload["sessionId"]: payload["text"] for payload in payloads + [late]}
+    require(len(all_exported) == len(expected_text) and
+            {session["sessionId"]: session["text"] for session in all_exported} == expected_text,
+            "retained export lost or changed original")
+    exported_trashed = next(session for session in all_exported if session["sessionId"] == later_id)
+    require(exported_trashed["trashedAt"] is not None and exported_trashed["metadata"]["title"] == "new title",
+            "retained export lost current trash state")
+    error(pull(port, grant, exported["resumeCursor"]), 403, "cloud_not_entitled")
+    require(db_query("SELECT count(*) FROM genesis.originals WHERE owner_id='" + account + "'") == "105",
+            "export or denied write changed original count")
+    print("PASS complete retained archive export after entitlement expiry, isolated owner, paid sync/write denied")
+    # Keep the existing independent oversized synchronization fixture active.
+    db_query("UPDATE genesis.entitlements SET valid_until=clock_timestamp()+interval '1 day' "
+             "WHERE owner_id='" + account + "' AND entitlement='cloud_sync'")
     # More than 50,000 synthetic originals: no unbounded materialization and no
     # successful partial snapshot. Bulk fixture only, not a product write path.
     db_query("UPDATE genesis.sync_snapshots SET expires_at=clock_timestamp()-interval '1 second' WHERE owner_id='" + account + "'")

@@ -1,3 +1,12 @@
+## ALPHA-01 · Retained archive portability (REL-EXIT-02)
+
+Additive `GET /export/snapshot` route for a verified owner with retained
+originals. Reuses the existing JSON snapshot-page schema and bounded immutable
+manifest. `ExportOwnArchive` does not require active cloud_sync; `/sync/snapshot`,
+`/sync/pull` and archive writes still do. Page/resume tokens convey no authority.
+The previously planned NDJSON `/export` interface remains unavailable. No
+migration, retention policy change or public deployment.
+
 ## ALPHA-01 — Hosted internal identity extension
 
 Separately composed owner-only passkey BFF trust boundary, hashed ceremony
