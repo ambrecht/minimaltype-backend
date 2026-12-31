@@ -42,51 +42,9 @@ printf 'Synthetic database backup bytes: %s\n' "$(wc -c < "$recovery_directory/d
 "$P/initdb" -D "$restore_cluster" -L "$T/usr/share/postgresql/17" \
   --username="$source_admin" --no-locale -E UTF8 --auth-local=trust --auth-host=reject >/dev/null
 printf '%s\n' '# synthetic restore laboratory only' 'host all all 127.0.0.1/32 trust' 'host all all 0.0.0.0/0 reject' 'host all all ::0/0 reject' > "$restore_cluster/pg_hba.conf"
-# Let the OS choose an unused loopback port. Closing the reservation before
-# PostgreSQL binds is not atomic; retry only a demonstrated address collision.
-select_restore_port() {
-  python3 - <<'PYPORT'
-import socket
-with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
-    listener.bind(("127.0.0.1", 0))
-    print(listener.getsockname()[1])
-PYPORT
-}
-
-start_restore_cluster() {
-  local attempt restore_port startup_log observed_directory
-  for attempt in 1 2 3; do
-    restore_port=$(select_restore_port)
-    [[ "$restore_port" =~ ^[0-9]{1,5}$ ]] && (( 10#$restore_port >= 1024 && 10#$restore_port <= 65535 )) || return 1
-    startup_log="$recovery_directory/restore-server-$attempt.log"
-
-    if LC_ALL=C "$P/pg_ctl" -D "$restore_cluster" -l "$startup_log" \
-      -o "-k '' -h 127.0.0.1 -p $restore_port" -w start; then
-      restore_endpoint=(-h 127.0.0.1 -p "$restore_port" -U "$source_admin")
-      observed_directory=$("$P/psql" -X "${restore_endpoint[@]}" -d postgres -At \
-        -v ON_ERROR_STOP=1 -c 'SHOW data_directory')
-      [[ "$observed_directory" == "$restore_cluster" ]] || {
-        echo 'Restore endpoint does not belong to the synthetic restore cluster.' >&2
-        return 1
-      }
-      echo 'Verified dedicated restore listener and cluster identity.'
-      return 0
-    fi
-
-    # This log belongs to the synthetic cluster only. Preserve useful startup
-    # diagnostics before cleanup, and do not retry an unrelated failure.
-    if [[ -f "$startup_log" ]]; then tail -n 30 "$startup_log" >&2; fi
-    if "$P/pg_ctl" -D "$restore_cluster" status >/dev/null 2>&1 ||
-       ! grep -Fq 'Address already in use' "$startup_log"; then
-      return 1
-    fi
-    echo 'Synthetic restore port became occupied; selecting another loopback port.' >&2
-  done
-  echo 'Could not obtain an isolated restore listener after three attempts.' >&2
-  return 1
-}
-
-start_restore_cluster
+source scripts/restore-lab-listener.sh
+restore_port=$(start_synthetic_restore_listener "$P" "$restore_cluster" "$recovery_directory" "$source_admin")
+restore_endpoint=(-h 127.0.0.1 -p "$restore_port" -U "$source_admin")
 # The fresh initdb already created precisely the source bootstrap role.
 # Remove only that exact CREATE, require one match, and keep all ALTER/GRANT
 # statements, including original grantor identities. Never ignore SQL errors.
