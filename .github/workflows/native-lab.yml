@@ -1,7 +1,7 @@
 name: Native synthetic backend lab
 on:
   push:
-    branches: [main, genesis/alpha-01]
+    branches: [main, genesis/alpha-01, genesis/lab-restore-isolation]
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,7 +22,7 @@ jobs:
             useradd -m lab
             cp -a /src /home/lab/backend
             chown -R lab:lab /home/lab/backend
-            runuser -u lab -- bash -c "cd /home/lab/backend && ./scripts/provision-lab.sh && ./scripts/check-haskell-format.sh && ./scripts/check-source.sh && ./scripts/run-native-lab.sh --randomize --seed 731711 && python3 contracts/contract-tests/test_schemas.py && python3 test/mvp-instance.py"
+            runuser -u lab -- bash -c "cd /home/lab/backend && ./scripts/provision-lab.sh && bash scripts/test-restore-port-collision.sh && ./scripts/check-haskell-format.sh && ./scripts/check-source.sh && ./scripts/run-native-lab.sh --randomize --seed 731711 && python3 contracts/contract-tests/test_schemas.py && python3 test/mvp-instance.py"
           '
   adapter:
     if: github.event.repository.private == false
