@@ -2,7 +2,7 @@
 
 -- Bounded measured workload on the exact disabled archive WAI composition.
 -- All tenants/bytes/roles are marked disposable fixtures, never a shared host.
-module ProductionArchiveLoadSpec (productionArchiveLoadSpec) where
+module ProductionArchiveLoadSpec (productionArchiveLoadSpec, productionArchiveComparisonSpec) where
 
 import Control.Concurrent (getNumCapabilities, threadDelay)
 import Control.Concurrent.Async (link, wait, withAsync)
@@ -26,8 +26,9 @@ import qualified Data.Text.IO as TIO
 import Data.UUID (UUID)
 import Data.Version (showVersion)
 import Database.PostgreSQL.Simple
+import Infrastructure.DB.ConnectionUse (LeaseStats (..))
 import Infrastructure.DB.RoleComposition
-import Infrastructure.DB.RolePool (PoolState (leasedWork))
+import Infrastructure.DB.RolePool (PoolState (leasedWork), PoolWaitStats (..), mkPoolWaitPolicy)
 import Infrastructure.HTTP.ProductionArchiveKey
 import Infrastructure.HTTP.ProductionArchiveTransport
 import Infrastructure.HTTP.Transport (AdmissionStats (..))
@@ -235,15 +236,36 @@ aggregateClient (JSON.Object fields) = JSON.Object (KM.filterWithKey (\key _ -> 
 aggregateClient _ = JSON.Null
 
 measurePhase :: RolePools -> IO AdmissionStats -> MVar WireStats -> Int -> FilePath -> String -> Int -> Int -> String -> IO ClientSummary
-measurePhase pools admission meter port report mode stage users operation = do
+measurePhase pools admission meter port report mode stage users operation =
+  measurePhaseWith Nothing pools admission meter port report mode stage users operation
+
+-- A/B observer accompanies only explicitly measured valid read/account.
+-- Each admitted request obtains at most one bearer and one archive lease;
+-- terminal Busy/Unavailable/Closed produce 503, exceptions are not assumed
+-- to correspond one-for-one to HTTP responses and remain in the residual.
+data ComparisonMeter = ComparisonMeter T.Text Int (IO LeaseStats) (IO LeaseStats)
+
+leaseDelta :: LeaseStats -> LeaseStats -> [Integer]
+leaseDelta earlier later = zipWith (-) (values later) (values earlier)
+  where
+    values stats = [leaseUsed stats, leaseBusy stats, leaseUnavailable stats, leaseClosed stats, leaseExceptions stats]
+
+waitDelta :: PoolWaitStats -> PoolWaitStats -> [Integer]
+waitDelta earlier later = zipWith (-) (values later) (values earlier)
+  where
+    values stats = [waitEnqueued stats, waitGranted stats, waitFull stats, waitExpired stats, waitCancelled stats, waitClosed stats, waitUnavailable stats]
+
+measurePhaseWith :: Maybe ComparisonMeter -> RolePools -> IO AdmissionStats -> MVar WireStats -> Int -> FilePath -> String -> Int -> Int -> String -> IO ClientSummary
+measurePhaseWith comparison pools admission meter port report mode stage users operation = do
   waitFor 5000000 (wireIdle meter)
   modifyMVar_ meter (const (pure emptyWire))
   beforeAdmission <- admission
   activePermits beforeAdmission `shouldBe` 0
+  comparisonBefore <- traverse (\(ComparisonMeter _ _ bearer archive) -> (,,) <$> bearer <*> archive <*> bearerWaitStats pools) comparison
   cpuStart <- getCPUTime
   (_, ResourcePeak samples rss roles work sampledAdmission) <-
     withResourceSamples pools admission $
-      callProcess "python3" ["test/prod-archive-load.py", show port, mode, show stage, show users, operation, report]
+      callProcess "python3" ["test/prod-archive-load.py", show port, maybe mode (const ("compare-" <> mode)) comparison, show stage, show users, operation, report]
   cpuEnd <- getCPUTime
   waitFor 5000000 (wireIdle meter)
   waitFor 5000000 ((== 0) . activePermits <$> admission)
@@ -255,8 +277,30 @@ measurePhase pools admission meter port report mode stage users operation = do
   value <- either (const (fail "invalid isolated workload metric JSON")) pure (JSON.eitherDecodeStrict' raw)
   summary <- parseClient value
   let admittedRate = fromIntegral admitted * 1000 / max 0.001 (durationMs summary) :: Double
-  emit "GENESIS_HTTP_LOAD" $
-    JSON.object
+  extra <- case (comparison, comparisonBefore) of
+    (Just (ComparisonMeter variant repetition bearer archive), Just (oldBearer, oldArchive, oldQueue)) -> do
+      b <- leaseDelta oldBearer <$> bearer
+      a <- leaseDelta oldArchive <$> archive
+      q <- waitDelta oldQueue <$> bearerWaitStats pools
+      let terminal decisions = sum (take 3 (drop 1 decisions))
+          residual = toInteger (unavailable summary) - refused - terminal b - terminal a
+      all (>= 0) (b <> a <> q) `shouldBe` True
+      sum b `shouldBe` admitted
+      case (b, a) of
+        (bearerUsed : _, archiveUsed : _) -> do
+          sum a `shouldSatisfy` (<= bearerUsed)
+          archiveUsed `shouldSatisfy` (>= toInteger (successful summary))
+        _ -> fail "invalid comparison lease counters"
+      residual `shouldSatisfy` (>= 0)
+      case q of
+        [enqueued, granted, _, expired, cancelled, closed, unavailableWait] -> enqueued `shouldBe` granted + expired + cancelled + closed + unavailableWait
+        _ -> fail "invalid comparison queue counters"
+      if variant == "fail_fast" then q `shouldBe` replicate 7 0 else pure ()
+      pure ["variant" JSON..= variant, "repetition" JSON..= repetition, "bearerLeaseUsedBusyUnavailableClosedException" JSON..= b, "archiveLeaseUsedBusyUnavailableClosedException" JSON..= a, "bearerQueueEnqueuedGrantedFullExpiredCancelledClosedUnavailable" JSON..= q, "residual503AfterAdmissionAndTerminalLeaseResults" JSON..= residual]
+    (Nothing, Nothing) -> pure []
+    _ -> fail "missing comparison metric baseline"
+  emit (maybe "GENESIS_HTTP_LOAD" (const "GENESIS_HTTP_COMPARE") comparison) $
+    JSON.object $
       [ "client" JSON..= aggregateClient value,
         "admitted" JSON..= admitted,
         "admissionRefused" JSON..= refused,
@@ -272,6 +316,7 @@ measurePhase pools admission meter port report mode stage users operation = do
         "sampledAdmissionPeak" JSON..= sampledAdmission,
         "serverCpuMillisIncludingSamplingAndDriverStartup" JSON..= (fromIntegral (cpuEnd - cpuStart) / 1e9 :: Double)
       ]
+        <> extra
   offered summary `shouldBe` completed summary + transportErrors summary
   offered summary `shouldBe` successful summary + unavailable summary + transportErrors summary + unexpected summary
   transportErrors summary `shouldBe` 0
@@ -310,6 +355,46 @@ runRamp pools admission meter port = withObservationFile $ \report -> do
         offered recovery `shouldSatisfy` (<= logicalOperations recovery * 3)
         offered recovery `shouldSatisfy` (>= logicalOperations recovery)
   callProcess "python3" ["test/prod-archive-load.py", show port, "foreign"]
+
+-- Two repetitions of identical read/account operations against the same
+-- pools/data, alternating which app is first per stage/repetition/op.
+-- Explicit serial retries stay outside primary phase distributions.
+runComparison :: RolePools -> [(T.Text, Int, IO AdmissionStats, MVar WireStats, IO LeaseStats, IO LeaseStats)] -> IO ()
+runComparison pools variants = withObservationFile $ \report -> do
+  forM_ variants $ \(_, port, _, _, _, _) -> callProcess "python3" ["test/prod-archive-load.py", show port, "compare-warmup"]
+  forM_ [1, 2] $ \repetition -> forM_ (zip [1 ..] levels) $ \(stage, users) -> forM_ (zip [0 :: Int ..] ["account", "read"]) $ \(opIndex, operation) -> do
+    let ordered = if even (repetition + stage + opIndex) then variants else reverse variants
+    forM_ ordered $ \(variant, port, admission, meter, bearer, archive) -> do
+      let observed = Just (ComparisonMeter variant repetition bearer archive)
+      primary <- measurePhaseWith observed pools admission meter port report "primary" stage users operation
+      logicalOperations primary `shouldBe` users
+      offered primary `shouldBe` users
+      length (retryOwners primary) `shouldBe` users - successful primary
+      unless (null (retryOwners primary)) $ do
+        recovery <- measurePhaseWith observed pools admission meter port report "recovery" stage users operation
+        logicalOperations recovery `shouldBe` length (retryOwners primary)
+        successful recovery `shouldBe` logicalOperations recovery
+        null (retryOwners recovery) `shouldBe` True
+        offered recovery `shouldSatisfy` (<= logicalOperations recovery * 3)
+        offered recovery `shouldSatisfy` (>= logicalOperations recovery)
+  forM_ variants $ \(_, port, _, _, _, _) -> callProcess "python3" ["test/prod-archive-load.py", show port, "foreign"]
+
+-- Whole synthetic table fingerprints, including every prior 027 row.
+readOnlyHashes :: Connection -> IO [[Only T.Text]]
+readOnlyHashes admin =
+  traverse
+    (query_ admin)
+    [ "SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY owner_id,session_id),'[]'::jsonb)::text,'UTF8')),'hex') FROM genesis.originals t",
+      "SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY owner_id,session_id),'[]'::jsonb)::text,'UTF8')),'hex') FROM genesis.session_state t",
+      "SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY owner_id,operation_id),'[]'::jsonb)::text,'UTF8')),'hex') FROM genesis.operation_receipts t",
+      "SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY owner_id,seq),'[]'::jsonb)::text,'UTF8')),'hex') FROM genesis.changes t",
+      "SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY owner_id),'[]'::jsonb)::text,'UTF8')),'hex') FROM genesis.accounts t",
+      "SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY token_hash),'[]'::jsonb)::text,'UTF8')),'hex') FROM genesis.auth_sessions t",
+      "SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY token_hash),'[]'::jsonb)::text,'UTF8')),'hex') FROM genesis.prod_session_grants t",
+      "SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY credential_id),'[]'::jsonb)::text,'UTF8')),'hex') FROM genesis.prod_credentials t",
+      "SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY token_hash),'[]'::jsonb)::text,'UTF8')),'hex') FROM genesis.alpha_session_grants t",
+      "SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY owner_id,entitlement),'[]'::jsonb)::text,'UTF8')),'hex') FROM genesis.entitlements t"
+    ]
 
 counts :: Connection -> Int -> IO (Int64, Int64, Int64, Int64)
 counts admin n = do
@@ -417,3 +502,30 @@ productionArchiveLoadSpec =
       workloadRowCounts admin `shouldReturn` [(192, 192, 192, 192)]
       waitFor 5000000 ((== [0, 0, 0]) <$> roleCounts admin)
       putStrLn "PASS independent 100 synthetic production authors, 190 ramp +2 fault exact originals/receipts/changes, retained hashes, no extra rows/role backends"
+
+productionArchiveComparisonSpec :: Spec
+productionArchiveComparisonSpec =
+  it "compares fail-fast and one bounded bearer FIFO on repeated identical read-only HTTP ramps with aggregate role outcomes" $
+    withSyntheticAdmin $ \admin -> do
+      waitFor 5000000 ((== [0, 0, 0]) <$> roleCounts admin)
+      workloadRowCounts admin `shouldReturn` [(192, 192, 192, 192)]
+      before <- readOnlyHashes admin
+      emitEnvironment admin
+      let key = fromJust (mkArchiveServiceKey "archive-lab" (B.replicate 64 99))
+          limits = fromJust (mkArchiveLimits 3700000 3800000)
+          cursor = fromJust (mkCursorSecret (B.replicate 32 73))
+          readinessPolicy = fromJust (mkReadinessPolicy 150 1000)
+          fifoPolicy = fromJust (mkPoolWaitPolicy 100)
+      withRoleComposition composition $ \pools -> withReadinessMonitor readinessPolicy pools $ \monitor -> do
+        waitFor 5000000 ((== Ready) . readinessStatus <$> readinessSnapshot monitor)
+        (fast, fastAdmission, fastBearer, fastArchive) <- productionArchiveApplicationComparison Nothing key limits pools monitor cursor
+        (fifo, fifoAdmission, fifoBearer, fifoArchive) <- productionArchiveApplicationComparison (Just fifoPolicy) key limits pools monitor cursor
+        fastMeter <- newMVar emptyWire
+        fifoMeter <- newMVar emptyWire
+        withLoopbackServer (observeWire fastMeter fast) $ \fastPort ->
+          withLoopbackServer (observeWire fifoMeter fifo) $ \fifoPort ->
+            runComparison pools [("fail_fast", fastPort, fastAdmission, fastMeter, fastBearer, fastArchive), ("fifo_100ms", fifoPort, fifoAdmission, fifoMeter, fifoBearer, fifoArchive)]
+      readOnlyHashes admin `shouldReturn` before
+      workloadRowCounts admin `shouldReturn` [(192, 192, 192, 192)]
+      waitFor 5000000 ((== [0, 0, 0]) <$> roleCounts admin)
+      putStrLn "PASS two repeated same-data read/account ramps per variant, exact unchanged synthetic tables and zero role backends"

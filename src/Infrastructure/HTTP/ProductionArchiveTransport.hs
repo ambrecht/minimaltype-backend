@@ -7,6 +7,7 @@ module Infrastructure.HTTP.ProductionArchiveTransport
     mkArchiveLimits,
     productionArchiveApplication,
     productionArchiveApplicationObserved,
+    productionArchiveApplicationComparison,
   )
 where
 
@@ -14,8 +15,9 @@ import qualified Data.Aeson as JSON
 import qualified Data.ByteString as B
 import Data.Int (Int64)
 import qualified Data.Text as T
-import Infrastructure.DB.ConnectionUse (laneConnectionUse)
+import Infrastructure.DB.ConnectionUse
 import Infrastructure.DB.RoleComposition
+import Infrastructure.DB.RolePool (PoolWaitPolicy)
 import Infrastructure.HTTP.Archive (archiveApplicationWithConnections)
 import Infrastructure.HTTP.ProductionArchiveKey
 import Infrastructure.HTTP.Transport
@@ -36,21 +38,31 @@ mkArchiveLimits bodyBytes snapshotBytes
 productionArchiveApplication :: ArchiveServiceKey -> ArchiveLimits -> RolePools -> ReadinessMonitor -> CursorSecret -> IO Application
 productionArchiveApplication key limits pools monitor cursorSecret = do
   admission <- newAdmission 2
-  pure (archiveWithAdmission admission key limits pools monitor cursorSecret)
+  pure (archiveWithAdmission admission key limits (laneConnectionUse pools BearerLane) (laneConnectionUse pools ArchiveLane) monitor cursorSecret)
 
 -- Same fixed composition/permit boundary, aggregate-only in-process observer
 -- for the isolated workload harness. No metrics endpoint or runtime config.
 productionArchiveApplicationObserved :: ArchiveServiceKey -> ArchiveLimits -> RolePools -> ReadinessMonitor -> CursorSecret -> IO (Application, IO AdmissionStats)
 productionArchiveApplicationObserved key limits pools monitor cursorSecret = do
   (admission, snapshot) <- newObservedAdmission 2
-  pure (archiveWithAdmission admission key limits pools monitor cursorSecret, snapshot)
+  pure (archiveWithAdmission admission key limits (laneConnectionUse pools BearerLane) (laneConnectionUse pools ArchiveLane) monitor cursorSecret, snapshot)
 
-archiveWithAdmission :: Admission -> ArchiveServiceKey -> ArchiveLimits -> RolePools -> ReadinessMonitor -> CursorSecret -> Application
-archiveWithAdmission admission key (ArchiveLimits bodyLimit snapshotLimit) pools monitor cursorSecret =
+-- Explicit isolated A/B comparison. Both variants retain admission2 and
+-- the same RolePools; only BearerLane may wait. No public metrics endpoint,
+-- configuration switch, runtime activation or new route.
+productionArchiveApplicationComparison :: Maybe PoolWaitPolicy -> ArchiveServiceKey -> ArchiveLimits -> RolePools -> ReadinessMonitor -> CursorSecret -> IO (Application, IO AdmissionStats, IO LeaseStats, IO LeaseStats)
+productionArchiveApplicationComparison policy key limits pools monitor cursorSecret = do
+  (admission, admissionSnapshot) <- newObservedAdmission 2
+  (bearer, bearerSnapshot) <- observeConnectionUse $ maybe (laneConnectionUse pools BearerLane) (waitingBearerConnectionUse pools) policy
+  (archive, archiveSnapshot) <- observeConnectionUse (laneConnectionUse pools ArchiveLane)
+  pure (archiveWithAdmission admission key limits bearer archive monitor cursorSecret, admissionSnapshot, bearerSnapshot, archiveSnapshot)
+
+archiveWithAdmission :: Admission -> ArchiveServiceKey -> ArchiveLimits -> ConnectionUse -> ConnectionUse -> ReadinessMonitor -> CursorSecret -> Application
+archiveWithAdmission admission key (ArchiveLimits bodyLimit snapshotLimit) bearerAccess archiveAccess monitor cursorSecret =
   let accepted = authorizedArchive key
       archive =
         withResponseAdmission admission $
-          archiveApplicationWithConnections accepted authenticateProduction bodyLimit snapshotLimit (laneConnectionUse pools BearerLane) (laneConnectionUse pools ArchiveLane) cursorSecret
+          archiveApplicationWithConnections accepted authenticateProduction bodyLimit snapshotLimit bearerAccess archiveAccess cursorSecret
       dispatch request respond
         | not (accepted request) = reply request respond (\requestId -> failureResponse requestId status403 "forbidden" False)
         | not (unambiguousFraming request) || not (singleSensitiveHeaders request) = reply request respond invalidRequest

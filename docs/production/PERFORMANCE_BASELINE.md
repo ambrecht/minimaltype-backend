@@ -44,3 +44,15 @@ Nearest rank percentiles with actual N. A p95 from 2 successful attempts is desc
 
 ## Recommendation (not accepted production configuration)
 The small fail-fast role composition rejects almost all 100-offered burst demands despite eventual explicit recovery. Do not tune a real host or raise connection budgets from this local sample. First instrument aggregate per-role Busy/Unavailable/other 503 cause and compare a bounded short FIFO bearer wait (same physical budget, no readiness competition) under repeated same-data read/account traffic; quantify uncertainty and preserve explicit idempotent retry/no-writes/tenant isolation. Only then consider broader measured throughput, bounded queue/fairness and actual authorized host/soak/SLO gates.
+
+## Exact corrected source and independent runs
+
+Exact remote `5fe7a2068e61c759b9628aa6fceed7d9f1fc27cd` passed the clean pinned local full suite and all four remote jobs. The previous `62cae76` target GHC9.10.3 failed only test-local shadowing at lines112/117/121; exact correction renamed that binder, no test/runtime semantics changed. See [run53117465397](https://github.com/ambrecht/minimaltype-backend/actions/runs/53117465397), [packaged53117465444](https://github.com/ambrecht/minimaltype-backend/actions/runs/53117465444) and artifact18392583874 (expires 2027-01-08 09:20 UTC); native and target each verified 20/0 and independent 192 each original/state/receipt/change. Full aggregate exact per-phase files: [local](evidence/workload-027-exact-local.json), [native CI](evidence/workload-027-native-ci.json), [target CI](evidence/workload-027-target-ci.json).
+
+| Actual run | Primary success / 503 (570 offered each) | Direct outer refusal / post-admission 503 | Explicit recovery success / attempts | 100-offered archive/read/sync success |
+|---|---:|---:|---:|---:|
+| exact local9.6.6 | 24 / 546 | 70 / 476 | 546 / 546 | 2 / 1 / 2 |
+| exact native CI9.6.6 | 20 / 550 | 88 / 462 | 550 / 550 | 2 / 1 / 2 |
+| exact target CI9.10.3 | 29 / 541 | 112 / 429 | 541 / 541 | 2 / 4 / 4 |
+
+Zero primary transport errors/unexpected responses. All explicit serial recoveries first attempt; not a concurrent throughput result. At100 offered, exact target actual client peaks93/62/67, not 100 admitted or simultaneously served. Fault target HTTP503 local1009.846/41.744ms, native1004.085/24.470ms, target1004.590/24.371ms with observed exact synthetic lock/termination, independent neighbor/readiness200, exact no partial rows and explicit retry201/replay200. Measurements vary materially with scheduling and runner; successful latency sample counts remain small. No inferred post-admission cause until separate aggregate role instrumentation. No production cap, SLO, or live host acceptance.

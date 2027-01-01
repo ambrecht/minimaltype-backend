@@ -1,0 +1,2900 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "5fe7a2068e61c759b9628aa6fceed7d9f1fc27cd",
+  "ciRun": 53117465397,
+  "ciJob": 164484899453,
+  "evidenceScope": "isolated exact source; actual aggregate workload only; not production capacity",
+  "environment": [
+    {
+      "applicationBudgetLimit": 12,
+      "architecture": "x86_64",
+      "cgroupCpuMax": "max 100000",
+      "cgroupMemoryMax": "max",
+      "cpuAffinity": "Cpus_allowed_list:\t0-3",
+      "cpuModel": "model name\t: Intel(R) Xeon(R) 6975P-C",
+      "ghc": "ghc 9.10.3",
+      "labDbMaxConnections": "100",
+      "labSharedBuffers": "128MB",
+      "labWorkMem": "4MB",
+      "localReservedProbes": 3,
+      "localWork": [
+        2,
+        1,
+        1
+      ],
+      "memTotal": "MemTotal:       16077508 kB",
+      "operationsReserve": 3,
+      "os": "linux",
+      "postgresql": "17.12 (Debian 17.12-0+deb13u1)",
+      "responseAdmission": 2,
+      "rtsCapabilities": 1,
+      "sampleIntervalMs": 20,
+      "visibleProcessors": 4
+    }
+  ],
+  "phases": [
+    {
+      "admissionRefused": 0,
+      "admitted": 1,
+      "admittedPerSecond": 110.24142872891633,
+      "client": {
+        "completed": 1,
+        "connectMs": {
+          "n": 1,
+          "p50": 1.147,
+          "p95": 1.147,
+          "p99": 1.147
+        },
+        "durationMs": 9.071,
+        "latencyMs": {
+          "503": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "success": {
+            "n": 1,
+            "p50": 8.918,
+            "p95": 8.918,
+            "p99": 8.918
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 1,
+        "mode": "primary",
+        "offered": 1,
+        "operation": "archive",
+        "peakClientInFlight": 1,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 110.244,
+          "offered": 110.244,
+          "success": 110.244
+        },
+        "requestBodyBytes": 1222,
+        "responseBodyBytes": 359,
+        "schemaVersion": 1,
+        "stage": 1,
+        "statusCounts": {
+          "201": 1
+        },
+        "success": 1,
+        "targetOriginalBytesDistribution": {
+          "1024": 1
+        },
+        "transportErrors": 0,
+        "unavailable": 0,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 1,
+      "peakWaiInFlight": 1,
+      "resourceSampleCount": 8,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        0,
+        1,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 54612,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 7.209881,
+      "waiArrivals": 1,
+      "waiResponseCallbacksCompleted": 1
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 1,
+      "admittedPerSecond": 166.27868307283006,
+      "client": {
+        "completed": 1,
+        "connectMs": {
+          "n": 1,
+          "p50": 1.105,
+          "p95": 1.105,
+          "p99": 1.105
+        },
+        "durationMs": 6.014,
+        "latencyMs": {
+          "503": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "success": {
+            "n": 1,
+            "p50": 5.896,
+            "p95": 5.896,
+            "p99": 5.896
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 1,
+        "mode": "primary",
+        "offered": 1,
+        "operation": "read",
+        "peakClientInFlight": 1,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 166.271,
+          "offered": 166.271,
+          "success": 166.271
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 1434,
+        "schemaVersion": 1,
+        "stage": 1,
+        "statusCounts": {
+          "200": 1
+        },
+        "success": 1,
+        "targetOriginalBytesDistribution": {
+          "1024": 1
+        },
+        "transportErrors": 0,
+        "unavailable": 0,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 1,
+      "peakWaiInFlight": 1,
+      "resourceSampleCount": 8,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        0,
+        1,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 54680,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 9.051474,
+      "waiArrivals": 1,
+      "waiResponseCallbacksCompleted": 1
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 1,
+      "admittedPerSecond": 164.50074025333114,
+      "client": {
+        "completed": 1,
+        "connectMs": {
+          "n": 1,
+          "p50": 0.963,
+          "p95": 0.963,
+          "p99": 0.963
+        },
+        "durationMs": 6.079,
+        "latencyMs": {
+          "503": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "success": {
+            "n": 1,
+            "p50": 5.973,
+            "p95": 5.973,
+            "p99": 5.973
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 1,
+        "mode": "primary",
+        "offered": 1,
+        "operation": "sync",
+        "peakClientInFlight": 1,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 164.489,
+          "offered": 164.489,
+          "success": 164.489
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 1233,
+        "schemaVersion": 1,
+        "stage": 1,
+        "statusCounts": {
+          "200": 1
+        },
+        "success": 1,
+        "targetOriginalBytesDistribution": {
+          "1024": 1
+        },
+        "transportErrors": 0,
+        "unavailable": 0,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 1,
+      "peakWaiInFlight": 1,
+      "resourceSampleCount": 8,
+      "sampledAdmissionPeak": 0,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        0,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 54680,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 8.706446,
+      "waiArrivals": 1,
+      "waiResponseCallbacksCompleted": 1
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 4,
+      "admittedPerSecond": 571.8370264474624,
+      "client": {
+        "completed": 4,
+        "connectMs": {
+          "n": 4,
+          "p50": 1.368,
+          "p95": 1.69,
+          "p99": 1.69
+        },
+        "durationMs": 6.995,
+        "latencyMs": {
+          "503": {
+            "n": 3,
+            "p50": 0.922,
+            "p95": 1.14,
+            "p99": 1.14
+          },
+          "success": {
+            "n": 1,
+            "p50": 6.894,
+            "p95": 6.894,
+            "p99": 6.894
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 4,
+        "mode": "primary",
+        "offered": 4,
+        "operation": "archive",
+        "peakClientInFlight": 4,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 571.798,
+          "offered": 571.798,
+          "success": 142.95
+        },
+        "requestBodyBytes": 4888,
+        "responseBodyBytes": 668,
+        "schemaVersion": 1,
+        "stage": 2,
+        "statusCounts": {
+          "201": 1,
+          "503": 3
+        },
+        "success": 1,
+        "targetOriginalBytesDistribution": {
+          "1024": 4
+        },
+        "transportErrors": 0,
+        "unavailable": 3,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 2,
+      "resourceSampleCount": 8,
+      "sampledAdmissionPeak": 0,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        0,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 54680,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 9.14087,
+      "waiArrivals": 4,
+      "waiResponseCallbacksCompleted": 4
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 3,
+      "admittedPerSecond": 123.80834468243158,
+      "client": {
+        "completed": 3,
+        "connectMs": {
+          "n": 3,
+          "p50": 0.099,
+          "p95": 0.823,
+          "p99": 0.823
+        },
+        "durationMs": 24.231,
+        "latencyMs": {
+          "503": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "success": {
+            "n": 3,
+            "p50": 6.742,
+            "p95": 7.188,
+            "p99": 7.188
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 3,
+        "mode": "recovery",
+        "offered": 3,
+        "operation": "archive",
+        "peakClientInFlight": 1,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 123.807,
+          "offered": 123.807,
+          "success": 123.807
+        },
+        "requestBodyBytes": 3666,
+        "responseBodyBytes": 1077,
+        "schemaVersion": 1,
+        "stage": 2,
+        "statusCounts": {
+          "201": 3
+        },
+        "success": 3,
+        "targetOriginalBytesDistribution": {
+          "1024": 3
+        },
+        "transportErrors": 0,
+        "unavailable": 0,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 1,
+      "resourceSampleCount": 9,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 54680,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 13.749588,
+      "waiArrivals": 3,
+      "waiResponseCallbacksCompleted": 3
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 4,
+      "admittedPerSecond": 721.1105101856859,
+      "client": {
+        "completed": 4,
+        "connectMs": {
+          "n": 4,
+          "p50": 1.331,
+          "p95": 1.656,
+          "p99": 1.656
+        },
+        "durationMs": 5.547,
+        "latencyMs": {
+          "503": {
+            "n": 3,
+            "p50": 0.608,
+            "p95": 0.65,
+            "p99": 0.65
+          },
+          "success": {
+            "n": 1,
+            "p50": 5.455,
+            "p95": 5.455,
+            "p99": 5.455
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 4,
+        "mode": "primary",
+        "offered": 4,
+        "operation": "read",
+        "peakClientInFlight": 4,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 721.08,
+          "offered": 721.08,
+          "success": 180.27
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 1743,
+        "schemaVersion": 1,
+        "stage": 2,
+        "statusCounts": {
+          "200": 1,
+          "503": 3
+        },
+        "success": 1,
+        "targetOriginalBytesDistribution": {
+          "1024": 4
+        },
+        "transportErrors": 0,
+        "unavailable": 3,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 2,
+      "resourceSampleCount": 8,
+      "sampledAdmissionPeak": 0,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        0,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 54680,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 8.660403,
+      "waiArrivals": 4,
+      "waiResponseCallbacksCompleted": 4
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 3,
+      "admittedPerSecond": 152.83509093687908,
+      "client": {
+        "completed": 3,
+        "connectMs": {
+          "n": 3,
+          "p50": 0.121,
+          "p95": 0.789,
+          "p99": 0.789
+        },
+        "durationMs": 19.629,
+        "latencyMs": {
+          "503": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "success": {
+            "n": 3,
+            "p50": 5.63,
+            "p95": 5.99,
+            "p99": 5.99
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 3,
+        "mode": "recovery",
+        "offered": 3,
+        "operation": "read",
+        "peakClientInFlight": 1,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 152.837,
+          "offered": 152.837,
+          "success": 152.837
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 4302,
+        "schemaVersion": 1,
+        "stage": 2,
+        "statusCounts": {
+          "200": 3
+        },
+        "success": 3,
+        "targetOriginalBytesDistribution": {
+          "1024": 3
+        },
+        "transportErrors": 0,
+        "unavailable": 0,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 1,
+      "resourceSampleCount": 8,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        0,
+        1,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 54692,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 12.005141,
+      "waiArrivals": 3,
+      "waiResponseCallbacksCompleted": 3
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 4,
+      "admittedPerSecond": 660.8293408227325,
+      "client": {
+        "completed": 4,
+        "connectMs": {
+          "n": 4,
+          "p50": 1.343,
+          "p95": 1.813,
+          "p99": 1.813
+        },
+        "durationMs": 6.053,
+        "latencyMs": {
+          "503": {
+            "n": 3,
+            "p50": 0.447,
+            "p95": 0.757,
+            "p99": 0.757
+          },
+          "success": {
+            "n": 1,
+            "p50": 5.967,
+            "p95": 5.967,
+            "p99": 5.967
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 4,
+        "mode": "primary",
+        "offered": 4,
+        "operation": "sync",
+        "peakClientInFlight": 4,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 660.838,
+          "offered": 660.838,
+          "success": 165.21
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 1161,
+        "schemaVersion": 1,
+        "stage": 2,
+        "statusCounts": {
+          "200": 1,
+          "503": 3
+        },
+        "success": 1,
+        "targetOriginalBytesDistribution": {
+          "1024": 4
+        },
+        "transportErrors": 0,
+        "unavailable": 3,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 2,
+      "resourceSampleCount": 8,
+      "sampledAdmissionPeak": 0,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        0,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 54692,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 8.602558,
+      "waiArrivals": 4,
+      "waiResponseCallbacksCompleted": 4
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 3,
+      "admittedPerSecond": 150.36840258633652,
+      "client": {
+        "completed": 3,
+        "connectMs": {
+          "n": 3,
+          "p50": 0.11,
+          "p95": 0.82,
+          "p99": 0.82
+        },
+        "durationMs": 19.951,
+        "latencyMs": {
+          "503": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "success": {
+            "n": 3,
+            "p50": 4.985,
+            "p95": 6.21,
+            "p99": 6.21
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 3,
+        "mode": "recovery",
+        "offered": 3,
+        "operation": "sync",
+        "peakClientInFlight": 1,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 150.367,
+          "offered": 150.367,
+          "success": 150.367
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 3445,
+        "schemaVersion": 1,
+        "stage": 2,
+        "statusCounts": {
+          "200": 3
+        },
+        "success": 3,
+        "targetOriginalBytesDistribution": {
+          "1024": 3
+        },
+        "transportErrors": 0,
+        "unavailable": 0,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 1,
+      "resourceSampleCount": 8,
+      "sampledAdmissionPeak": 0,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        0,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 54692,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 10.50389,
+      "waiArrivals": 3,
+      "waiResponseCallbacksCompleted": 3
+    },
+    {
+      "admissionRefused": 1,
+      "admitted": 9,
+      "admittedPerSecond": 1157.7051710830974,
+      "client": {
+        "completed": 10,
+        "connectMs": {
+          "n": 10,
+          "p50": 1.679,
+          "p95": 2.533,
+          "p99": 2.533
+        },
+        "durationMs": 7.774,
+        "latencyMs": {
+          "503": {
+            "n": 9,
+            "p50": 1.369,
+            "p95": 1.508,
+            "p99": 1.508
+          },
+          "success": {
+            "n": 1,
+            "p50": 7.673,
+            "p95": 7.673,
+            "p99": 7.673
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 10,
+        "mode": "primary",
+        "offered": 10,
+        "operation": "archive",
+        "peakClientInFlight": 10,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 1286.348,
+          "offered": 1286.348,
+          "success": 128.635
+        },
+        "requestBodyBytes": 42940,
+        "responseBodyBytes": 1286,
+        "schemaVersion": 1,
+        "stage": 3,
+        "statusCounts": {
+          "201": 1,
+          "503": 9
+        },
+        "success": 1,
+        "targetOriginalBytesDistribution": {
+          "1024": 8,
+          "16384": 2
+        },
+        "transportErrors": 0,
+        "unavailable": 9,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 3,
+      "resourceSampleCount": 8,
+      "sampledAdmissionPeak": 0,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        0,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 54692,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 8.905868,
+      "waiArrivals": 10,
+      "waiResponseCallbacksCompleted": 10
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 9,
+      "admittedPerSecond": 136.40083659179777,
+      "client": {
+        "completed": 9,
+        "connectMs": {
+          "n": 9,
+          "p50": 0.077,
+          "p95": 0.754,
+          "p99": 0.754
+        },
+        "durationMs": 65.982,
+        "latencyMs": {
+          "503": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "success": {
+            "n": 9,
+            "p50": 6.33,
+            "p95": 7.266,
+            "p99": 7.266
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 9,
+        "mode": "recovery",
+        "offered": 9,
+        "operation": "archive",
+        "peakClientInFlight": 1,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 136.4,
+          "offered": 136.4,
+          "success": 136.4
+        },
+        "requestBodyBytes": 41718,
+        "responseBodyBytes": 3231,
+        "schemaVersion": 1,
+        "stage": 3,
+        "statusCounts": {
+          "201": 9
+        },
+        "success": 9,
+        "targetOriginalBytesDistribution": {
+          "1024": 7,
+          "16384": 2
+        },
+        "transportErrors": 0,
+        "unavailable": 0,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 1,
+      "resourceSampleCount": 10,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        1,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 54696,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 31.092102,
+      "waiArrivals": 9,
+      "waiResponseCallbacksCompleted": 9
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 10,
+      "admittedPerSecond": 1745.5053237912375,
+      "client": {
+        "completed": 10,
+        "connectMs": {
+          "n": 10,
+          "p50": 0.657,
+          "p95": 2.363,
+          "p99": 2.363
+        },
+        "durationMs": 5.729,
+        "latencyMs": {
+          "503": {
+            "n": 9,
+            "p50": 0.949,
+            "p95": 1.565,
+            "p99": 1.565
+          },
+          "success": {
+            "n": 1,
+            "p50": 5.627,
+            "p95": 5.627,
+            "p99": 5.627
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 10,
+        "mode": "primary",
+        "offered": 10,
+        "operation": "read",
+        "peakClientInFlight": 9,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 1745.624,
+          "offered": 1745.624,
+          "success": 174.562
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 2361,
+        "schemaVersion": 1,
+        "stage": 3,
+        "statusCounts": {
+          "200": 1,
+          "503": 9
+        },
+        "success": 1,
+        "targetOriginalBytesDistribution": {
+          "1024": 8,
+          "16384": 2
+        },
+        "transportErrors": 0,
+        "unavailable": 9,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 2,
+      "resourceSampleCount": 8,
+      "sampledAdmissionPeak": 0,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        0,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 54696,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 7.932074,
+      "waiArrivals": 10,
+      "waiResponseCallbacksCompleted": 10
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 9,
+      "admittedPerSecond": 169.47875866224766,
+      "client": {
+        "completed": 9,
+        "connectMs": {
+          "n": 9,
+          "p50": 0.072,
+          "p95": 0.81,
+          "p99": 0.81
+        },
+        "durationMs": 53.104,
+        "latencyMs": {
+          "503": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "success": {
+            "n": 9,
+            "p50": 4.735,
+            "p95": 6.243,
+            "p99": 6.243
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 9,
+        "mode": "recovery",
+        "offered": 9,
+        "operation": "read",
+        "peakClientInFlight": 1,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 169.48,
+          "offered": 169.48,
+          "success": 169.48
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 43626,
+        "schemaVersion": 1,
+        "stage": 3,
+        "statusCounts": {
+          "200": 9
+        },
+        "success": 9,
+        "targetOriginalBytesDistribution": {
+          "1024": 7,
+          "16384": 2
+        },
+        "transportErrors": 0,
+        "unavailable": 0,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 1,
+      "resourceSampleCount": 10,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        0,
+        1,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 54696,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 26.905292,
+      "waiArrivals": 9,
+      "waiResponseCallbacksCompleted": 9
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 10,
+      "admittedPerSecond": 1471.8869590815427,
+      "client": {
+        "completed": 10,
+        "connectMs": {
+          "n": 10,
+          "p50": 0.423,
+          "p95": 2.249,
+          "p99": 2.249
+        },
+        "durationMs": 6.794,
+        "latencyMs": {
+          "503": {
+            "n": 9,
+            "p50": 0.908,
+            "p95": 1.568,
+            "p99": 1.568
+          },
+          "success": {
+            "n": 1,
+            "p50": 6.696,
+            "p95": 6.696,
+            "p99": 6.696
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 10,
+        "mode": "primary",
+        "offered": 10,
+        "operation": "sync",
+        "peakClientInFlight": 8,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 1471.976,
+          "offered": 1471.976,
+          "success": 147.198
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 1779,
+        "schemaVersion": 1,
+        "stage": 3,
+        "statusCounts": {
+          "200": 1,
+          "503": 9
+        },
+        "success": 1,
+        "targetOriginalBytesDistribution": {
+          "1024": 8,
+          "16384": 2
+        },
+        "transportErrors": 0,
+        "unavailable": 9,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 2,
+      "resourceSampleCount": 8,
+      "sampledAdmissionPeak": 0,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        0,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 54740,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 8.473257,
+      "waiArrivals": 10,
+      "waiResponseCallbacksCompleted": 10
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 9,
+      "admittedPerSecond": 171.29479834795686,
+      "client": {
+        "completed": 9,
+        "connectMs": {
+          "n": 9,
+          "p50": 0.084,
+          "p95": 0.782,
+          "p99": 0.782
+        },
+        "durationMs": 52.541,
+        "latencyMs": {
+          "503": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "success": {
+            "n": 9,
+            "p50": 4.684,
+            "p95": 5.737,
+            "p99": 5.737
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 9,
+        "mode": "recovery",
+        "offered": 9,
+        "operation": "sync",
+        "peakClientInFlight": 1,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 171.296,
+          "offered": 171.296,
+          "success": 171.296
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 9065,
+        "schemaVersion": 1,
+        "stage": 3,
+        "statusCounts": {
+          "200": 9
+        },
+        "success": 9,
+        "targetOriginalBytesDistribution": {
+          "1024": 7,
+          "16384": 2
+        },
+        "transportErrors": 0,
+        "unavailable": 0,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 1,
+      "resourceSampleCount": 10,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        1,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 54852,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 25.954998,
+      "waiArrivals": 9,
+      "waiResponseCallbacksCompleted": 9
+    },
+    {
+      "admissionRefused": 2,
+      "admitted": 23,
+      "admittedPerSecond": 1314.2857142857142,
+      "client": {
+        "completed": 25,
+        "connectMs": {
+          "n": 25,
+          "p50": 0.256,
+          "p95": 2.122,
+          "p99": 2.276
+        },
+        "durationMs": 17.5,
+        "latencyMs": {
+          "503": {
+            "n": 23,
+            "p50": 3.122,
+            "p95": 4.475,
+            "p99": 4.521
+          },
+          "success": {
+            "n": 2,
+            "p50": 8.948,
+            "p95": 13.932,
+            "p99": 13.932
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 25,
+        "mode": "primary",
+        "offered": 25,
+        "operation": "archive",
+        "peakClientInFlight": 21,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 1428.536,
+          "offered": 1428.536,
+          "success": 114.283
+        },
+        "requestBodyBytes": 353110,
+        "responseBodyBytes": 3088,
+        "schemaVersion": 1,
+        "stage": 4,
+        "statusCounts": {
+          "201": 2,
+          "503": 23
+        },
+        "success": 2,
+        "targetOriginalBytesDistribution": {
+          "1024": 20,
+          "16384": 4,
+          "262144": 1
+        },
+        "transportErrors": 0,
+        "unavailable": 23,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 3,
+      "resourceSampleCount": 9,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        3,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 54976,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 14.171593,
+      "waiArrivals": 25,
+      "waiResponseCallbacksCompleted": 25
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 23,
+      "admittedPerSecond": 132.79369056760643,
+      "client": {
+        "completed": 23,
+        "connectMs": {
+          "n": 23,
+          "p50": 0.071,
+          "p95": 0.11,
+          "p99": 0.812
+        },
+        "durationMs": 173.201,
+        "latencyMs": {
+          "503": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "success": {
+            "n": 23,
+            "p50": 6.007,
+            "p95": 7.424,
+            "p99": 15.032
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 23,
+        "mode": "recovery",
+        "offered": 23,
+        "operation": "archive",
+        "peakClientInFlight": 1,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 132.794,
+          "offered": 132.794,
+          "success": 132.794
+        },
+        "requestBodyBytes": 350666,
+        "responseBodyBytes": 8257,
+        "schemaVersion": 1,
+        "stage": 4,
+        "statusCounts": {
+          "201": 23
+        },
+        "success": 23,
+        "targetOriginalBytesDistribution": {
+          "1024": 18,
+          "16384": 4,
+          "262144": 1
+        },
+        "transportErrors": 0,
+        "unavailable": 0,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 1,
+      "resourceSampleCount": 16,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        1,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        3,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 54976,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 65.572744,
+      "waiArrivals": 23,
+      "waiResponseCallbacksCompleted": 23
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 25,
+      "admittedPerSecond": 2081.0788312661284,
+      "client": {
+        "completed": 25,
+        "connectMs": {
+          "n": 25,
+          "p50": 0.199,
+          "p95": 1.833,
+          "p99": 1.843
+        },
+        "durationMs": 12.013,
+        "latencyMs": {
+          "503": {
+            "n": 24,
+            "p50": 1.881,
+            "p95": 3.724,
+            "p99": 3.974
+          },
+          "success": {
+            "n": 1,
+            "p50": 11.864,
+            "p95": 11.864,
+            "p99": 11.864
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 25,
+        "mode": "primary",
+        "offered": 25,
+        "operation": "read",
+        "peakClientInFlight": 22,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 2081.024,
+          "offered": 2081.024,
+          "success": 83.241
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 265026,
+        "schemaVersion": 1,
+        "stage": 4,
+        "statusCounts": {
+          "200": 1,
+          "503": 24
+        },
+        "success": 1,
+        "targetOriginalBytesDistribution": {
+          "1024": 20,
+          "16384": 4,
+          "262144": 1
+        },
+        "transportErrors": 0,
+        "unavailable": 24,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 2,
+      "resourceSampleCount": 9,
+      "sampledAdmissionPeak": 0,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        0,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        3,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 55480,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 14.708232,
+      "waiArrivals": 25,
+      "waiResponseCallbacksCompleted": 25
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 24,
+      "admittedPerSecond": 184.6153846153846,
+      "client": {
+        "completed": 24,
+        "connectMs": {
+          "n": 24,
+          "p50": 0.062,
+          "p95": 0.101,
+          "p99": 0.783
+        },
+        "durationMs": 130,
+        "latencyMs": {
+          "503": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "success": {
+            "n": 24,
+            "p50": 4.665,
+            "p95": 5.189,
+            "p99": 5.594
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 24,
+        "mode": "recovery",
+        "offered": 24,
+        "operation": "read",
+        "peakClientInFlight": 1,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 184.615,
+          "offered": 184.615,
+          "success": 184.615
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 95856,
+        "schemaVersion": 1,
+        "stage": 4,
+        "statusCounts": {
+          "200": 24
+        },
+        "success": 24,
+        "targetOriginalBytesDistribution": {
+          "1024": 20,
+          "16384": 4
+        },
+        "transportErrors": 0,
+        "unavailable": 0,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 1,
+      "resourceSampleCount": 13,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        1,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        3,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 55488,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 60.304629,
+      "waiArrivals": 24,
+      "waiResponseCallbacksCompleted": 24
+    },
+    {
+      "admissionRefused": 2,
+      "admitted": 23,
+      "admittedPerSecond": 2164.5021645021648,
+      "client": {
+        "completed": 25,
+        "connectMs": {
+          "n": 25,
+          "p50": 0.19,
+          "p95": 1.868,
+          "p99": 2.202
+        },
+        "durationMs": 10.626,
+        "latencyMs": {
+          "503": {
+            "n": 23,
+            "p50": 1.969,
+            "p95": 3.901,
+            "p99": 4.535
+          },
+          "success": {
+            "n": 2,
+            "p50": 7.658,
+            "p95": 9.375,
+            "p99": 9.375
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 25,
+        "mode": "primary",
+        "offered": 25,
+        "operation": "sync",
+        "peakClientInFlight": 17,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 2352.688,
+          "offered": 2352.688,
+          "success": 188.215
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 4073,
+        "schemaVersion": 1,
+        "stage": 4,
+        "statusCounts": {
+          "200": 2,
+          "503": 23
+        },
+        "success": 2,
+        "targetOriginalBytesDistribution": {
+          "1024": 20,
+          "16384": 4,
+          "262144": 1
+        },
+        "transportErrors": 0,
+        "unavailable": 23,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 3,
+      "resourceSampleCount": 9,
+      "sampledAdmissionPeak": 0,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        0,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        3,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 55680,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 11.841931,
+      "waiArrivals": 25,
+      "waiResponseCallbacksCompleted": 25
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 23,
+      "admittedPerSecond": 177.89052771611765,
+      "client": {
+        "completed": 23,
+        "connectMs": {
+          "n": 23,
+          "p50": 0.07,
+          "p95": 0.094,
+          "p99": 0.764
+        },
+        "durationMs": 129.293,
+        "latencyMs": {
+          "503": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "success": {
+            "n": 23,
+            "p50": 4.547,
+            "p95": 5.315,
+            "p99": 5.504
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 23,
+        "mode": "recovery",
+        "offered": 23,
+        "operation": "sync",
+        "peakClientInFlight": 1,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 177.89,
+          "offered": 177.89,
+          "success": 177.89
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 22266,
+        "schemaVersion": 1,
+        "stage": 4,
+        "statusCounts": {
+          "200": 23
+        },
+        "success": 23,
+        "targetOriginalBytesDistribution": {
+          "1024": 18,
+          "16384": 4,
+          "262144": 1
+        },
+        "transportErrors": 0,
+        "unavailable": 0,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 1,
+      "resourceSampleCount": 14,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        1,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        3,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 55680,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 57.298647,
+      "waiArrivals": 23,
+      "waiResponseCallbacksCompleted": 23
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 50,
+      "admittedPerSecond": 3379.063323646685,
+      "client": {
+        "completed": 50,
+        "connectMs": {
+          "n": 50,
+          "p50": 0.188,
+          "p95": 1.655,
+          "p99": 2.052
+        },
+        "durationMs": 14.797,
+        "latencyMs": {
+          "503": {
+            "n": 49,
+            "p50": 6.295,
+            "p95": 8.835,
+            "p99": 9.333
+          },
+          "success": {
+            "n": 1,
+            "p50": 12.939,
+            "p95": 12.939,
+            "p99": 12.939
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 50,
+        "mode": "primary",
+        "offered": 50,
+        "operation": "archive",
+        "peakClientInFlight": 49,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 3379.138,
+          "offered": 3379.138,
+          "success": 67.583
+        },
+        "requestBodyBytes": 706220,
+        "responseBodyBytes": 5406,
+        "schemaVersion": 1,
+        "stage": 5,
+        "statusCounts": {
+          "201": 1,
+          "503": 49
+        },
+        "success": 1,
+        "targetOriginalBytesDistribution": {
+          "1024": 40,
+          "16384": 8,
+          "262144": 2
+        },
+        "transportErrors": 0,
+        "unavailable": 49,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 2,
+      "resourceSampleCount": 9,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        3,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 55872,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 12.727704,
+      "waiArrivals": 50,
+      "waiResponseCallbacksCompleted": 50
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 49,
+      "admittedPerSecond": 137.50526168093165,
+      "client": {
+        "completed": 49,
+        "connectMs": {
+          "n": 49,
+          "p50": 0.068,
+          "p95": 0.112,
+          "p99": 0.816
+        },
+        "durationMs": 356.35,
+        "latencyMs": {
+          "503": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "success": {
+            "n": 49,
+            "p50": 5.984,
+            "p95": 7.327,
+            "p99": 14.41
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 49,
+        "mode": "recovery",
+        "offered": 49,
+        "operation": "archive",
+        "peakClientInFlight": 1,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 137.505,
+          "offered": 137.505,
+          "success": 137.505
+        },
+        "requestBodyBytes": 704998,
+        "responseBodyBytes": 17593,
+        "schemaVersion": 1,
+        "stage": 5,
+        "statusCounts": {
+          "201": 49
+        },
+        "success": 49,
+        "targetOriginalBytesDistribution": {
+          "1024": 39,
+          "16384": 8,
+          "262144": 2
+        },
+        "transportErrors": 0,
+        "unavailable": 0,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 1,
+      "resourceSampleCount": 24,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        1,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        3,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 58664,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 145.527695,
+      "waiArrivals": 49,
+      "waiResponseCallbacksCompleted": 49
+    },
+    {
+      "admissionRefused": 18,
+      "admitted": 32,
+      "admittedPerSecond": 2143.622722400857,
+      "client": {
+        "completed": 50,
+        "connectMs": {
+          "n": 50,
+          "p50": 0.23,
+          "p95": 1.759,
+          "p99": 2.295
+        },
+        "durationMs": 14.928,
+        "latencyMs": {
+          "503": {
+            "n": 48,
+            "p50": 3.947,
+            "p95": 8.149,
+            "p99": 9.298
+          },
+          "success": {
+            "n": 2,
+            "p50": 10.686,
+            "p95": 11.411,
+            "p99": 11.411
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 50,
+        "mode": "primary",
+        "offered": 50,
+        "operation": "read",
+        "peakClientInFlight": 32,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 3349.473,
+          "offered": 3349.473,
+          "success": 133.979
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 7812,
+        "schemaVersion": 1,
+        "stage": 5,
+        "statusCounts": {
+          "200": 2,
+          "503": 48
+        },
+        "success": 2,
+        "targetOriginalBytesDistribution": {
+          "1024": 40,
+          "16384": 8,
+          "262144": 2
+        },
+        "transportErrors": 0,
+        "unavailable": 48,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 3,
+      "resourceSampleCount": 9,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        3,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 58416,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 14.171005,
+      "waiArrivals": 50,
+      "waiResponseCallbacksCompleted": 50
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 48,
+      "admittedPerSecond": 179.15996372010736,
+      "client": {
+        "completed": 48,
+        "connectMs": {
+          "n": 48,
+          "p50": 0.061,
+          "p95": 0.09,
+          "p99": 0.788
+        },
+        "durationMs": 267.917,
+        "latencyMs": {
+          "503": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "success": {
+            "n": 48,
+            "p50": 4.538,
+            "p95": 5.981,
+            "p99": 8.775
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 48,
+        "mode": "recovery",
+        "offered": 48,
+        "operation": "read",
+        "peakClientInFlight": 1,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 179.16,
+          "offered": 179.16,
+          "success": 179.16
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 713952,
+        "schemaVersion": 1,
+        "stage": 5,
+        "statusCounts": {
+          "200": 48
+        },
+        "success": 48,
+        "targetOriginalBytesDistribution": {
+          "1024": 38,
+          "16384": 8,
+          "262144": 2
+        },
+        "transportErrors": 0,
+        "unavailable": 0,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 1,
+      "resourceSampleCount": 20,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        1,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        3,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 59172,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 102.673035,
+      "waiArrivals": 48,
+      "waiResponseCallbacksCompleted": 48
+    },
+    {
+      "admissionRefused": 17,
+      "admitted": 33,
+      "admittedPerSecond": 2434.166851073246,
+      "client": {
+        "completed": 50,
+        "connectMs": {
+          "n": 50,
+          "p50": 0.245,
+          "p95": 2.25,
+          "p99": 2.636
+        },
+        "durationMs": 13.557,
+        "latencyMs": {
+          "503": {
+            "n": 48,
+            "p50": 3.811,
+            "p95": 7.679,
+            "p99": 8.498
+          },
+          "success": {
+            "n": 2,
+            "p50": 8.673,
+            "p95": 11.874,
+            "p99": 11.874
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 50,
+        "mode": "primary",
+        "offered": 50,
+        "operation": "sync",
+        "peakClientInFlight": 31,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 3688.173,
+          "offered": 3688.173,
+          "success": 147.527
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 6648,
+        "schemaVersion": 1,
+        "stage": 5,
+        "statusCounts": {
+          "200": 2,
+          "503": 48
+        },
+        "success": 2,
+        "targetOriginalBytesDistribution": {
+          "1024": 40,
+          "16384": 8,
+          "262144": 2
+        },
+        "transportErrors": 0,
+        "unavailable": 48,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 3,
+      "resourceSampleCount": 9,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        3,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 59444,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 14.430466,
+      "waiArrivals": 50,
+      "waiResponseCallbacksCompleted": 50
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 48,
+      "admittedPerSecond": 178.01447109304593,
+      "client": {
+        "completed": 48,
+        "connectMs": {
+          "n": 48,
+          "p50": 0.067,
+          "p95": 0.097,
+          "p99": 0.81
+        },
+        "durationMs": 269.641,
+        "latencyMs": {
+          "503": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "success": {
+            "n": 48,
+            "p50": 4.65,
+            "p95": 5.141,
+            "p99": 5.747
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 48,
+        "mode": "recovery",
+        "offered": 48,
+        "operation": "sync",
+        "peakClientInFlight": 1,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 178.014,
+          "offered": 178.014,
+          "success": 178.014
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 46745,
+        "schemaVersion": 1,
+        "stage": 5,
+        "statusCounts": {
+          "200": 48
+        },
+        "success": 48,
+        "targetOriginalBytesDistribution": {
+          "1024": 38,
+          "16384": 8,
+          "262144": 2
+        },
+        "transportErrors": 0,
+        "unavailable": 0,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 1,
+      "resourceSampleCount": 20,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        1,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        3,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 59444,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 114.267854,
+      "waiArrivals": 48,
+      "waiResponseCallbacksCompleted": 48
+    },
+    {
+      "admissionRefused": 1,
+      "admitted": 99,
+      "admittedPerSecond": 4504.094631483166,
+      "client": {
+        "completed": 100,
+        "connectMs": {
+          "n": 100,
+          "p50": 1.513,
+          "p95": 5.987,
+          "p99": 1043.099
+        },
+        "durationMs": 21.98,
+        "latencyMs": {
+          "503": {
+            "n": 98,
+            "p50": 13.137,
+            "p95": 19.205,
+            "p99": 19.716
+          },
+          "success": {
+            "n": 2,
+            "p50": 10.371,
+            "p95": 19.716,
+            "p99": 19.716
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 100,
+        "mode": "primary",
+        "offered": 100,
+        "operation": "archive",
+        "peakClientInFlight": 93,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 4549.567,
+          "offered": 4549.567,
+          "success": 90.991
+        },
+        "requestBodyBytes": 1412440,
+        "responseBodyBytes": 10812,
+        "schemaVersion": 1,
+        "stage": 6,
+        "statusCounts": {
+          "201": 2,
+          "503": 98
+        },
+        "success": 2,
+        "targetOriginalBytesDistribution": {
+          "1024": 80,
+          "16384": 16,
+          "262144": 4
+        },
+        "transportErrors": 0,
+        "unavailable": 98,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 3,
+      "resourceSampleCount": 58,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        0,
+        1,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        3,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 58820,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 63.038225,
+      "waiArrivals": 100,
+      "waiResponseCallbacksCompleted": 100
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 98,
+      "admittedPerSecond": 135.5609595502696,
+      "client": {
+        "completed": 98,
+        "connectMs": {
+          "n": 98,
+          "p50": 0.078,
+          "p95": 0.121,
+          "p99": 0.847
+        },
+        "durationMs": 722.922,
+        "latencyMs": {
+          "503": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "success": {
+            "n": 98,
+            "p50": 6.006,
+            "p95": 9.113,
+            "p99": 14.058
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 98,
+        "mode": "recovery",
+        "offered": 98,
+        "operation": "archive",
+        "peakClientInFlight": 1,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 135.561,
+          "offered": 135.561,
+          "success": 135.561
+        },
+        "requestBodyBytes": 1409996,
+        "responseBodyBytes": 35184,
+        "schemaVersion": 1,
+        "stage": 6,
+        "statusCounts": {
+          "201": 98
+        },
+        "success": 98,
+        "targetOriginalBytesDistribution": {
+          "1024": 78,
+          "16384": 16,
+          "262144": 4
+        },
+        "transportErrors": 0,
+        "unavailable": 0,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 1,
+      "resourceSampleCount": 42,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        1,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        3,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 58820,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 283.123287,
+      "waiArrivals": 98,
+      "waiResponseCallbacksCompleted": 98
+    },
+    {
+      "admissionRefused": 30,
+      "admitted": 70,
+      "admittedPerSecond": 3241.641196628693,
+      "client": {
+        "completed": 100,
+        "connectMs": {
+          "n": 100,
+          "p50": 0.473,
+          "p95": 1017.381,
+          "p99": 1017.853
+        },
+        "durationMs": 21.594,
+        "latencyMs": {
+          "503": {
+            "n": 96,
+            "p50": 8.319,
+            "p95": 15.934,
+            "p99": 16.865
+          },
+          "success": {
+            "n": 4,
+            "p50": 8.827,
+            "p95": 15.855,
+            "p99": 15.855
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 100,
+        "mode": "primary",
+        "offered": 100,
+        "operation": "read",
+        "peakClientInFlight": 62,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 4630.961,
+          "offered": 4630.961,
+          "success": 185.238
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 30984,
+        "schemaVersion": 1,
+        "stage": 6,
+        "statusCounts": {
+          "200": 4,
+          "503": 96
+        },
+        "success": 4,
+        "targetOriginalBytesDistribution": {
+          "1024": 80,
+          "16384": 16,
+          "262144": 4
+        },
+        "transportErrors": 0,
+        "unavailable": 96,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 4,
+      "resourceSampleCount": 57,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        3,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 58572,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 61.664135,
+      "waiArrivals": 100,
+      "waiResponseCallbacksCompleted": 100
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 96,
+      "admittedPerSecond": 178.39654951340484,
+      "client": {
+        "completed": 96,
+        "connectMs": {
+          "n": 96,
+          "p50": 0.063,
+          "p95": 0.093,
+          "p99": 0.791
+        },
+        "durationMs": 538.127,
+        "latencyMs": {
+          "503": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "success": {
+            "n": 96,
+            "p50": 4.643,
+            "p95": 5.783,
+            "p99": 9.211
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 96,
+        "mode": "recovery",
+        "offered": 96,
+        "operation": "read",
+        "peakClientInFlight": 1,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 178.397,
+          "offered": 178.397,
+          "success": 178.397
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 1412544,
+        "schemaVersion": 1,
+        "stage": 6,
+        "statusCounts": {
+          "200": 96
+        },
+        "success": 96,
+        "targetOriginalBytesDistribution": {
+          "1024": 77,
+          "16384": 15,
+          "262144": 4
+        },
+        "transportErrors": 0,
+        "unavailable": 0,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 1,
+      "resourceSampleCount": 33,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        1,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        3,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 58652,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 210.600375,
+      "waiArrivals": 96,
+      "waiResponseCallbacksCompleted": 96
+    },
+    {
+      "admissionRefused": 41,
+      "admitted": 59,
+      "admittedPerSecond": 2718.2676802580054,
+      "client": {
+        "completed": 100,
+        "connectMs": {
+          "n": 100,
+          "p50": 0.724,
+          "p95": 7.117,
+          "p99": 7.551
+        },
+        "durationMs": 21.705,
+        "latencyMs": {
+          "503": {
+            "n": 96,
+            "p50": 7.673,
+            "p95": 15.252,
+            "p99": 16.558
+          },
+          "success": {
+            "n": 4,
+            "p50": 11.023,
+            "p95": 13.764,
+            "p99": 13.764
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 100,
+        "mode": "primary",
+        "offered": 100,
+        "operation": "sync",
+        "peakClientInFlight": 67,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 4607.279,
+          "offered": 4607.279,
+          "success": 184.291
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 14185,
+        "schemaVersion": 1,
+        "stage": 6,
+        "statusCounts": {
+          "200": 4,
+          "503": 96
+        },
+        "success": 4,
+        "targetOriginalBytesDistribution": {
+          "1024": 80,
+          "16384": 16,
+          "262144": 4
+        },
+        "transportErrors": 0,
+        "unavailable": 96,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 3,
+      "resourceSampleCount": 11,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        0,
+        1,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        3,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 59156,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 24.547612,
+      "waiArrivals": 100,
+      "waiResponseCallbacksCompleted": 100
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 96,
+      "admittedPerSecond": 180.26442537897776,
+      "client": {
+        "completed": 96,
+        "connectMs": {
+          "n": 96,
+          "p50": 0.063,
+          "p95": 0.089,
+          "p99": 0.84
+        },
+        "durationMs": 532.551,
+        "latencyMs": {
+          "503": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "success": {
+            "n": 96,
+            "p50": 4.603,
+            "p95": 5.305,
+            "p99": 5.875
+          },
+          "transport_error": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "unexpected_status": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        },
+        "logicalOperations": 96,
+        "mode": "recovery",
+        "offered": 96,
+        "operation": "sync",
+        "peakClientInFlight": 1,
+        "pythonVersion": "3.13.5",
+        "ratesPerSecond": {
+          "completed": 180.264,
+          "offered": 180.264,
+          "success": 180.264
+        },
+        "requestBodyBytes": 0,
+        "responseBodyBytes": 93104,
+        "schemaVersion": 1,
+        "stage": 6,
+        "statusCounts": {
+          "200": 96
+        },
+        "success": 96,
+        "targetOriginalBytesDistribution": {
+          "1024": 77,
+          "16384": 16,
+          "262144": 3
+        },
+        "transportErrors": 0,
+        "unavailable": 0,
+        "unexpected": 0
+      },
+      "lifetimeAdmissionPeak": 2,
+      "peakWaiInFlight": 1,
+      "resourceSampleCount": 33,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        1,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        3,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 59160,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 200.746103,
+      "waiArrivals": 96,
+      "waiResponseCallbacksCompleted": 96
+    }
+  ],
+  "recoverySkipped": [
+    {
+      "operation": "archive",
+      "reason": "no_rejected_attempt",
+      "stage": 1
+    },
+    {
+      "operation": "read",
+      "reason": "no_rejected_attempt",
+      "stage": 1
+    },
+    {
+      "operation": "sync",
+      "reason": "no_rejected_attempt",
+      "stage": 1
+    }
+  ],
+  "faults": [
+    {
+      "kind": "lock_timeout",
+      "targetStatus": 503,
+      "targetLatencyMs": 1004.59,
+      "connectMs": 1.282,
+      "neighborReadStatus": 200,
+      "readinessStatus": 200
+    },
+    {
+      "kind": "terminated_blocked_connection",
+      "targetStatus": 503,
+      "targetLatencyMs": 24.371,
+      "connectMs": 1.219,
+      "neighborReadStatus": 200,
+      "readinessStatus": 200
+    }
+  ]
+}

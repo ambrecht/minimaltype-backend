@@ -294,3 +294,97 @@ rolePoolSpec = describe "isolated bounded role pools and independent probes" $ d
           putMVar finishWorker ()
           within (wait worker) `shouldReturn` PoolUsed ()
           waitFor (Set.null <$> rolePids admin appRole)
+
+  it "admits one FIFO waiter, denies a third callback, preserves reserved probes and never lets fail-fast steal its turn" $
+    withSyntheticAdmin $ \admin -> do
+      isNothing (mkPoolWaitPolicy 0) `shouldBe` True
+      isNothing (mkPoolWaitPolicy 5001) `shouldBe` True
+      let policy = fromJust (mkPoolWaitPolicy 4000)
+      withPool 1 bearerRole $ \pool -> do
+        first <- newEmptyMVar
+        releaseFirst <- newEmptyMVar
+        queued <- newEmptyMVar
+        releaseQueued <- newEmptyMVar
+        stolen <- newIORef (0 :: Int)
+        withAsync (hold pool first releaseFirst) $ \active -> do
+          activePid <- within (takeMVar first)
+          withAsync (tryPoolUseWaiting policy pool (\connection -> pid connection >>= putMVar queued >> takeMVar releaseQueued)) $ \waiter -> do
+            waitFor ((== 1) <$> waitingWork pool)
+            within (tryPoolUseWaiting policy pool (\_ -> modifyIORef' stolen (+ 1))) `shouldReturn` PoolBusy
+            within (tryPoolUse pool (\_ -> modifyIORef' stolen (+ 1))) `shouldReturn` PoolBusy
+            tryPoolProbe pool (const (pure True)) `shouldReturn` ProbeHealthy
+            rolePids admin bearerRole >>= (\actual -> Set.size actual `shouldBe` 2)
+            putMVar releaseFirst ()
+            -- Race repeated fail-fast checkouts against the returning lease.
+            -- The queued caller deliberately holds its turn once admitted.
+            let challenge = do
+                  done <- not <$> isEmptyMVar queued
+                  unless done $ do
+                    tryPoolUse pool (\_ -> modifyIORef' stolen (+ 1)) `shouldReturn` PoolBusy
+                    threadDelay 1000
+                    challenge
+            within challenge
+            within (takeMVar queued) `shouldReturn` activePid
+            within (wait active) `shouldReturn` PoolUsed ()
+            waitingWork pool `shouldReturn` 0
+            readIORef stolen `shouldReturn` 0
+            putMVar releaseQueued ()
+            within (wait waiter) `shouldReturn` PoolUsed ()
+            poolWaitStats pool `shouldReturn` PoolWaitStats 1 1 1 0 0 0 0
+      waitFor (Set.null <$> rolePids admin bearerRole)
+
+  it "removes expired/cancelled FIFO tickets, never runs their callbacks, and admits a later waiter" $
+    withSyntheticAdmin $ \admin -> withPool 1 bearerRole $ \pool -> do
+      first <- newEmptyMVar
+      releaseFirst <- newEmptyMVar
+      called <- newIORef (0 :: Int)
+      let long = fromJust (mkPoolWaitPolicy 4000)
+          short = fromJust (mkPoolWaitPolicy 100)
+          callback _ = modifyIORef' called (+ 1)
+      withAsync (hold pool first releaseFirst) $ \active -> do
+        _ <- within (takeMVar first)
+        withAsync (tryPoolUseWaiting long pool callback) $ \cancelled -> do
+          waitFor ((== 1) <$> waitingWork pool)
+          within (cancel cancelled)
+        waitingWork pool `shouldReturn` 0
+        within (tryPoolUseWaiting short pool callback) `shouldReturn` PoolBusy
+        waitingWork pool `shouldReturn` 0
+        readIORef called `shouldReturn` 0
+        withAsync (tryPoolUseWaiting long pool callback) $ \later -> do
+          waitFor ((== 1) <$> waitingWork pool)
+          putMVar releaseFirst ()
+          within (wait active) `shouldReturn` PoolUsed ()
+          within (wait later) `shouldReturn` PoolUsed ()
+        waitingWork pool `shouldReturn` 0
+        readIORef called `shouldReturn` 1
+        poolWaitStats pool `shouldReturn` PoolWaitStats 3 1 0 1 1 0 0
+        rolePids admin bearerRole >>= (\actual -> Set.size actual `shouldBe` 1)
+
+  it "closes a waiting FIFO immediately without consuming work or reserved probe capacity" $
+    withSyntheticAdmin $ \admin -> do
+      published <- newEmptyMVar
+      finishScope <- newEmptyMVar
+      entered <- newEmptyMVar
+      finishWorker <- newEmptyMVar
+      called <- newIORef False
+      let policy = fromJust (mkPoolWaitPolicy 4000)
+      withAsync (withPool 1 bearerRole $ \pool -> putMVar published pool >> takeMVar finishScope) $ \scope -> do
+        pool <- within (takeMVar published)
+        withAsync (hold pool entered finishWorker) $ \worker -> do
+          activePid <- within (takeMVar entered)
+          withAsync (tryPoolUseWaiting policy pool (\_ -> writeIORef called True)) $ \waiter -> do
+            waitFor ((== 1) <$> waitingWork pool)
+            tryPoolProbe pool (const (pure True)) `shouldReturn` ProbeHealthy
+            putMVar finishScope ()
+            waitFor (admissionClosed <$> poolState pool)
+            within (wait waiter) `shouldReturn` PoolClosed
+            waitingWork pool `shouldReturn` 0
+            readIORef called `shouldReturn` False
+            poolWaitStats pool `shouldReturn` PoolWaitStats 1 0 0 0 0 1 0
+            tryPoolUseWaiting policy pool (const (pure ())) `shouldReturn` PoolClosed
+            tryPoolProbe pool (const (pure True)) `shouldReturn` ProbeClosed
+            waitFor ((== Set.singleton activePid) <$> rolePids admin bearerRole)
+            putMVar finishWorker ()
+            within (wait worker) `shouldReturn` PoolUsed ()
+          within (wait scope)
+        waitFor (Set.null <$> rolePids admin bearerRole)

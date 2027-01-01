@@ -1,31 +1,39 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 -- Disabled isolated capacity primitive. A pool has one trusted connector and
--- one exact database/login identity. No wait queue, operation replay, role
--- switching, public runtime wiring, or cross-role connection sharing.
+-- one exact database/login identity. Default work admission remains fail-fast;
+-- optional bounded FIFO waiting never changes handle capacity or probe scope.
+-- No operation replay, role switching or public runtime wiring.
 module Infrastructure.DB.RolePool
   ( RolePool,
     PoolCapacity,
     mkPoolCapacity,
     PoolResult (..),
+    PoolWaitPolicy,
+    mkPoolWaitPolicy,
+    PoolWaitStats (..),
+    poolWaitStats,
+    waitingWork,
     ProbeResult (..),
     PoolState (..),
     PoolInvariant (..),
     withRolePool,
     tryPoolUse,
+    tryPoolUseWaiting,
     tryPoolProbe,
     poolState,
   )
 where
 
 import Control.Concurrent.STM
-import Control.Exception (Exception, Handler (..), SomeException, bracket, catches, mask, throwIO, try)
+import Control.Exception (Exception, Handler (..), SomeException, bracket, catches, mask, onException, throwIO, try)
 import Control.Monad (unless, void)
 import Data.Maybe (isJust)
 import qualified Data.Text as T
 import qualified Database.PostgreSQL.LibPQ as PQ
 import Database.PostgreSQL.Simple
 import qualified Database.PostgreSQL.Simple.Internal as Pg
+import GHC.Clock (getMonotonicTimeNSec)
 
 newtype PoolCapacity = PoolCapacity Int
 
@@ -38,6 +46,29 @@ mkPoolCapacity n
   | otherwise = Nothing
 
 data PoolResult a = PoolUsed a | PoolBusy | PoolUnavailable | PoolClosed deriving (Eq, Show)
+
+-- One FIFO waiter at most; deadline is queue admission, not a bound on
+-- connector, SQL, response, cleanup or network duration. Millisecond input.
+newtype PoolWaitPolicy = PoolWaitPolicy Int
+
+mkPoolWaitPolicy :: Int -> Maybe PoolWaitPolicy
+mkPoolWaitPolicy milliseconds
+  | milliseconds >= 1 && milliseconds <= 5000 = Just (PoolWaitPolicy milliseconds)
+  | otherwise = Nothing
+
+data PoolWaitStats = PoolWaitStats
+  { waitEnqueued :: !Integer,
+    waitGranted :: !Integer,
+    waitFull :: !Integer,
+    waitExpired :: !Integer,
+    waitCancelled :: !Integer,
+    waitClosed :: !Integer,
+    waitUnavailable :: !Integer
+  }
+  deriving (Eq, Show)
+
+emptyWaitStats :: PoolWaitStats
+emptyWaitStats = PoolWaitStats 0 0 0 0 0 0 0
 
 data ProbeResult = ProbeHealthy | ProbeUnhealthy | ProbeInFlight | ProbeClosed deriving (Eq, Show)
 
@@ -60,7 +91,10 @@ data Lane = Lane
   { available :: [Maybe Connection],
     leased :: Int,
     quarantined :: Int,
-    closed :: Bool
+    closed :: Bool,
+    pendingTicket :: Maybe Integer,
+    nextTicket :: !Integer,
+    waitingStats :: !PoolWaitStats
   }
 
 data RolePool = RolePool T.Text T.Text (IO Connection) (TVar Lane) (TVar Lane)
@@ -75,14 +109,18 @@ withRolePool :: PoolCapacity -> T.Text -> T.Text -> IO Connection -> (RolePool -
 withRolePool (PoolCapacity capacity) database role connector = bracket create drain
   where
     create = atomically $ RolePool database role connector <$> newTVar (emptyLane capacity) <*> newTVar (emptyLane 1)
-    emptyLane n = Lane (replicate n Nothing) 0 0 False
+    emptyLane n = Lane (replicate n Nothing) 0 0 False Nothing 0 emptyWaitStats
+
+    closeAdmission state =
+      let stats = waitingStats state
+       in state {closed = True, available = [], pendingTicket = Nothing, waitingStats = stats {waitClosed = waitClosed stats + if isJust (pendingTicket state) then 1 else 0}}
 
     drain (RolePool _ _ _ work probe) = mask $ \restore -> do
       cached <- atomically $ do
         a <- readTVar work
         b <- readTVar probe
-        writeTVar work a {closed = True, available = []}
-        writeTVar probe b {closed = True, available = []}
+        writeTVar work (closeAdmission a)
+        writeTVar probe (closeAdmission b)
         pure [connection | Just connection <- available a <> available b]
       closedAll <- mapM closeSafely cached
       -- Returned leased connections close themselves once admission has
@@ -102,7 +140,16 @@ poolState (RolePool _ _ _ work probe) = atomically $ do
   pure (PoolState (length (available a)) (leased a) (quarantined a) (leased b /= 0) (quarantined b /= 0) (closed a))
 
 tryPoolUse :: RolePool -> (Connection -> IO a) -> IO (PoolResult a)
-tryPoolUse pool@(RolePool _ _ _ work _) = withLease pool work
+tryPoolUse pool@(RolePool _ _ _ work _) = withLease pool work (atomically (checkout work))
+
+poolWaitStats :: RolePool -> IO PoolWaitStats
+poolWaitStats (RolePool _ _ _ work _) = waitingStats <$> readTVarIO work
+
+waitingWork :: RolePool -> IO Int
+waitingWork (RolePool _ _ _ work _) = (\state -> if isJust (pendingTicket state) then 1 else 0) <$> readTVarIO work
+
+tryPoolUseWaiting :: PoolWaitPolicy -> RolePool -> (Connection -> IO a) -> IO (PoolResult a)
+tryPoolUseWaiting policy pool@(RolePool _ _ _ work _) = withLease pool work (checkoutWaiting policy work)
 
 -- The independent reservation never borrows business capacity. Busy probe
 -- is explicitly in-flight/unknown, not an outage; the future runtime must
@@ -110,7 +157,7 @@ tryPoolUse pool@(RolePool _ _ _ work _) = withLease pool work
 tryPoolProbe :: RolePool -> (Connection -> IO Bool) -> IO ProbeResult
 tryPoolProbe pool@(RolePool _ _ _ _ probe) action =
   ( do
-      result <- withLease pool probe action
+      result <- withLease pool probe (atomically (checkout probe)) action
       pure $ case result of
         PoolUsed True -> ProbeHealthy
         PoolUsed False -> ProbeUnhealthy
@@ -133,11 +180,94 @@ checkout lane = do
   state <- readTVar lane
   if closed state
     then pure PoolClosed
-    else case available state of
-      connection : rest -> do
-        writeTVar lane state {available = rest, leased = leased state + 1}
-        pure (PoolUsed connection)
-      [] -> pure (if leased state > 0 then PoolBusy else PoolUnavailable)
+    else
+      if isJust (pendingTicket state)
+        then pure PoolBusy -- never steal the FIFO head
+        else case available state of
+          connection : rest -> do
+            writeTVar lane state {available = rest, leased = leased state + 1}
+            pure (PoolUsed connection)
+          [] -> pure (if leased state > 0 then PoolBusy else PoolUnavailable)
+
+-- A single pending ticket is a bounded FIFO: an immediate request may not
+-- bypass it even if the existing lease has returned its handle. Only the
+-- head takes a slot. No timer is created for immediate/full/unavailable calls.
+beginWait :: TVar Lane -> STM (Either Integer (PoolResult (Maybe Connection)))
+beginWait lane = do
+  state <- readTVar lane
+  let stats = waitingStats state
+  if closed state
+    then pure (Right PoolClosed)
+    else case pendingTicket state of
+      Just _ -> do
+        writeTVar lane state {waitingStats = stats {waitFull = waitFull stats + 1}}
+        pure (Right PoolBusy)
+      Nothing -> case available state of
+        _ : _ -> Right <$> checkout lane
+        [] | leased state == 0 -> pure (Right PoolUnavailable)
+        [] -> do
+          let ticket = nextTicket state
+          writeTVar lane state {pendingTicket = Just ticket, nextTicket = ticket + 1, waitingStats = stats {waitEnqueued = waitEnqueued stats + 1}}
+          pure (Left ticket)
+
+removePending :: TVar Lane -> Integer -> (PoolWaitStats -> PoolWaitStats) -> STM ()
+removePending lane ticket update = do
+  state <- readTVar lane
+  if pendingTicket state == Just ticket
+    then writeTVar lane state {pendingTicket = Nothing, waitingStats = update (waitingStats state)}
+    else pure ()
+
+awaitTicket :: TVar Lane -> Integer -> TVar Bool -> STM (PoolResult (Maybe Connection))
+awaitTicket lane ticket timer = do
+  state <- readTVar lane
+  expired <- readTVar timer
+  if closed state
+    then pure PoolClosed -- closeAdmission already removed/counts the ticket
+    else
+      if expired
+        then removePending lane ticket (\stats -> stats {waitExpired = waitExpired stats + 1}) >> pure PoolBusy
+        else do
+          check (pendingTicket state == Just ticket)
+          case available state of
+            connection : rest -> do
+              writeTVar lane state {available = rest, leased = leased state + 1, pendingTicket = Nothing}
+              pure (PoolUsed connection)
+            [] | leased state == 0 -> removePending lane ticket (\stats -> stats {waitUnavailable = waitUnavailable stats + 1}) >> pure PoolUnavailable
+            [] -> retry
+
+-- Called with async exceptions masked by withLease. A blocked STM retry is
+-- interruptible; a committed dequeue transfers ownership before any unmask.
+-- An exception while pending removes only that exact ticket, not a successor.
+checkoutWaiting :: PoolWaitPolicy -> TVar Lane -> IO (PoolResult (Maybe Connection))
+checkoutWaiting (PoolWaitPolicy milliseconds) lane = do
+  begun <- toInteger <$> getMonotonicTimeNSec
+  let deadline = begun + toInteger milliseconds * 1000000
+  choice <- atomically (beginWait lane)
+  case choice of
+    Right result -> pure result
+    Left ticket -> do
+      result <-
+        ( do
+            now <- toInteger <$> getMonotonicTimeNSec
+            timer <- registerDelay (fromInteger (max 0 ((deadline - now + 999) `div` 1000)))
+            atomically (awaitTicket lane ticket timer)
+          )
+          `onException` atomically (removePending lane ticket (\stats -> stats {waitCancelled = waitCancelled stats + 1}))
+      case result of
+        PoolUsed cached -> do
+          -- A delayed timer callback must not allow expired work. The slot
+          -- is already owned; return it without opening or calling anything.
+          now <- toInteger <$> getMonotonicTimeNSec
+          if now >= deadline
+            then do
+              atomically $ modifyTVar' lane (\state -> let stats = waitingStats state in state {waitingStats = stats {waitExpired = waitExpired stats + 1}})
+              returned <- release lane cached True
+              unless returned (throwIO ConnectionCloseUncertain)
+              pure PoolBusy
+            else do
+              atomically $ modifyTVar' lane (\state -> let stats = waitingStats state in state {waitingStats = stats {waitGranted = waitGranted stats + 1}})
+              pure result
+        _ -> pure result
 
 release :: TVar Lane -> Maybe Connection -> Bool -> IO Bool
 release lane cached reusable = do
@@ -162,9 +292,9 @@ release lane cached reusable = do
           quarantined = quarantined state + if safe then 0 else 1
         }
 
-withLease :: RolePool -> TVar Lane -> (Connection -> IO a) -> IO (PoolResult a)
-withLease (RolePool database role connector _ _) lane action = mask $ \restore -> do
-  choice <- atomically (checkout lane)
+withLease :: RolePool -> TVar Lane -> IO (PoolResult (Maybe Connection)) -> (Connection -> IO a) -> IO (PoolResult a)
+withLease (RolePool database role connector _ _) lane acquire action = mask $ \restore -> do
+  choice <- acquire
   case choice of
     PoolClosed -> pure PoolClosed
     PoolBusy -> pure PoolBusy

@@ -304,3 +304,15 @@ Base 3e095c9faab079a9aa306df47d6575e2bcb55884, final source/test/CI patch SHA256
 | Actual lock timeout/blocked PID termination under concurrent neighbor and readiness | PASS | Observed exact synthetic blocked PID/holder, target503 1006.574ms timeout and27.745ms terminated, neighbor/readiness200, no partial row/state/receipt/change and explicit same-ID201/replay200 exact read. |
 | Exact clean remote regression and CI | PARTIAL | Corrected hardened full local exit0,20 typed/0+52/0+400/schema9, prior tenants and20repeat/35 restored/hosted/MVP; exact remote four CI required. |
 | Production host capacity/SLO/24h soak | NOT TESTED | No production cap or actual host change. |
+
+027 exact corrected 5fe7a206: clean local and all four CI **PASS**, native and target each actual typed20/0 and exact 192 each original/state/receipt/change, all prior fixtures and role cleanup. Full exact local/native/target metrics [here](PERFORMANCE_BASELINE.md). Previous target compile failure documented and fixed local binder only. Production throughput/host/soak `NOT TESTED`.
+
+### 028 optional max-one bearer FIFO, actual aggregate cause comparison
+
+| Evidence | Status | Scope |
+|---|---|---|
+| Bounded FIFO/no steal/timeout/cancel/close/probe independence | PASS | Actual marked restricted role tests max1, third fail-fast/full without callback, queued first gets returning PID while challenger races, independent reserved probe, cancellation/held deadline cleanup, later success, closed waiter no callback and drain. No exhaustive scheduling or total network deadline. |
+| Exact per-role aggregate outcome observer | PASS | Actual Used/Busy/Unavailable/Closed/Exception, wrong restricted connector no callback, callback exception rethrown, no fallback/replay. Terminal counts vs residual503 only on valid measured read/account. |
+| Repeated same-data read/account comparison | PASS | Pinned local 24 phases/760 primary each, fail-fast33/727 (110 outer+617 Bearer Busy); FIFO51/709 (709 outer,21 enqueued/granted), residual0 and no transport/other, serial recoveries727/709 first-success. Both variants 100 foreign+200 live donors, ten exact unchanged tables and zero role backends. [Actual per-phase data and limits](ADR-004-BOUNDED-BEARER-FIFO.md). |
+| Exact remote regressions | PARTIAL | Full candidate25/0+52/0+400/schema9/ordinary/prod100/20repeat/35 restored/hosted/MVP exit0; wait policy compile-negative separately, exact clean repeat/four CI pending. |
+| Production SLO/capacity and sustained open-loop mixed traffic | NOT TESTED | Prior burst mainly moves refusal from bearer to outer cap; no production recommendation. Next independent arrivals/logical deadlines and separate no-retry/jittered arms. |

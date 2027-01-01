@@ -30,6 +30,7 @@ BASE = "/api/v1"
 READY = "/internal/v1/prod-archive/ready"
 LEVELS = [1, 4, 10, 25, 50, 100]
 OPS = ("archive", "read", "sync")
+COMPARE_OPS = ("account", "read")
 
 
 def owner(n):
@@ -85,6 +86,8 @@ def archive_request(n, value):
 
 
 def request_for(n, stage, operation):
+    if operation == "account":
+        return ("GET", BASE+"/account", None, auth(n, expected=False)), {"text": ""}
     value = payload(n, stage)
     if operation == "archive":
         return archive_request(n, value), value
@@ -176,6 +179,10 @@ def validate(n, value, operation, request, response, primary):
                     "originalRevision": "1", "changeSequence": actual["changeSequence"], "result": "archived"}
         require(actual == expected, "workload receipt integrity")
         return "success"
+    if operation == "account" and status == 200:
+        actual = response_json(response)
+        require(actual["accountId"] == owner(n) and "cloud_sync" in actual["entitlements"], "workload account scope/entitlement")
+        return "success"
     if operation == "read" and status == 200:
         actual = response_json(response)
         require(actual["accountId"] == owner(n) and actual["sessionId"] == value["sessionId"] and
@@ -233,7 +240,7 @@ def measured_result(n, operation, request, value, result, primary):
 
 
 def primary(stage, users, operation, report_path):
-    require(LEVELS[stage-1] == users and operation in OPS, "fixed workload plan")
+    require(LEVELS[stage-1] == users and operation in OPS + COMPARE_OPS, "fixed workload plan")
     tracker = InFlight()
     barrier = threading.Barrier(users+1, timeout=20)
     launch = threading.Event()
@@ -306,6 +313,15 @@ def warmup():
         response = plain(("GET", BASE+"/account", None, auth(n, expected=False)))
         require(response[0] == 200 and response_json(response)["accountId"] == owner(n), "warmup account scope")
     print("PASS five sequential account warmups (excluded from load measurements, no writes)")
+
+
+def comparison_warmup():
+    for n in range(1, 6):
+        for operation in COMPARE_OPS:
+            request, value = request_for(n, 6, operation)
+            require(validate(n, value, operation, request, plain(request), False) == "success", "comparison warmup failed")
+    require(plain(("GET", READY, None, auth()))[0] == 200, "comparison readiness not healthy")
+    print("PASS ten sequential read/account warmups and readiness (excluded from A/B measurements)")
 
 
 def foreign():
@@ -382,6 +398,12 @@ if __name__ == "__main__":
         stage, users, operation, report = int(sys.argv[3]), int(sys.argv[4]), sys.argv[5], Path(sys.argv[6])
         require(1 <= stage <= 6 and LEVELS[stage-1] == users and operation in OPS, "invalid fixed workload parameters")
         (primary if MODE == "primary" else recovery)(stage, users, operation, report)
+    elif MODE in ("compare-primary", "compare-recovery"):
+        stage, users, operation, report = int(sys.argv[3]), int(sys.argv[4]), sys.argv[5], Path(sys.argv[6])
+        require(1 <= stage <= 6 and LEVELS[stage-1] == users and operation in COMPARE_OPS, "invalid fixed comparison parameters")
+        (primary if MODE == "compare-primary" else recovery)(stage, users, operation, report)
+    elif MODE == "compare-warmup":
+        comparison_warmup()
     elif MODE == "warmup":
         warmup()
     elif MODE == "foreign":

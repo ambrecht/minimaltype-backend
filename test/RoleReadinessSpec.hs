@@ -14,6 +14,7 @@ import Data.Maybe (fromJust, isNothing)
 import qualified Data.Set as Set
 import qualified Data.Text as T
 import Database.PostgreSQL.Simple
+import Infrastructure.DB.ConnectionUse
 import Infrastructure.DB.RoleComposition
 import Infrastructure.DB.RolePool (PoolResult (..), PoolState (probeLeased))
 import ProductionLabHarness
@@ -313,4 +314,38 @@ roleReadinessSpec = describe "isolated role composition and supervised monotonic
       case result of
         Left _ -> pure ()
         Right _ -> expectationFailure "unexpected worker failure was not linked"
+      waitFor (allRolePidsGone admin)
+
+  it "counts exact isolated lease outcomes and rethrows failures without fallback or replay" $
+    withSyntheticAdmin $ \admin -> do
+      let a = plan ArchiveLane 1 (scopeProbe ArchiveLane)
+          b = plan BearerLane 1 (scopeProbe BearerLane)
+          e = plan EntryLane 1 (scopeProbe EntryLane)
+      escaped <- withRoleComposition (composition a b e) $ \pools -> do
+        (observed, snapshot) <- observeConnectionUse (laneConnectionUse pools BearerLane)
+        called <- newIORef (0 :: Int)
+        entered <- newEmptyMVar
+        release <- newEmptyMVar
+        withAsync (holdWork pools BearerLane entered release) $ \holder -> do
+          _ <- within (takeMVar entered)
+          tryConnectionUse observed (\_ -> modifyIORef' called (+ 1)) `shouldReturn` PoolBusy
+          readIORef called `shouldReturn` 0
+          putMVar release ()
+          within (wait holder) `shouldReturn` PoolUsed ()
+        (try (tryConnectionUse observed (\_ -> modifyIORef' called (+ 1) >> ioError (userError "isolated expected callback failure"))) :: IO (Either IOError (PoolResult ()))) >>= \result -> case result of
+          Left _ -> pure ()
+          Right _ -> expectationFailure "lease exception was not rethrown"
+        readIORef called `shouldReturn` 1
+        tryConnectionUse observed (\_ -> modifyIORef' called (+ 1)) `shouldReturn` PoolUsed ()
+        snapshot `shouldReturn` LeaseStats 1 1 0 0 1
+        pure (observed, snapshot, called)
+      let (observed, snapshot, called) = escaped
+      tryConnectionUse observed (\_ -> modifyIORef' called (+ 1)) `shouldReturn` PoolClosed
+      readIORef called `shouldReturn` 2
+      snapshot `shouldReturn` LeaseStats 1 1 0 1 1
+      let wrong = fromJust (mkRolePlan (roleName ArchiveLane) 1 (openRole (roleName BearerLane)) (scopeProbe ArchiveLane))
+      withRoleComposition (composition wrong b e) $ \pools -> do
+        (unavailable, snapshotWrong) <- observeConnectionUse (laneConnectionUse pools ArchiveLane)
+        tryConnectionUse unavailable (\_ -> expectationFailure "wrong role callback executed") `shouldReturn` PoolUnavailable
+        snapshotWrong `shouldReturn` LeaseStats 0 0 1 0 0
       waitFor (allRolePidsGone admin)

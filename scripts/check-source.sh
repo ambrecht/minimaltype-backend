@@ -97,6 +97,7 @@ module ForgePool where
 import Infrastructure.DB.RolePool
 import Infrastructure.DB.RoleComposition
 forgeCapacity = PoolCapacity
+forgeWait = PoolWaitPolicy
 forgePool = RolePool
 forgeRole = RolePlan
 forgeComposition = PoolComposition
@@ -106,11 +107,11 @@ HS
 if "$GHC" "${args[@]}" "$probe/ForgePool.hs" > "$probe/pool.log" 2>&1; then
   echo 'FAIL: role pool/budget/monitor policy constructors exposed' >&2; exit 1
 fi
-for constructor in PoolCapacity RolePool RolePlan PoolComposition ReadinessPolicy ReadinessMonitor; do
+for constructor in PoolCapacity PoolWaitPolicy RolePool RolePlan PoolComposition ReadinessPolicy ReadinessMonitor; do
   grep -q "$constructor" "$probe/pool.log"
 done
 grep -Eqi 'not in scope|Illegal term-level use' "$probe/pool.log"
-echo 'PASS: cannot forge role pool, budget/composition or readiness policy/monitor constructors'
+echo 'PASS: cannot forge role pool, bounded wait, budget/composition or readiness policy/monitor constructors'
 
 cat > "$probe/ForgeArchive.hs" <<'HS'
 module ForgeArchive where

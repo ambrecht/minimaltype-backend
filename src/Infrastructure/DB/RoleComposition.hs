@@ -13,6 +13,8 @@ module Infrastructure.DB.RoleComposition
     RolePools,
     withRoleComposition,
     tryLaneWork,
+    tryBearerWorkWaiting,
+    bearerWaitStats,
     lanePoolState,
     ReadinessPolicy,
     mkReadinessPolicy,
@@ -113,6 +115,16 @@ laneRuntime (RolePools archive bearer entry _) lane = case lane of
 tryLaneWork :: RolePools -> RoleLane -> (Connection -> IO a) -> IO (PoolResult a)
 tryLaneWork pools lane = case laneRuntime pools lane of
   LaneRuntime pool _ -> tryPoolUse pool
+
+-- Explicit isolated experiment only. Neither Archive nor Entry nor the
+-- readiness reservation can acquire the optional bearer FIFO.
+tryBearerWorkWaiting :: RolePools -> PoolWaitPolicy -> (Connection -> IO a) -> IO (PoolResult a)
+tryBearerWorkWaiting pools policy = case laneRuntime pools BearerLane of
+  LaneRuntime pool _ -> tryPoolUseWaiting policy pool
+
+bearerWaitStats :: RolePools -> IO PoolWaitStats
+bearerWaitStats pools = case laneRuntime pools BearerLane of
+  LaneRuntime pool _ -> poolWaitStats pool
 
 lanePoolState :: RolePools -> RoleLane -> IO PoolState
 lanePoolState pools lane = case laneRuntime pools lane of
