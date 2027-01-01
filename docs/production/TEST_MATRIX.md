@@ -215,3 +215,19 @@ Base eedd55e95742a0ed81f7282ea70b0774d96bd0cc; final source/test/contract patch 
 | Resource bounds | PASS | 16KiB known/chunked body limit actual413, two incomplete real body deadlines503, third admission refused and capacity restored; no claim public SLA/rate/load. |
 | Production end-to-end | NOT TESTED | Isolated internal composition, no runtime route, no actual WebAuthn/independent verifier/real server and key operational rotation/clock, TLS, physical or recovery acceptance. |
 | Exact remote CI | NOT TESTED | Exact clean local repetition and native/target/adapter/package required. |
+
+### TRUST-02 / ID-01 022 exact isolated internal transport PASS
+
+Commit 3e095c9faab079a9aa306df47d6575e2bcb55884, exact clean local full exit0; [CI53098721137](https://github.com/ambrecht/minimaltype-backend/actions/runs/53098721137) native164426569297,target164426569024,adapter164426569274 all success; [package53098721145/164426568867](https://github.com/ambrecht/minimaltype-backend/actions/runs/53098721145/job/164426568867) actual no temp/prod members and verified independent restore PASS, artifact18386021398 7d. Actual real loopback five exact routes, observed prior-key expiry/body admission, no-store/errors, independent committed bearer/fault rollback, machine DTO SHA db4d0b01111f7042eab50cc54b9abe061ab514e2317d01368b63e8b6e7659791,6 typed/0+52/0+400+9,20 repeat,35 restored tables, production100/200/300 etc, ordinary100,hosted Alpha/MVP. No actual WebAuthn or production key/runtime/TLS acceptance.
+
+### TRUST-02 / ID-01 023 local candidate isolated dynamic verifier harness
+
+Base 3e095c9faab079a9aa306df47d6575e2bcb55884, final source/test/CI patch SHA256 4ef43f33ed2adb531de74d01c66671405613d3dbc806f50013a6721be9e83a6c, unchanged schema SHA db4d0b01111f7042eab50cc54b9abe061ab514e2317d01368b63e8b6e7659791.
+
+| Scope | Status (isolated candidate) | Actual evidence |
+| --- | --- | --- |
+| Clean-source/schema and fresh fixture boundary | PASS | Separate exact local clean candidate, ordered manifest, dynamic actual loopback/data_directory, actual all-role SCRAM with wrong admin password refused/zero host trust; wrong marker/nonce/entry SCRAM refuses before listener; exact wrong SHA/schema/dirty source refusal before allocation. |
+| Trusted explicit child, private descriptor/report | PASS | Two random preauthorized test owners/handles and independent random service key, server-only raw values in private descriptor file not stdout; child explicit restricted env/argv/bounded time+output; post-child source/schema pin. Actual all five internal routes twice, 10 positive/9 negative smoke cases, no browser/crypto claim. |
+| Independent committed proof/cleanup | PASS | Actual 2 owners/4 committed live bearer markers, exact per-owner one credential/one consumed onboarding/2 live marker/session digest pairs, no extra state/legacy/archives, independent actual narrow bearer lookup. Role cleanup zero, actual listener/cluster shutdown and own marked fixture removal. Actual failed child rejected and sentinel private output not leaked, no residual fixture. |
+| Regression / exact source CI | PARTIAL | Existing full pinned native candidate suite at hardened harness build exit0; final test-only harness changes separately verified exact clean detached candidate smoke+guard exit0. Final remote exact full local repeat and four CI required; target Stack harness runtime new gate. |
+| Actual WebAuthn / production | NOT TESTED | Child report kind not signature proof, transport smoke inert flags only. Independent fresh frontend virtual authenticator verification, actual physical devices/host/TLS/ops/recovery still gated. |

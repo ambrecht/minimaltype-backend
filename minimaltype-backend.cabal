@@ -40,6 +40,14 @@ test-suite production-context-tests
   build-depends: minimaltype-backend, hspec, async, network, wai, warp, process, directory
   ghc-options: -threaded
 
+test-suite entry-verifier-harness
+  import: warnings
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is: EntryVerifierHarness.hs
+  build-depends: minimaltype-backend, network, wai, warp, directory, filepath, unix
+  ghc-options: -threaded
+
 test-suite identity-http-tests
   import: warnings
   type: exitcode-stdio-1.0
