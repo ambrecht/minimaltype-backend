@@ -70,6 +70,9 @@ module Modules.Identity.ProductionEntry
     mkSessionReference,
     revokeOtherSession,
     listActiveSessions,
+    closureStatus,
+    submitClosureRequest,
+    cancelClosureRequest,
     EntryRateKey,
     mkEntryRateKey,
     chargeEntryRate,
@@ -375,7 +378,7 @@ completeTrustedAuthentication connection challenge (BrowserBinding binding) (Tru
 -- must verify actual WebAuthn RP/origin/challenge/UV/signature before finalizing.
 newtype LifecycleToken = LifecycleToken B.ByteString
 
-data LifecycleAction = AddCredential | RemoveCredential EntryCredentialId | RevokeAll | RevokeSession SessionReference
+data LifecycleAction = AddCredential | RemoveCredential EntryCredentialId | RevokeAll | RevokeSession SessionReference | RequestClosure | CancelClosure
 
 -- Independent random identifier, never an authentication token or digest.
 newtype SessionReference = SessionReference B.ByteString
@@ -429,6 +432,8 @@ actionFields action = case action of
   AddCredential -> ("add-credential", Nothing)
   RemoveCredential (EntryCredentialId credential) -> ("remove-credential", Just (Binary credential))
   RevokeAll -> ("revoke-all", Nothing)
+  RequestClosure -> ("request-closure", Nothing)
+  CancelClosure -> ("cancel-closure", Nothing)
   RevokeSession (SessionReference reference) -> ("revoke-session", Just (Binary reference))
 
 boolResult :: [Only Bool] -> IO Bool
@@ -605,3 +610,22 @@ chargePreverifyRate connection (EntryRateKey key) (BrowserBinding binding) (Entr
   where
     keyed domain raw =
       Binary (BA.convert (hmac key ("minimaltype.prod.preverify-rate.v1\0" <> domain <> "\0" <> raw) :: HMAC SHA256) :: B.ByteString)
+
+-- Closure request only: no disabling, deletion, or change of authority.
+closureStatus :: Connection -> LifecycleToken -> IO (Maybe (T.Text, Maybe UTCTime, Maybe UTCTime))
+closureStatus connection (LifecycleToken token) = inEntryTransaction connection $ do
+  rows <- query connection "SELECT request_status,requested_at,cancelled_at FROM genesis.prod_closure_status(?)" (Only (Binary token))
+  case rows of
+    [] -> pure Nothing
+    [row@("none", Nothing, Nothing)] -> pure (Just row)
+    [row@("pending", Just _, Nothing)] -> pure (Just row)
+    [row@("cancelled", Just requested, Just cancelled)] | cancelled >= requested -> pure (Just row)
+    _ -> inconsistentStorage
+
+submitClosureRequest :: Connection -> LifecycleToken -> StepupProof -> BrowserBinding -> IO Bool
+submitClosureRequest connection (LifecycleToken token) (StepupProof proof) (BrowserBinding binding) =
+  inEntryTransaction connection $ query connection "SELECT genesis.prod_submit_closure_request(?,?,?)" (Binary token, Binary proof, Binary binding) >>= boolResult
+
+cancelClosureRequest :: Connection -> LifecycleToken -> StepupProof -> BrowserBinding -> IO Bool
+cancelClosureRequest connection (LifecycleToken token) (StepupProof proof) (BrowserBinding binding) =
+  inEntryTransaction connection $ query connection "SELECT genesis.prod_cancel_closure_request(?,?,?)" (Binary token, Binary proof, Binary binding) >>= boolResult

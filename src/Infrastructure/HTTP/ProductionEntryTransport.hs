@@ -233,7 +233,7 @@ grantResponse grant =
         "expiresAt" JSON..= formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%S%3QZ" (grantExpiresAt grant)
       ]
 
-data LifecycleRoute = StepupIssue | StepupCredential | StepupComplete | AddIssue | AddComplete | Remove | Revoke | RevokeOther
+data LifecycleRoute = StepupIssue | StepupCredential | StepupComplete | AddIssue | AddComplete | Remove | Revoke | RevokeOther | SubmitClosure | CancelClosureRequest
 
 data LifecycleCommand
   = IssueStepup BrowserBinding LifecycleAction
@@ -244,6 +244,8 @@ data LifecycleCommand
   | ApplyRemoval BrowserBinding StepupProof EntryCredentialId
   | ApplyRevokeAll BrowserBinding StepupProof
   | ApplyRevokeOther BrowserBinding StepupProof SessionReference
+  | ApplyClosure BrowserBinding StepupProof
+  | ApplyCancelClosure BrowserBinding StepupProof
 
 lifecycleRoute :: B.ByteString -> Maybe LifecycleRoute
 lifecycleRoute path = case path of
@@ -255,6 +257,8 @@ lifecycleRoute path = case path of
   "/internal/v1/prod-entry/remove" -> Just Remove
   "/internal/v1/prod-entry/revoke-all" -> Just Revoke
   "/internal/v1/prod-entry/revoke-session" -> Just RevokeOther
+  "/internal/v1/prod-entry/closure/request" -> Just SubmitClosure
+  "/internal/v1/prod-entry/closure/cancel" -> Just CancelClosureRequest
   _ -> Nothing
 
 parseLifecycleAction :: [JSON.Key] -> Object -> Parser LifecycleAction
@@ -270,6 +274,8 @@ parseLifecycleAction common fields = do
       case (action, target) of
         ("add-credential", Nothing) -> pure AddCredential
         ("revoke-all", Nothing) -> pure RevokeAll
+        ("request-closure", Nothing) -> pure RequestClosure
+        ("cancel-closure", Nothing) -> pure CancelClosure
         ("remove-credential", Just credential) ->
           maybe (fail "invalid target") (pure . RemoveCredential) (mkEntryCredentialId credential)
         _ -> fail "invalid action target"
@@ -299,6 +305,13 @@ parseLifecycleCommand selected = JSON.withObject "ProductionLifecycleCommand" $ 
     RevokeOther -> do
       expectKeys ["binding", "proof", "targetSessionId"] fields
       ApplyRevokeOther binding <$> validated mkStepupProof fields "proof" <*> validated mkSessionReference fields "targetSessionId"
+    SubmitClosure -> do
+      expectKeys ["binding", "proof", "confirmed"] fields
+      confirmed <- fields JSON..: "confirmed"
+      if confirmed then ApplyClosure binding <$> validated mkStepupProof fields "proof" else fail "explicit confirmation required"
+    CancelClosureRequest -> do
+      expectKeys ["binding", "proof"] fields
+      ApplyCancelClosure binding <$> validated mkStepupProof fields "proof"
 
 lifecycleApplication :: Maybe EntryRateKey -> EntryKeyRing -> ConnectionUse -> Application
 lifecycleApplication rate ring access request respond = withRequestId route >>= respond . closeRejectedBody request
@@ -346,6 +359,12 @@ executeLifecycle requestId command token connection = case command of
     maybe denied revokedResponse <$> revokeAllSessions connection token proof binding
   ApplyRevokeOther binding proof reference ->
     maybe denied revokedResponse <$> revokeOtherSession connection token proof binding reference
+  ApplyClosure binding proof -> do
+    accepted <- submitClosureRequest connection token proof binding
+    pure (if accepted then emptyResponse status204 else denied)
+  ApplyCancelClosure binding proof -> do
+    accepted <- cancelClosureRequest connection token proof binding
+    pure (if accepted then emptyResponse status204 else denied)
   where
     denied = unauthenticated requestId
     revokedResponse count = jsonResponse status200 (JSON.object ["revokedSessions" JSON..= count])
@@ -362,7 +381,7 @@ stepupResponse grant =
     )
 
 isOwnList :: Request -> Bool
-isOwnList request = rawPathInfo request `elem` ["/internal/v1/prod-entry/credentials", "/internal/v1/prod-entry/sessions"]
+isOwnList request = rawPathInfo request `elem` ["/internal/v1/prod-entry/credentials", "/internal/v1/prod-entry/sessions", "/internal/v1/prod-entry/closure"]
 
 ownListApplication :: Maybe EntryRateKey -> EntryKeyRing -> ConnectionUse -> Application
 ownListApplication rate ring access request respond = withRequestId route >>= respond . closeRejectedBody request
@@ -381,10 +400,15 @@ ownListApplication rate ring access request respond = withRequestId route >>= re
                   withEntryBudget rate requestId connection (Just token) Nothing Nothing Nothing $
                     if rawPathInfo request == "/internal/v1/prod-entry/sessions"
                       then maybe (unauthenticated requestId) sessionsResponse <$> listActiveSessions connection token
-                      else maybe (unauthenticated requestId) listResponse <$> listActiveCredentials connection token
+                      else
+                        if rawPathInfo request == "/internal/v1/prod-entry/closure"
+                          then maybe (unauthenticated requestId) closureResponse <$> closureStatus connection token
+                          else maybe (unauthenticated requestId) listResponse <$> listActiveCredentials connection token
             pure $ case result of
               PoolUsed response -> response
               _ -> temporaryFailure requestId
+    closureResponse (state, requested, cancelled) =
+      jsonResponse status200 (JSON.object ["status" JSON..= state, "accountRemainsActive" JSON..= True, "requestedAt" JSON..= fmap (formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%S%3QZ") requested, "cancelledAt" JSON..= fmap (formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%S%3QZ") cancelled])
     listResponse rows =
       jsonResponse
         status200
@@ -463,5 +487,7 @@ applyLifecycleBudget rate requestId command token connection =
         ApplyRemoval b _ c -> (b, Just c)
         ApplyRevokeAll b _ -> (b, Nothing)
         ApplyRevokeOther b _ _ -> (b, Nothing)
+        ApplyClosure b _ -> (b, Nothing)
+        ApplyCancelClosure b _ -> (b, Nothing)
    in withEntryBudget rate requestId connection (Just token) (Just binding) credential Nothing $
         executeLifecycle requestId command token connection

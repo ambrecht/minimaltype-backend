@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "de78e04c0e44c497bce2a6dbdc85d80e98b13d81",
-  "commitMeaning": "Latest exact coherent private stage runtime with full account archive and own-session management; five actual backend CI GREEN; next rate candidate local tested, remote gates pending.",
+  "commit": "06b987464340532c00086f02dbc242fee3ab7cea",
+  "commitMeaning": "Latest exact backend private stage with full account archive, own session management, separate dispatch/preverification budgets; five actual CI jobs GREEN. Request-only account closure tested locally; new CI and latest integrated whole-web browser package remain pending. No production acceptance.",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -696,6 +696,24 @@
       "date": "2027-01-01",
       "commit": "8d5861da298f8c522eeddf104ebc009f26483518",
       "result": "Actual private stage187+/572− (global600, binding24, credential48, exact owner100, onboarding grant24, separate HMAC keys and ≤2400 rows, generic429, independent committed DB and retained originals), full local4cf561b native52/0 and28/0. Remote target/package/browser429 and network/BFF failed verification acceptance separate."
+    },
+    {
+      "status": "PASS",
+      "scope": "exact preverification private backend RC package, not complete production gate",
+      "date": "2027-01-01",
+      "commit": "06b987464340532c00086f02dbc242fee3ab7cea",
+      "environment": "Actual native and locked GHC9.10.3 PostgreSQL17.12 lab + Docker stage + Alpha + adapter",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53145241084",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53145241079/artifacts/18404716975",
+      "result": "All five CI jobs SUCCESS, Docker package SHA256 06daad86f192cc61e289c73d75e979045d68a47ef4a94a75e488522f52b866dd (47450004 bytes), no deployment; preverification/dispatch separate quotas and full native rollback/restore."
+    },
+    {
+      "status": "PASS",
+      "scope": "local request-only closure private stage; actual trusted-result HTTP, no browser/host/purge claim",
+      "date": "2027-01-01",
+      "commit": "9caf58bde63e6107aef51f1ec901215dda0f8bbb",
+      "environment": "Cloud disposable PostgreSQL17.12 SCRAM and actual integrated native Haskell runtime",
+      "result": "511 positive/600 negative, 2 owners/6 committed sessions, one canceled durable request, exact proof consumption/replay/foreign/stale denial, active accounts and originals/state/receipt/change unchanged; full native/format/static/schema/MVP exit0 with 893 paced exact independent writes, >50k original and full account archive, restore and Alpha regression."
     }
   ],
   "blockers": [

@@ -49,7 +49,7 @@ def main():
     require(len(fixture["fixtures"]) == 2 and len({f["ownerId"] for f in fixture["fixtures"]}) == 2)
 
     import jsonschema
-    lifecycle_schema=json.loads((pathlib.Path(fixture["contractPath"]).parent/"internal-production-lifecycle-v2.schema.json").read_text())
+    lifecycle_schema=json.loads((pathlib.Path(fixture["contractPath"]).parent/("internal-production-lifecycle-v3.schema.json" if "--closure" in sys.argv[1:] else "internal-production-lifecycle-v2.schema.json")).read_text())
     jsonschema.Draft202012Validator.check_schema(lifecycle_schema)
     lifecycle_validator=jsonschema.Draft202012Validator(lifecycle_schema)
     positives = 0
@@ -435,6 +435,53 @@ def main():
         list_credentials(None,401)
         list_credentials(current,400,path="/internal/v1/prod-entry/credentials?owner=foreign")
         request("/stepup/challenge",{"binding":encoded(os.urandom(32)),"action":"add-credential","targetCredentialId":None},401)
+        if "--closure" in sys.argv[1:]:
+            def closure_status(token,expected=200,path="/internal/v1/prod-entry/closure"):
+                nonlocal positives,negatives
+                headers={"Host":fixture["entryHost"],"X-MinimalType-Production-Entry-Key-Id":fixture["entryKeyId"],"X-MinimalType-Production-Entry-Key":fixture["entryKey"]}
+                if token: headers["Authorization"]="Bearer "+token
+                with contextlib.closing(http.client.HTTPConnection("127.0.0.1",entry.port,timeout=7)) as connection:
+                    connection.request("GET",path,headers=headers)
+                    response=connection.getresponse(); value=json.loads(response.read())
+                    require(response.status==expected and response.getheader("Cache-Control")=="no-store")
+                if expected==200:
+                    positives+=1
+                    lifecycle_validator.evolve(schema=lifecycle_schema["$defs"]["ClosureStatus"]).validate(value)
+                    return value
+                negatives+=1
+            require(closure_status(current)["status"]=="none" and closure_status(other)["status"]=="none")
+            closure_status(None,401)
+            closure_status(current,400,path="/internal/v1/prod-entry/closure?owner=foreign")
+            cb,cp=prepare("request-closure",None,original_key,current)
+            closure={"binding":cb,"proof":cp,"confirmed":True}
+            request("/closure/request",{**closure,"confirmed":False},400,token=current)
+            request("/closure/request",{**closure,"ownerId":owners[1]},400,token=current)
+            request("/closure/request",closure,401,token=other)
+            request("/closure/cancel",{"binding":cb,"proof":cp},401,token=current)
+            request("/closure/request",closure,204,token=current)
+            pending=closure_status(current)
+            require(pending["status"]=="pending" and closure_status(other)["status"]=="none")
+            request("/closure/request",closure,401,token=current)
+            archive_request("GET","/api/v1/sessions/"+originals[0]["sessionId"],owner,current)
+            archive_request("GET","/api/v1/sessions/"+originals[1]["sessionId"],owners[1],other)
+            require(list_credentials(current)=={original_key:True})
+            db,dp=prepare("request-closure",None,original_key,current)
+            duplicate={"binding":db,"proof":dp,"confirmed":True}
+            request("/closure/request",duplicate,401,token=current)
+            require(closure_status(current)==pending)
+            xb,xp=prepare("cancel-closure",None,original_key,current)
+            cancel={"binding":xb,"proof":xp}
+            request("/closure/cancel",cancel,401,token=other)
+            request("/closure/request",{**cancel,"confirmed":True},401,token=current)
+            request("/closure/cancel",cancel,204,token=current)
+            cancelled=closure_status(current)
+            require(cancelled["status"]=="cancelled" and cancelled["requestedAt"]==pending["requestedAt"])
+            request("/closure/cancel",cancel,401,token=current)
+            request("/closure/request",duplicate,401,token=current)
+            require(closure_status(current)==cancelled and closure_status(other)["status"]=="none")
+            archive_request("GET","/api/v1/sessions/"+originals[0]["sessionId"],owner,current)
+            archive_request("GET","/api/v1/sessions/"+originals[1]["sessionId"],owners[1],other)
+            require(list_sessions(current)=={current_ref:own[current_ref]} and list_sessions(other)==foreign)
         binding,proof=prepare("add-credential",None,original_key,current)
         add={"binding":binding,"proof":proof}
         started=request("/add/challenge",add,201,token=current)
@@ -567,7 +614,7 @@ def main():
         require(request("/verify-budget",{"binding":encoded(os.urandom(32)),"credentialId":encoded(os.urandom(32))},429)["error"]=="rate_limited")
         rejected_lookup(encoded(os.urandom(32)),encoded(os.urandom(32)),429)
         archive_request("GET","/api/v1/sessions/"+originals[1]["sessionId"],owners[1],live)
-    kind="production-preverify-smoke" if "--preverify" in sys.argv[1:] else "production-rate-smoke" if "--rate" in sys.argv[1:] else "production-session-management-smoke" if len(bearers)==6 else "production-lifecycle-smoke" if len(bearers)==5 else "production-transport-smoke"
+    kind="production-closure-preverify-smoke" if "--closure" in sys.argv[1:] and "--preverify" in sys.argv[1:] else "production-closure-smoke" if "--closure" in sys.argv[1:] else "production-preverify-smoke" if "--preverify" in sys.argv[1:] else "production-rate-smoke" if "--rate" in sys.argv[1:] else "production-session-management-smoke" if len(bearers)==6 else "production-lifecycle-smoke" if len(bearers)==5 else "production-transport-smoke"
     report = {"kind":kind,"registeredOwners":2,"committedGrants":len(bearers),"positiveChecks":positives,"negativeChecks":negatives,"bearers":bearers,"revokedBearers":revoked,"originals":originals}
     require(private_read(report_path) == b"")
     fd = os.open(report_path, os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW)

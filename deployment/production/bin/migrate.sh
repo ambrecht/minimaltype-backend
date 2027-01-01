@@ -11,7 +11,7 @@ while read -r digest filename; do
     [[ $digest =~ ^[0-9a-f]{64}$ && $filename =~ ^[0-9]{3}_[a-z0-9_.]+\.sql$ &&
        ${filename:0:3} == "$(printf '%03d' "$migration_count")" ]] || exit 1
 done < manifest.sha256
-(( migration_count >= 25 )) || { echo 'Production entry migration absent.' >&2; exit 1; }
+(( migration_count >= 26 )) || { echo 'Production entry migration absent.' >&2; exit 1; }
 export STAGE_APP_PASSWORD STAGE_BEARER_PASSWORD STAGE_ENTRY_PASSWORD
 STAGE_APP_PASSWORD=$(read_secret prod_app.password)
 STAGE_BEARER_PASSWORD=$(read_secret prod_bearer.password)

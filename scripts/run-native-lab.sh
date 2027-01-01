@@ -398,7 +398,7 @@ apply_lab_migration mt_genesis_lab 020_production_entry_capability.sql
 }
 echo 'PASS nonempty production entry capability upgrade preserves old Alpha/ordinary state'
 apply_lab_migration mt_genesis_lab 020_production_entry_capability.sql
-for capability in 021_production_lifecycle_capability.sql 022_production_credential_list.sql 023_production_session_management.sql 024_production_entry_rate.sql 025_production_preverify_budget.sql; do
+for capability in 021_production_lifecycle_capability.sql 022_production_credential_list.sql 023_production_session_management.sql 024_production_entry_rate.sql 025_production_preverify_budget.sql 026_production_closure_request.sql; do
     apply_lab_migration mt_genesis_lab "$capability"
     [[ "$(fingerprint_previous_identity)" == "$previous_identity_before" ]] || {
         echo 'Production lifecycle/list capability changed retained prior state.' >&2; exit 1;

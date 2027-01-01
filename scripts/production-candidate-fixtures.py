@@ -129,7 +129,7 @@ def report_sql(root):
         require(isinstance(proof,dict) and set(proof)=={"minuteBucket","failedChallengeSha256"})
         require(type(proof["minuteBucket"]) is int and 0<proof["minuteBucket"]<1000000000)
         require(isinstance(proof["failedChallengeSha256"],str) and re.fullmatch(r"[a-f0-9]{64}",proof["failedChallengeSha256"]))
-    require(report["kind"] in ("production-transport-smoke", "production-rate-smoke", "production-preverify-smoke", "production-session-management-smoke", "production-candidate-session-management-virtual", "production-candidate-session-preverify-virtual", "production-lifecycle-smoke", "production-candidate-lifecycle-virtual", "production-candidate-virtual", "production-webauthn-virtual", "webauthn-virtual"))
+    require(report["kind"] in ("production-transport-smoke", "production-rate-smoke", "production-preverify-smoke", "production-closure-smoke", "production-closure-preverify-smoke", "production-session-management-smoke", "production-candidate-session-management-virtual", "production-candidate-session-preverify-virtual", "production-lifecycle-smoke", "production-candidate-lifecycle-virtual", "production-candidate-virtual", "production-webauthn-virtual", "webauthn-virtual"))
     for name in ("registeredOwners", "committedGrants", "positiveChecks", "negativeChecks"):
         require(type(report[name]) is int and 0 <= report[name] <= 10000)
     require(report["registeredOwners"] == 2 and 4 <= report["committedGrants"] <= 50)
@@ -159,13 +159,15 @@ def report_sql(root):
     values = ",".join(f"('{owner}'::uuid,decode('{digest}','hex'))" for owner,digest in evidence)
     fixtures = json.loads(private_read(root, "fixtures.json"))
     owner_list = ",".join("'" + owner + "'::uuid" for owner in OWNERS)
-    preverify_management = report["kind"] == "production-preverify-smoke"
+    closure_management = report["kind"] in ("production-closure-smoke","production-closure-preverify-smoke")
+    preverify_management = report["kind"] in ("production-preverify-smoke","production-closure-preverify-smoke")
     rate_management = preverify_management or report["kind"] == "production-rate-smoke"
-    session_management = rate_management or preverify_virtual or report["kind"] in ("production-session-management-smoke", "production-candidate-session-management-virtual")
+    session_management = closure_management or rate_management or preverify_virtual or report["kind"] in ("production-session-management-smoke", "production-candidate-session-management-virtual")
     lifecycle = session_management or report["kind"] in ("production-lifecycle-smoke", "production-candidate-lifecycle-virtual")
     expected = report["registeredOwners"]
     credential_total = 3 if lifecycle else expected
-    stepup_success = 5 if session_management else 4 if lifecycle else 0
+    stepup_success = 8 if closure_management else 5 if session_management else 4 if lifecycle else 0
+    stepup_consumed = 6 if closure_management else stepup_success-1
     add_success = 1 if lifecycle else 0
     count = report["committedGrants"]
     admin = f"""DO $$ BEGIN
@@ -213,7 +215,7 @@ THEN RAISE EXCEPTION 'synthetic verifier per-owner committed-state mismatch'; EN
         OR (SELECT count(*) FROM genesis.prod_credentials WHERE owner_id='{OWNERS[0]}' AND revoked_at IS NULL)<>1
         OR (SELECT count(*) FROM genesis.prod_credentials WHERE owner_id='{OWNERS[1]}' AND revoked_at IS NULL)<>1
         OR (SELECT count(*) FROM genesis.prod_stepup_grants)<>{stepup_success}
-        OR (SELECT count(*) FROM genesis.prod_stepup_grants WHERE consumed_at IS NOT NULL)<>{stepup_success-1}
+        OR (SELECT count(*) FROM genesis.prod_stepup_grants WHERE consumed_at IS NOT NULL)<>{stepup_consumed}
         OR (SELECT count(*) FROM genesis.prod_add_intents)<>1
         THEN RAISE EXCEPTION 'synthetic lifecycle proof, credential and consumption mismatch'; END IF;
 """
@@ -227,6 +229,22 @@ THEN RAISE EXCEPTION 'synthetic verifier per-owner committed-state mismatch'; EN
  WHERE i.action='revoke-session' AND g.consumed_at IS NOT NULL
  AND m.token_hash<>i.session_token_hash AND a.revoked_at IS NOT NULL)<>1
  THEN RAISE EXCEPTION 'synthetic exact target session proof mismatch'; END IF;
+"""
+    if closure_management:
+        admin += f"""IF (SELECT count(*) FROM genesis.prod_closure_requests)<>1
+ OR EXISTS(SELECT 1 FROM genesis.accounts WHERE state<>'active')
+ OR NOT EXISTS(SELECT 1 FROM genesis.prod_closure_requests WHERE owner_id='{OWNERS[0]}' AND cancelled_at>=requested_at)
+ OR (SELECT count(*) FROM genesis.prod_stepup_intents i JOIN genesis.prod_stepup_grants g USING(challenge_hash,owner_id,session_token_hash)
+      WHERE i.owner_id='{OWNERS[0]}' AND i.action='request-closure' AND g.consumed_at IS NOT NULL)<>1
+ OR (SELECT count(*) FROM genesis.prod_stepup_intents i JOIN genesis.prod_stepup_grants g USING(challenge_hash,owner_id,session_token_hash)
+      WHERE i.owner_id='{OWNERS[0]}' AND i.action='request-closure' AND g.consumed_at IS NULL)<>1
+ OR (SELECT count(*) FROM genesis.prod_stepup_intents i JOIN genesis.prod_stepup_grants g USING(challenge_hash,owner_id,session_token_hash)
+      WHERE i.owner_id='{OWNERS[0]}' AND i.action='cancel-closure' AND g.consumed_at IS NOT NULL)<>1
+ OR has_column_privilege('prod_stage_entry','genesis.prod_closure_requests','owner_id','SELECT')
+ OR has_function_privilege('prod_stage_entry','genesis.prod_apply_closure_request(bytea,bytea,bytea,text)','EXECUTE')
+ OR has_function_privilege('prod_stage_app','genesis.prod_submit_closure_request(bytea,bytea,bytea)','EXECUTE')
+ OR has_function_privilege('prod_stage_bearer','genesis.prod_cancel_closure_request(bytea,bytea,bytea)','EXECUTE')
+ THEN RAISE EXCEPTION 'synthetic exact request-only closure state or role mismatch'; END IF;
 """
     if rate_management:
         admin += """IF (SELECT attempts FROM genesis.prod_entry_rate_window WHERE lane='dispatch')<>600

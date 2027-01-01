@@ -655,3 +655,36 @@ actual genuine BFF bad-signature then intended valid login not yet run.
 No whole-run count across window rollover, no physical proof.
 Preserve separate narrow c863 package owner correction; final combined
 stage and remote full CI required. No competing push or live deployment.
+
+### Request-only account closure candidate (not deletion)
+
+Additive migration026, private stage status/request/cancel using existing
+action-bound recent-UV evidence and exact production bearer. Current owner
+lock, separate proof purpose, browser binding, explicit confirmation,
+one latest durable request/cancel state; no change to accounts.state,
+credentials/sessions, archive data or authority. See
+[request-only contract and unresolved quarantine policy](../../contracts/docs/internal-production-closure-request-v3.md).
+Exact local9caf58bde63e6107aef51f1ec901215dda0f8bbb actual stage exit0:
+511 positive/600 negative, two owners/six committed sessions. Current
+status none→pending→cancelled, explicit confirmation, duplicate fresh
+proof and replay/cross-owner/action substitution/stale pre-cancel proof
+denial, other live owner and own credential/session/independent reads
+unchanged. Independent database exact one canceled request, request/cancel
+each consumed, duplicate unconsumed, both accounts active, exact retained
+originals/state/receipts/changes, no raw/foreign role capability, prior
+dispatch/preverify quotas, actual bearer outage/ready recovery and clean
+teardown. Peer independent no material blocker. Full pinned local
+format/source/native/restore/schema/MVP exit0, 52/0 and all typed suites,
+26 migrations repeated/nonempty/restore/Alpha, paced2720/893 exact durable
+writes, no extra rows/role backends, 100 foreign/200 live donor reads,
+50,106 frozen +50,107 fresh byte-exact >50k originals, full account
+archive prep7504ms/verify1854ms with exact category/hash and fresh revoke
+denial. New candidate remote CI and browser UX pending. No public activation.
+
+Prior exact06b987464340532c00086f02dbc242fee3ab7cea all five fresh CI
+success: native164571869416, target164571869284, adapter164571869003
+(run53145241084), Alpha164571869438 (53145241236), stage164571868904
+(53145241079), tested Docker artifact18404716975, 47,450,004 bytes,
+SHA256 06daad86f192cc61e289c73d75e979045d68a47ef4a94a75e488522f52b866dd.
+Exact backend pin preserved for separate frontend browser/package work.
+No change to the launch gate or owner/host policy.

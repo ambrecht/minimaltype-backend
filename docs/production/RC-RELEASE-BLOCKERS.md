@@ -122,3 +122,41 @@ contract and user download/recovery actually work.
   production rate limits or user SLA. Real host read-only inspection, approved
   private stage and isolated fault/soak, rollback compatibility. No cost,
   live/public deployment or real data changes without owner approval.
+
+## Exact latest release evidence and owner decisions (2027-01-01)
+
+- Backend **06b987464340532c00086f02dbc242fee3ab7cea** all five actual CI
+  green; [native/target/adapter](https://github.com/ambrecht/minimaltype-backend/actions/runs/53145241084),
+  [Docker stage and independent encrypted restore](https://github.com/ambrecht/minimaltype-backend/actions/runs/53145241079),
+  tested artifact18404716975; separate bounded dispatch and preverification
+  budgets. Artifact expires 2027-01-08. Earlier exact optimized whole-web
+  frontend55b9/backend91017 verified actual Chromium/Nginx trusted TLS/Next/
+  Haskell/PG, ordinary22+/14−, credential+original exit24+/15−. Latest
+  full account/session/bad-signature preverification actual integrated
+  frontend pin is 06b987; exact whole-web acceptance still underway.
+- Request-only account closure tested local9caf58b (511+/600−, full native
+  exit0). The request remains cancellable under active account and genuine
+  recent UV. It does **not** disable account, revoke access, delete user
+  data, or satisfy deletion/retention. No browser/public activation.
+- **Approval and access needed:** exact authorized server session/host,
+  private trusted TLS domain/ingress and isolated stage budget; no public
+  deployment or existing live-volume change. Read-only inspection then
+  owner authorization of named private stage. Run exact tested package pair
+  with real physical owner devices and independent second passkey, verify
+  local texts/receipt/download, real alert collection and owner-held offsite
+  encrypted restore with measured RPO/RTO and rollback. Existing synthetic
+  proofs are not these physical/operational gates.
+- **Owner policy decisions:** second passkey-only or reviewed pre-enrolled
+  high-entropy offline recovery authority; no email/support reset or
+  permissive fallback. Request-only closure can remain pending indefinitely.
+  For actual reversible account quarantine, choose independently verified
+  cancellation-only passkey lane (recommended) vs irreversible-to-user
+  quarantine with explicitly approved recovery. Global deleting disables
+  all namespaces, so no transparent same-owner legacy/Alpha shutdown.
+  Approve real retention/backup/tombstone/purge policy separately. No data
+  destruction or legal deadlines invented.
+- Before a public release, actual reviewed ingress/source admission,
+  BFF proof-budget integration, physical auth/recovery, complete approved
+  export scope, monitoring/DR/host/soak and release authorization remain
+  mandatory. Isolated 2720-start tests are not a 24h soak, production
+  capacity or SLA. No public signup, payment, deletion or LIVE enabled.
