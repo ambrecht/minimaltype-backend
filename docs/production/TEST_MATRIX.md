@@ -28,3 +28,7 @@ Historical exact alpha/lab CI: [52806802749](https://github.com/ambrecht/minimal
 | LIFE-12/BILL-17/SEARCH-18/LIVE-19/OBS-15/SEC-13 | scoped capabilities, export after expiry, projection job tests, health/readiness, transport/strict JSON/protocol tests. | full synthetic lifecycle/tombstones, mock signed idempotent billing, new bounded worker/search and independent consented LIVE ownership tests, privacy-safe alert drill, scans/SBOM/provenance and isolated ASVS/protocol matrix. |
 
 Future results append commit + date + command + environment + actual outcome and reproducible run/artifact. Never weaken a test to get green. No live security/load/destructive operations. No actual user manuscript.
+
+### TENANT-03 candidate (planned execution on next exact commit)
+
+Existing native and target suites now call `run_tenant_matrix` in `test/identity_http.py` with the actual isolated private HTTP binary. Requires 100 distinct ordinary synthetic owners, 398 exact originals/receipts, 1,200 negative scope/conflict probes, role denials, transaction owner reset and actual receipt rollback. Positive per-owner original, receipt, delta, snapshot/export integrity and independent DB manifests/counters must match. This does not substitute for production hosted auth, pooled concurrency, search/lifecycle/live endpoints or 100 simultaneous-user capacity. Status NOT TESTED until exact CI log confirms.

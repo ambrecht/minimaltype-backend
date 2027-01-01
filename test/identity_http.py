@@ -18,6 +18,7 @@ from sync_http import run_sync
 from snapshot_http import run_snapshot
 from browser_integration import run_browser_integration
 from wire_contract import probe_planned_routes, finish_audit
+from tenant_matrix import run_tenant_matrix
 
 BACKEND_PORT = int(sys.argv[1])
 MAILBOX = pathlib.Path(sys.argv[2])
@@ -352,6 +353,7 @@ def run():
                                              "X-Expected-Account": second_grant["accountId"]})[0] == 204,
             "second account unexpectedly revoked")
     print("PASS generic throttling and individually revoked independent bearer sessions")
+    run_tenant_matrix(BACKEND_PORT)
     finish_audit()
 
 
