@@ -2,7 +2,24 @@
 
 -- Bounded measured workload on the exact disabled archive WAI composition.
 -- All tenants/bytes/roles are marked disposable fixtures, never a shared host.
-module ProductionArchiveLoadSpec (productionArchiveLoadSpec, productionArchiveComparisonSpec) where
+module ProductionArchiveLoadSpec
+  ( productionArchiveLoadSpec,
+    productionArchiveComparisonSpec,
+    composition,
+    roleCounts,
+    within,
+    waitFor,
+    emit,
+    WireStats (..),
+    emptyWire,
+    observeWire,
+    wireIdle,
+    ResourcePeak (..),
+    withResourceSamples,
+    emitEnvironment,
+    workloadRowCounts,
+  )
+where
 
 import Control.Concurrent (getNumCapabilities, threadDelay)
 import Control.Concurrent.Async (link, wait, withAsync)

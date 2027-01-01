@@ -19,6 +19,7 @@ import Modules.Identity.Context
 import Modules.Writing.Domain
 import ProductionArchiveHttpSpec (productionArchiveHttpSpec)
 import ProductionArchiveLoadSpec (productionArchiveComparisonSpec, productionArchiveLoadSpec)
+import ProductionArchivePacedSpec (productionArchivePacedSpec)
 import ProductionEntryHttpSpec (productionEntryHttpSpec)
 import ProductionEntrySpec (productionEntrySpec)
 import ProductionLabHarness
@@ -163,3 +164,4 @@ main = hspec $ describe "isolated typed namespace and owner transaction capabili
   productionArchiveHttpSpec
   productionArchiveLoadSpec
   productionArchiveComparisonSpec
+  productionArchivePacedSpec

@@ -15,6 +15,7 @@ module Infrastructure.DB.RoleComposition
     tryLaneWork,
     tryBearerWorkWaiting,
     bearerWaitStats,
+    bearerWaitAgeStats,
     lanePoolState,
     ReadinessPolicy,
     mkReadinessPolicy,
@@ -125,6 +126,10 @@ tryBearerWorkWaiting pools policy = case laneRuntime pools BearerLane of
 bearerWaitStats :: RolePools -> IO PoolWaitStats
 bearerWaitStats pools = case laneRuntime pools BearerLane of
   LaneRuntime pool _ -> poolWaitStats pool
+
+bearerWaitAgeStats :: RolePools -> IO PoolWaitAgeStats
+bearerWaitAgeStats pools = case laneRuntime pools BearerLane of
+  LaneRuntime pool _ -> poolWaitAgeStats pool
 
 lanePoolState :: RolePools -> RoleLane -> IO PoolState
 lanePoolState pools lane = case laneRuntime pools lane of

@@ -316,3 +316,15 @@ Base 3e095c9faab079a9aa306df47d6575e2bcb55884, final source/test/CI patch SHA256
 | Repeated same-data read/account comparison | PASS | Pinned local 24 phases/760 primary each, fail-fast33/727 (110 outer+617 Bearer Busy); FIFO51/709 (709 outer,21 enqueued/granted), residual0 and no transport/other, serial recoveries727/709 first-success. Both variants 100 foreign+200 live donors, ten exact unchanged tables and zero role backends. [Actual per-phase data and limits](ADR-004-BOUNDED-BEARER-FIFO.md). |
 | Exact remote regressions | PARTIAL | Full candidate25/0+52/0+400/schema9/ordinary/prod100/20repeat/35 restored/hosted/MVP exit0; wait policy compile-negative separately, exact clean repeat/four CI pending. |
 | Production SLO/capacity and sustained open-loop mixed traffic | NOT TESTED | Prior burst mainly moves refusal from bearer to outer cap; no production recommendation. Next independent arrivals/logical deadlines and separate no-retry/jittered arms. |
+
+028 exact a7beb55 full clean local/native/target/adapter/package PASS, both actual25/0 and all ten unchanged fingerprints/no role backends. All three exact environments independently measured, full redacted phase files in [ADR-004](ADR-004-BOUNDED-BEARER-FIFO.md). No production throughput/wait acceptance.
+
+### 029 independently paced mixed synthetic traffic
+
+| Evidence | Status | Scope |
+|---|---|---|
+| Absolute independent arrival schedule, nonblocking worker limit and logical deadline accounting | PASS | Deterministic no-network pre-start/post-connect no-send, separate terminal/response/drop accounting; actual 2720 planned/launched/logical sends,2762 actual sent attempts, zero driver drops/late/no-send/transport/other. Four arms at 5/20/60 logical/s 8s with caps unchanged. |
+| Actual first vs within-deadline logical success, explicit bounded retry and queue age | PASS | Hardened at60 468/468,462/462,458/478,467/480 respective fast/FIFO no-retry and jitter; 42 extra total explicit retries, no hidden replay. Exact per-op N, planned/attempt response/decision latency, queue age and role attribution plus readiness/RSS/PIDs. [ADR-005](ADR-005-PACED-MIXED-WORKLOAD.md). |
+| Independent durable archive integrity/readback | PASS | 912 send-attempted writes,899 durable exact originals/state/receipt/change,899 separate HTTP exact readbacks,0 unacknowledged and13 non-durable failures; exact per-owner contiguous commit sequence, retained hashes/foreign probe and role cleanup. |
+| Exact clean remote regression and all four CI | PARTIAL | Hardened full pinned candidate exit0,26/0+52/0+400/schema9/ordinary/prod100/20repeat/35 restored/hosted/MVP; exact remote pending. |
+| Host capacity/production SLO/24h soak | NOT TESTED | Finite paced lab ~96s plus drain/readback, state carry-over and measured environments. No live config change or policy activation. |

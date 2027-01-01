@@ -12,6 +12,8 @@ module Infrastructure.DB.RolePool
     PoolWaitPolicy,
     mkPoolWaitPolicy,
     PoolWaitStats (..),
+    PoolWaitAgeStats (..),
+    poolWaitAgeStats,
     poolWaitStats,
     waitingWork,
     ProbeResult (..),
@@ -70,6 +72,46 @@ data PoolWaitStats = PoolWaitStats
 emptyWaitStats :: PoolWaitStats
 emptyWaitStats = PoolWaitStats 0 0 0 0 0 0 0
 
+-- Aggregate, fixed-width monotonic elapsed admission-attempt-to-terminal
+-- histogram for enqueued tickets only; not a per-user trace. Buckets are
+-- inclusive upper bounds 1/5/10/25/50/100 ms and >100 ms.
+data PoolWaitAgeStats = PoolWaitAgeStats
+  { waitAgeSamples :: !Integer,
+    waitAgeTotalNanos :: !Integer,
+    waitAgeUpTo1ms :: !Integer,
+    waitAgeUpTo5ms :: !Integer,
+    waitAgeUpTo10ms :: !Integer,
+    waitAgeUpTo25ms :: !Integer,
+    waitAgeUpTo50ms :: !Integer,
+    waitAgeUpTo100ms :: !Integer,
+    waitAgeOver100ms :: !Integer
+  }
+  deriving (Eq, Show)
+
+emptyWaitAge :: PoolWaitAgeStats
+emptyWaitAge = PoolWaitAgeStats 0 0 0 0 0 0 0 0 0
+
+recordWaitAge :: TVar Lane -> Integer -> IO ()
+recordWaitAge lane begun = do
+  now <- toInteger <$> getMonotonicTimeNSec
+  recordWaitAgeAt lane begun now
+
+recordWaitAgeAt :: TVar Lane -> Integer -> Integer -> IO ()
+recordWaitAgeAt lane begun now = do
+  let age = max 0 (now - begun)
+  atomically $ modifyTVar' lane $ \state ->
+    let stats = waitingAge state
+        sampled = stats {waitAgeSamples = waitAgeSamples stats + 1, waitAgeTotalNanos = waitAgeTotalNanos stats + age}
+        bucketed
+          | age <= 1000000 = sampled {waitAgeUpTo1ms = waitAgeUpTo1ms stats + 1}
+          | age <= 5000000 = sampled {waitAgeUpTo5ms = waitAgeUpTo5ms stats + 1}
+          | age <= 10000000 = sampled {waitAgeUpTo10ms = waitAgeUpTo10ms stats + 1}
+          | age <= 25000000 = sampled {waitAgeUpTo25ms = waitAgeUpTo25ms stats + 1}
+          | age <= 50000000 = sampled {waitAgeUpTo50ms = waitAgeUpTo50ms stats + 1}
+          | age <= 100000000 = sampled {waitAgeUpTo100ms = waitAgeUpTo100ms stats + 1}
+          | otherwise = sampled {waitAgeOver100ms = waitAgeOver100ms stats + 1}
+     in state {waitingAge = bucketed}
+
 data ProbeResult = ProbeHealthy | ProbeUnhealthy | ProbeInFlight | ProbeClosed deriving (Eq, Show)
 
 data PoolState = PoolState
@@ -94,7 +136,8 @@ data Lane = Lane
     closed :: Bool,
     pendingTicket :: Maybe Integer,
     nextTicket :: !Integer,
-    waitingStats :: !PoolWaitStats
+    waitingStats :: !PoolWaitStats,
+    waitingAge :: !PoolWaitAgeStats
   }
 
 data RolePool = RolePool T.Text T.Text (IO Connection) (TVar Lane) (TVar Lane)
@@ -109,7 +152,7 @@ withRolePool :: PoolCapacity -> T.Text -> T.Text -> IO Connection -> (RolePool -
 withRolePool (PoolCapacity capacity) database role connector = bracket create drain
   where
     create = atomically $ RolePool database role connector <$> newTVar (emptyLane capacity) <*> newTVar (emptyLane 1)
-    emptyLane n = Lane (replicate n Nothing) 0 0 False Nothing 0 emptyWaitStats
+    emptyLane n = Lane (replicate n Nothing) 0 0 False Nothing 0 emptyWaitStats emptyWaitAge
 
     closeAdmission state =
       let stats = waitingStats state
@@ -144,6 +187,9 @@ tryPoolUse pool@(RolePool _ _ _ work _) = withLease pool work (atomically (check
 
 poolWaitStats :: RolePool -> IO PoolWaitStats
 poolWaitStats (RolePool _ _ _ work _) = waitingStats <$> readTVarIO work
+
+poolWaitAgeStats :: RolePool -> IO PoolWaitAgeStats
+poolWaitAgeStats (RolePool _ _ _ work _) = waitingAge <$> readTVarIO work
 
 waitingWork :: RolePool -> IO Int
 waitingWork (RolePool _ _ _ work _) = (\state -> if isJust (pendingTicket state) then 1 else 0) <$> readTVarIO work
@@ -252,12 +298,14 @@ checkoutWaiting (PoolWaitPolicy milliseconds) lane = do
             timer <- registerDelay (fromInteger (max 0 ((deadline - now + 999) `div` 1000)))
             atomically (awaitTicket lane ticket timer)
           )
-          `onException` atomically (removePending lane ticket (\stats -> stats {waitCancelled = waitCancelled stats + 1}))
+          `onException` (atomically (removePending lane ticket (\stats -> stats {waitCancelled = waitCancelled stats + 1})) >> recordWaitAge lane begun)
+      -- Exactly one aggregate terminal observation per accepted ticket.
       case result of
         PoolUsed cached -> do
           -- A delayed timer callback must not allow expired work. The slot
           -- is already owned; return it without opening or calling anything.
           now <- toInteger <$> getMonotonicTimeNSec
+          recordWaitAgeAt lane begun now
           if now >= deadline
             then do
               atomically $ modifyTVar' lane (\state -> let stats = waitingStats state in state {waitingStats = stats {waitExpired = waitExpired stats + 1}})
@@ -267,7 +315,7 @@ checkoutWaiting (PoolWaitPolicy milliseconds) lane = do
             else do
               atomically $ modifyTVar' lane (\state -> let stats = waitingStats state in state {waitingStats = stats {waitGranted = waitGranted stats + 1}})
               pure result
-        _ -> pure result
+        _ -> recordWaitAge lane begun >> pure result
 
 release :: TVar Lane -> Maybe Connection -> Bool -> IO Bool
 release lane cached reusable = do

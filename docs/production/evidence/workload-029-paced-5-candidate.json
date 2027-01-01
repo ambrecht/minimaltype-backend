@@ -1,0 +1,3095 @@
+{
+  "schemaVersion": 1,
+  "baseCommit": "a7beb55fb62e9d66959d6cadf60c864b51ac5689",
+  "candidateSourceFilesSha256": "f5a778337464d63ba3874741d7c0ecdba4c30d122b95f3e5c10670c95d5e2c6f",
+  "candidateSourceFilesSortedPathNulBytesNul": [
+    "minimaltype-backend.cabal",
+    "src/Infrastructure/DB/RoleComposition.hs",
+    "src/Infrastructure/DB/RolePool.hs",
+    "test/ProductionArchiveLoadSpec.hs",
+    "test/ProductionArchivePacedSpec.hs",
+    "test/ProductionContextLab.hs",
+    "test/RolePoolSpec.hs",
+    "test/prod-archive-paced.py"
+  ],
+  "evidenceScope": "actual pinned isolated hardened candidate; no production capacity/SLA/soak or exact remote acceptance",
+  "environment": {
+    "applicationBudgetLimit": 12,
+    "architecture": "x86_64",
+    "cgroupCpuMax": null,
+    "cgroupMemoryMax": null,
+    "cpuAffinity": "Cpus_allowed_list:\t0-8",
+    "cpuModel": "model name\t: AMD EPYC 7763 64-Core Processor",
+    "ghc": "ghc 9.6.6",
+    "labDbMaxConnections": "100",
+    "labSharedBuffers": "128MB",
+    "labWorkMem": "4MB",
+    "localReservedProbes": 3,
+    "localWork": [
+      2,
+      1,
+      1
+    ],
+    "memTotal": "MemTotal:       10206448 kB",
+    "operationsReserve": 3,
+    "os": "linux",
+    "postgresql": "17.12 (Debian 17.12-0+deb13u1)",
+    "responseAdmission": 2,
+    "rtsCapabilities": 1,
+    "sampleIntervalMs": 20,
+    "visibleProcessors": 9
+  },
+  "rate": 5,
+  "phases": [
+    {
+      "admissionRefused": 0,
+      "admitted": 40,
+      "archiveLeaseUsedBusyUnavailableClosedException": [
+        40,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bearerLeaseUsedBusyUnavailableClosedException": [
+        40,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bearerQueueAgeSamplesTotalNanosUpTo1_5_10_25_50_100_Over100ms": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bearerQueueEnqueuedGrantedFullExpiredCancelledClosedUnavailable": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "client": {
+        "actualDrainDurationMs": 8000.213,
+        "actualRatesPerSecond": {
+          "acknowledged": 5.0,
+          "attempts": 5.0,
+          "firstSuccess": 5.0,
+          "launched": 5.0,
+          "planned": 5.0,
+          "sentAttempts": 5.0,
+          "withinDeadline": 5.0
+        },
+        "actualSchedulerDurationMs": 7800.196,
+        "arm": 1,
+        "driverLateThresholdMs": 25.0,
+        "logicalDeadlineMs": 1000,
+        "maximumAttempts": 1,
+        "peakClientRequests": 1,
+        "peakDriverWorkers": 1,
+        "perOperation": {
+          "archive": {
+            "acknowledged": 14,
+            "attemptFullMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 14,
+                "p50": 13.517,
+                "p95": 43.443,
+                "p99": 43.443
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptOutcomes": {
+              "503": 0,
+              "deadline_before_send": 0,
+              "success": 14,
+              "transport_error": 0,
+              "unexpected_status": 0
+            },
+            "attemptResponseMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 14,
+                "p50": 13.367,
+                "p95": 43.171,
+                "p99": 43.171
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptedLogical": 14,
+            "attempts": 14,
+            "connectMs": {
+              "n": 14,
+              "p50": 0.136,
+              "p95": 1.313,
+              "p99": 1.313
+            },
+            "connectNoSendAttempts": 0,
+            "droppedLate": 0,
+            "droppedNoWorker": 0,
+            "expiredBeforeAttempt": 0,
+            "failedLogical": 0,
+            "firstSuccess": 14,
+            "firstWithinDeadline": 14,
+            "lateAcknowledged": 0,
+            "launchLagMs": {
+              "n": 14,
+              "p50": 0.131,
+              "p95": 0.315,
+              "p99": 0.315
+            },
+            "launched": 14,
+            "planned": 14,
+            "requestBodyBytes": 308948,
+            "responseBodyBytes": 5027,
+            "retries": 0,
+            "scheduledToAcknowledgedResponseMs": {
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 14,
+                "p50": 13.931,
+                "p95": 46.527,
+                "p99": 46.527
+              }
+            },
+            "scheduledToTerminalMs": {
+              "all": {
+                "n": 14,
+                "p50": 14.911,
+                "p95": 50.113,
+                "p99": 50.113
+              },
+              "driverDropped": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "failed": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "firstAttemptExpired": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 14,
+                "p50": 14.911,
+                "p95": 50.113,
+                "p99": 50.113
+              }
+            },
+            "sentAttempts": 14,
+            "sentLogical": 14,
+            "statusCounts": {
+              "201": 14
+            },
+            "withinDeadline": 14,
+            "workerLagMs": {
+              "n": 14,
+              "p50": 0.317,
+              "p95": 1.055,
+              "p99": 1.055
+            }
+          },
+          "read": {
+            "acknowledged": 13,
+            "attemptFullMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 13,
+                "p50": 10.754,
+                "p95": 17.006,
+                "p99": 17.006
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptOutcomes": {
+              "503": 0,
+              "deadline_before_send": 0,
+              "success": 13,
+              "transport_error": 0,
+              "unexpected_status": 0
+            },
+            "attemptResponseMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 13,
+                "p50": 10.593,
+                "p95": 16.871,
+                "p99": 16.871
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptedLogical": 13,
+            "attempts": 13,
+            "connectMs": {
+              "n": 13,
+              "p50": 0.132,
+              "p95": 0.528,
+              "p99": 0.528
+            },
+            "connectNoSendAttempts": 0,
+            "droppedLate": 0,
+            "droppedNoWorker": 0,
+            "expiredBeforeAttempt": 0,
+            "failedLogical": 0,
+            "firstSuccess": 13,
+            "firstWithinDeadline": 13,
+            "lateAcknowledged": 0,
+            "launchLagMs": {
+              "n": 13,
+              "p50": 0.119,
+              "p95": 0.47,
+              "p99": 0.47
+            },
+            "launched": 13,
+            "planned": 13,
+            "requestBodyBytes": 0,
+            "responseBodyBytes": 64722,
+            "retries": 0,
+            "scheduledToAcknowledgedResponseMs": {
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 13,
+                "p50": 11.108,
+                "p95": 17.351,
+                "p99": 17.351
+              }
+            },
+            "scheduledToTerminalMs": {
+              "all": {
+                "n": 13,
+                "p50": 12.043,
+                "p95": 18.57,
+                "p99": 18.57
+              },
+              "driverDropped": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "failed": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "firstAttemptExpired": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 13,
+                "p50": 12.043,
+                "p95": 18.57,
+                "p99": 18.57
+              }
+            },
+            "sentAttempts": 13,
+            "sentLogical": 13,
+            "statusCounts": {
+              "200": 13
+            },
+            "withinDeadline": 13,
+            "workerLagMs": {
+              "n": 13,
+              "p50": 0.289,
+              "p95": 1.034,
+              "p99": 1.034
+            }
+          },
+          "sync": {
+            "acknowledged": 13,
+            "attemptFullMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 13,
+                "p50": 10.119,
+                "p95": 16.065,
+                "p99": 16.065
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptOutcomes": {
+              "503": 0,
+              "deadline_before_send": 0,
+              "success": 13,
+              "transport_error": 0,
+              "unexpected_status": 0
+            },
+            "attemptResponseMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 13,
+                "p50": 9.975,
+                "p95": 14.946,
+                "p99": 14.946
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptedLogical": 13,
+            "attempts": 13,
+            "connectMs": {
+              "n": 13,
+              "p50": 0.133,
+              "p95": 0.872,
+              "p99": 0.872
+            },
+            "connectNoSendAttempts": 0,
+            "droppedLate": 0,
+            "droppedNoWorker": 0,
+            "expiredBeforeAttempt": 0,
+            "failedLogical": 0,
+            "firstSuccess": 13,
+            "firstWithinDeadline": 13,
+            "lateAcknowledged": 0,
+            "launchLagMs": {
+              "n": 13,
+              "p50": 0.133,
+              "p95": 0.632,
+              "p99": 0.632
+            },
+            "launched": 13,
+            "planned": 13,
+            "requestBodyBytes": 0,
+            "responseBodyBytes": 14251,
+            "retries": 0,
+            "scheduledToAcknowledgedResponseMs": {
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 13,
+                "p50": 10.439,
+                "p95": 19.095,
+                "p99": 19.095
+              }
+            },
+            "scheduledToTerminalMs": {
+              "all": {
+                "n": 13,
+                "p50": 11.922,
+                "p95": 20.932,
+                "p99": 20.932
+              },
+              "driverDropped": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "failed": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "firstAttemptExpired": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 13,
+                "p50": 11.922,
+                "p95": 20.932,
+                "p99": 20.932
+              }
+            },
+            "sentAttempts": 13,
+            "sentLogical": 13,
+            "statusCounts": {
+              "200": 13
+            },
+            "withinDeadline": 13,
+            "workerLagMs": {
+              "n": 13,
+              "p50": 0.293,
+              "p95": 2.412,
+              "p99": 2.412
+            }
+          }
+        },
+        "plannedRatePerSecond": 5,
+        "plannedWindowMs": 8000,
+        "schemaVersion": 1,
+        "stage": 1,
+        "total": {
+          "acknowledged": 40,
+          "attemptFullMs": {
+            "503": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "deadline_before_send": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "success": {
+              "n": 40,
+              "p50": 11.525,
+              "p95": 16.849,
+              "p99": 43.443
+            },
+            "transport_error": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "unexpected_status": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          },
+          "attemptOutcomes": {
+            "503": 0,
+            "deadline_before_send": 0,
+            "success": 40,
+            "transport_error": 0,
+            "unexpected_status": 0
+          },
+          "attemptResponseMs": {
+            "503": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "deadline_before_send": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "success": {
+              "n": 40,
+              "p50": 11.351,
+              "p95": 16.373,
+              "p99": 43.171
+            },
+            "transport_error": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "unexpected_status": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          },
+          "attemptedLogical": 40,
+          "attempts": 40,
+          "connectMs": {
+            "n": 40,
+            "p50": 0.132,
+            "p95": 0.528,
+            "p99": 1.313
+          },
+          "connectNoSendAttempts": 0,
+          "droppedLate": 0,
+          "droppedNoWorker": 0,
+          "expiredBeforeAttempt": 0,
+          "failedLogical": 0,
+          "firstSuccess": 40,
+          "firstWithinDeadline": 40,
+          "lateAcknowledged": 0,
+          "launchLagMs": {
+            "n": 40,
+            "p50": 0.128,
+            "p95": 0.315,
+            "p99": 0.632
+          },
+          "launched": 40,
+          "planned": 40,
+          "requestBodyBytes": 308948,
+          "responseBodyBytes": 84000,
+          "retries": 0,
+          "scheduledToAcknowledgedResponseMs": {
+            "lateAcknowledged": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "withinDeadline": {
+              "n": 40,
+              "p50": 11.884,
+              "p95": 18.76,
+              "p99": 46.527
+            }
+          },
+          "scheduledToTerminalMs": {
+            "all": {
+              "n": 40,
+              "p50": 13.031,
+              "p95": 20.036,
+              "p99": 50.113
+            },
+            "driverDropped": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "failed": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "firstAttemptExpired": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "lateAcknowledged": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "withinDeadline": {
+              "n": 40,
+              "p50": 13.031,
+              "p95": 20.036,
+              "p99": 50.113
+            }
+          },
+          "sentAttempts": 40,
+          "sentLogical": 40,
+          "statusCounts": {
+            "200": 26,
+            "201": 14
+          },
+          "withinDeadline": 40,
+          "workerLagMs": {
+            "n": 40,
+            "p50": 0.294,
+            "p95": 1.055,
+            "p99": 2.412
+          }
+        },
+        "workerLimit": 16
+      },
+      "durableUnacknowledged": 0,
+      "durableWrites": 14,
+      "ghc": "ghc 9.6.6",
+      "independentHttpReadbacks": 14,
+      "peakWaiInFlight": 1,
+      "priorAllOwnerSequenceSum": 505,
+      "readinessHttpBeforeAfter": [
+        200,
+        200
+      ],
+      "residual503OrTransportOverlap": 0,
+      "resourceSampleCount": 385,
+      "retryPolicy": "none",
+      "roleAttributionExactWithoutSentTransportError": true,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        1,
+        0
+      ],
+      "sampledReadinessReadyUnknownUnavailable": [
+        85,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 63672,
+      "sendAttemptedWrites": 14,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 575.578784,
+      "variant": "fail_fast",
+      "waiArrivals": 40,
+      "waiResponseCallbacksCompleted": 40
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 40,
+      "archiveLeaseUsedBusyUnavailableClosedException": [
+        40,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bearerLeaseUsedBusyUnavailableClosedException": [
+        40,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bearerQueueAgeSamplesTotalNanosUpTo1_5_10_25_50_100_Over100ms": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bearerQueueEnqueuedGrantedFullExpiredCancelledClosedUnavailable": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "client": {
+        "actualDrainDurationMs": 8000.235,
+        "actualRatesPerSecond": {
+          "acknowledged": 5.0,
+          "attempts": 5.0,
+          "firstSuccess": 5.0,
+          "launched": 5.0,
+          "planned": 5.0,
+          "sentAttempts": 5.0,
+          "withinDeadline": 5.0
+        },
+        "actualSchedulerDurationMs": 7800.177,
+        "arm": 2,
+        "driverLateThresholdMs": 25.0,
+        "logicalDeadlineMs": 1000,
+        "maximumAttempts": 1,
+        "peakClientRequests": 1,
+        "peakDriverWorkers": 1,
+        "perOperation": {
+          "archive": {
+            "acknowledged": 14,
+            "attemptFullMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 14,
+                "p50": 16.112,
+                "p95": 44.348,
+                "p99": 44.348
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptOutcomes": {
+              "503": 0,
+              "deadline_before_send": 0,
+              "success": 14,
+              "transport_error": 0,
+              "unexpected_status": 0
+            },
+            "attemptResponseMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 14,
+                "p50": 15.97,
+                "p95": 44.192,
+                "p99": 44.192
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptedLogical": 14,
+            "attempts": 14,
+            "connectMs": {
+              "n": 14,
+              "p50": 0.135,
+              "p95": 3.764,
+              "p99": 3.764
+            },
+            "connectNoSendAttempts": 0,
+            "droppedLate": 0,
+            "droppedNoWorker": 0,
+            "expiredBeforeAttempt": 0,
+            "failedLogical": 0,
+            "firstSuccess": 14,
+            "firstWithinDeadline": 14,
+            "lateAcknowledged": 0,
+            "launchLagMs": {
+              "n": 14,
+              "p50": 0.121,
+              "p95": 0.506,
+              "p99": 0.506
+            },
+            "launched": 14,
+            "planned": 14,
+            "requestBodyBytes": 308948,
+            "responseBodyBytes": 5028,
+            "retries": 0,
+            "scheduledToAcknowledgedResponseMs": {
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 14,
+                "p50": 16.517,
+                "p95": 47.714,
+                "p99": 47.714
+              }
+            },
+            "scheduledToTerminalMs": {
+              "all": {
+                "n": 14,
+                "p50": 17.794,
+                "p95": 50.876,
+                "p99": 50.876
+              },
+              "driverDropped": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "failed": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "firstAttemptExpired": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 14,
+                "p50": 17.794,
+                "p95": 50.876,
+                "p99": 50.876
+              }
+            },
+            "sentAttempts": 14,
+            "sentLogical": 14,
+            "statusCounts": {
+              "201": 14
+            },
+            "withinDeadline": 14,
+            "workerLagMs": {
+              "n": 14,
+              "p50": 0.242,
+              "p95": 3.601,
+              "p99": 3.601
+            }
+          },
+          "read": {
+            "acknowledged": 13,
+            "attemptFullMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 13,
+                "p50": 13.107,
+                "p95": 17.789,
+                "p99": 17.789
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptOutcomes": {
+              "503": 0,
+              "deadline_before_send": 0,
+              "success": 13,
+              "transport_error": 0,
+              "unexpected_status": 0
+            },
+            "attemptResponseMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 13,
+                "p50": 12.95,
+                "p95": 17.065,
+                "p99": 17.065
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptedLogical": 13,
+            "attempts": 13,
+            "connectMs": {
+              "n": 13,
+              "p50": 0.151,
+              "p95": 0.691,
+              "p99": 0.691
+            },
+            "connectNoSendAttempts": 0,
+            "droppedLate": 0,
+            "droppedNoWorker": 0,
+            "expiredBeforeAttempt": 0,
+            "failedLogical": 0,
+            "firstSuccess": 13,
+            "firstWithinDeadline": 13,
+            "lateAcknowledged": 0,
+            "launchLagMs": {
+              "n": 13,
+              "p50": 0.13,
+              "p95": 0.497,
+              "p99": 0.497
+            },
+            "launched": 13,
+            "planned": 13,
+            "requestBodyBytes": 0,
+            "responseBodyBytes": 64722,
+            "retries": 0,
+            "scheduledToAcknowledgedResponseMs": {
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 13,
+                "p50": 13.4,
+                "p95": 20.356,
+                "p99": 20.356
+              }
+            },
+            "scheduledToTerminalMs": {
+              "all": {
+                "n": 13,
+                "p50": 14.576,
+                "p95": 21.91,
+                "p99": 21.91
+              },
+              "driverDropped": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "failed": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "firstAttemptExpired": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 13,
+                "p50": 14.576,
+                "p95": 21.91,
+                "p99": 21.91
+              }
+            },
+            "sentAttempts": 13,
+            "sentLogical": 13,
+            "statusCounts": {
+              "200": 13
+            },
+            "withinDeadline": 13,
+            "workerLagMs": {
+              "n": 13,
+              "p50": 0.258,
+              "p95": 1.846,
+              "p99": 1.846
+            }
+          },
+          "sync": {
+            "acknowledged": 13,
+            "attemptFullMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 13,
+                "p50": 11.603,
+                "p95": 20.856,
+                "p99": 20.856
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptOutcomes": {
+              "503": 0,
+              "deadline_before_send": 0,
+              "success": 13,
+              "transport_error": 0,
+              "unexpected_status": 0
+            },
+            "attemptResponseMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 13,
+                "p50": 11.449,
+                "p95": 20.693,
+                "p99": 20.693
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptedLogical": 13,
+            "attempts": 13,
+            "connectMs": {
+              "n": 13,
+              "p50": 0.136,
+              "p95": 0.24,
+              "p99": 0.24
+            },
+            "connectNoSendAttempts": 0,
+            "droppedLate": 0,
+            "droppedNoWorker": 0,
+            "expiredBeforeAttempt": 0,
+            "failedLogical": 0,
+            "firstSuccess": 13,
+            "firstWithinDeadline": 13,
+            "lateAcknowledged": 0,
+            "launchLagMs": {
+              "n": 13,
+              "p50": 0.139,
+              "p95": 1.113,
+              "p99": 1.113
+            },
+            "launched": 13,
+            "planned": 13,
+            "requestBodyBytes": 0,
+            "responseBodyBytes": 14251,
+            "retries": 0,
+            "scheduledToAcknowledgedResponseMs": {
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 13,
+                "p50": 11.963,
+                "p95": 22.144,
+                "p99": 22.144
+              }
+            },
+            "scheduledToTerminalMs": {
+              "all": {
+                "n": 13,
+                "p50": 13.58,
+                "p95": 24.825,
+                "p99": 24.825
+              },
+              "driverDropped": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "failed": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "firstAttemptExpired": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 13,
+                "p50": 13.58,
+                "p95": 24.825,
+                "p99": 24.825
+              }
+            },
+            "sentAttempts": 13,
+            "sentLogical": 13,
+            "statusCounts": {
+              "200": 13
+            },
+            "withinDeadline": 13,
+            "workerLagMs": {
+              "n": 13,
+              "p50": 0.258,
+              "p95": 1.238,
+              "p99": 1.238
+            }
+          }
+        },
+        "plannedRatePerSecond": 5,
+        "plannedWindowMs": 8000,
+        "schemaVersion": 1,
+        "stage": 1,
+        "total": {
+          "acknowledged": 40,
+          "attemptFullMs": {
+            "503": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "deadline_before_send": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "success": {
+              "n": 40,
+              "p50": 13.355,
+              "p95": 20.856,
+              "p99": 44.348
+            },
+            "transport_error": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "unexpected_status": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          },
+          "attemptOutcomes": {
+            "503": 0,
+            "deadline_before_send": 0,
+            "success": 40,
+            "transport_error": 0,
+            "unexpected_status": 0
+          },
+          "attemptResponseMs": {
+            "503": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "deadline_before_send": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "success": {
+              "n": 40,
+              "p50": 13.172,
+              "p95": 19.472,
+              "p99": 44.192
+            },
+            "transport_error": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "unexpected_status": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          },
+          "attemptedLogical": 40,
+          "attempts": 40,
+          "connectMs": {
+            "n": 40,
+            "p50": 0.144,
+            "p95": 0.496,
+            "p99": 3.764
+          },
+          "connectNoSendAttempts": 0,
+          "droppedLate": 0,
+          "droppedNoWorker": 0,
+          "expiredBeforeAttempt": 0,
+          "failedLogical": 0,
+          "firstSuccess": 40,
+          "firstWithinDeadline": 40,
+          "lateAcknowledged": 0,
+          "launchLagMs": {
+            "n": 40,
+            "p50": 0.126,
+            "p95": 0.497,
+            "p99": 1.113
+          },
+          "launched": 40,
+          "planned": 40,
+          "requestBodyBytes": 308948,
+          "responseBodyBytes": 84001,
+          "retries": 0,
+          "scheduledToAcknowledgedResponseMs": {
+            "lateAcknowledged": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "withinDeadline": {
+              "n": 40,
+              "p50": 13.674,
+              "p95": 22.144,
+              "p99": 47.714
+            }
+          },
+          "scheduledToTerminalMs": {
+            "all": {
+              "n": 40,
+              "p50": 15.103,
+              "p95": 24.825,
+              "p99": 50.876
+            },
+            "driverDropped": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "failed": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "firstAttemptExpired": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "lateAcknowledged": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "withinDeadline": {
+              "n": 40,
+              "p50": 15.103,
+              "p95": 24.825,
+              "p99": 50.876
+            }
+          },
+          "sentAttempts": 40,
+          "sentLogical": 40,
+          "statusCounts": {
+            "200": 26,
+            "201": 14
+          },
+          "withinDeadline": 40,
+          "workerLagMs": {
+            "n": 40,
+            "p50": 0.258,
+            "p95": 1.339,
+            "p99": 3.601
+          }
+        },
+        "workerLimit": 16
+      },
+      "durableUnacknowledged": 0,
+      "durableWrites": 14,
+      "ghc": "ghc 9.6.6",
+      "independentHttpReadbacks": 14,
+      "peakWaiInFlight": 1,
+      "priorAllOwnerSequenceSum": 519,
+      "readinessHttpBeforeAfter": [
+        200,
+        200
+      ],
+      "residual503OrTransportOverlap": 0,
+      "resourceSampleCount": 377,
+      "retryPolicy": "none",
+      "roleAttributionExactWithoutSentTransportError": true,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        1,
+        0
+      ],
+      "sampledReadinessReadyUnknownUnavailable": [
+        85,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 61172,
+      "sendAttemptedWrites": 14,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 695.350033,
+      "variant": "fifo_100ms",
+      "waiArrivals": 40,
+      "waiResponseCallbacksCompleted": 40
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 40,
+      "archiveLeaseUsedBusyUnavailableClosedException": [
+        40,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bearerLeaseUsedBusyUnavailableClosedException": [
+        40,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bearerQueueAgeSamplesTotalNanosUpTo1_5_10_25_50_100_Over100ms": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bearerQueueEnqueuedGrantedFullExpiredCancelledClosedUnavailable": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "client": {
+        "actualDrainDurationMs": 8000.257,
+        "actualRatesPerSecond": {
+          "acknowledged": 5.0,
+          "attempts": 5.0,
+          "firstSuccess": 5.0,
+          "launched": 5.0,
+          "planned": 5.0,
+          "sentAttempts": 5.0,
+          "withinDeadline": 5.0
+        },
+        "actualSchedulerDurationMs": 7800.241,
+        "arm": 3,
+        "driverLateThresholdMs": 25.0,
+        "logicalDeadlineMs": 1000,
+        "maximumAttempts": 3,
+        "peakClientRequests": 1,
+        "peakDriverWorkers": 1,
+        "perOperation": {
+          "archive": {
+            "acknowledged": 14,
+            "attemptFullMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 14,
+                "p50": 13.922,
+                "p95": 39.982,
+                "p99": 39.982
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptOutcomes": {
+              "503": 0,
+              "deadline_before_send": 0,
+              "success": 14,
+              "transport_error": 0,
+              "unexpected_status": 0
+            },
+            "attemptResponseMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 14,
+                "p50": 12.917,
+                "p95": 39.835,
+                "p99": 39.835
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptedLogical": 14,
+            "attempts": 14,
+            "connectMs": {
+              "n": 14,
+              "p50": 0.14,
+              "p95": 1.326,
+              "p99": 1.326
+            },
+            "connectNoSendAttempts": 0,
+            "droppedLate": 0,
+            "droppedNoWorker": 0,
+            "expiredBeforeAttempt": 0,
+            "failedLogical": 0,
+            "firstSuccess": 14,
+            "firstWithinDeadline": 14,
+            "lateAcknowledged": 0,
+            "launchLagMs": {
+              "n": 14,
+              "p50": 0.122,
+              "p95": 0.497,
+              "p99": 0.497
+            },
+            "launched": 14,
+            "planned": 14,
+            "requestBodyBytes": 308948,
+            "responseBodyBytes": 5030,
+            "retries": 0,
+            "scheduledToAcknowledgedResponseMs": {
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 14,
+                "p50": 14.57,
+                "p95": 42.996,
+                "p99": 42.996
+              }
+            },
+            "scheduledToTerminalMs": {
+              "all": {
+                "n": 14,
+                "p50": 16.031,
+                "p95": 45.8,
+                "p99": 45.8
+              },
+              "driverDropped": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "failed": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "firstAttemptExpired": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 14,
+                "p50": 16.031,
+                "p95": 45.8,
+                "p99": 45.8
+              }
+            },
+            "sentAttempts": 14,
+            "sentLogical": 14,
+            "statusCounts": {
+              "201": 14
+            },
+            "withinDeadline": 14,
+            "workerLagMs": {
+              "n": 14,
+              "p50": 0.239,
+              "p95": 1.365,
+              "p99": 1.365
+            }
+          },
+          "read": {
+            "acknowledged": 13,
+            "attemptFullMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 13,
+                "p50": 10.137,
+                "p95": 13.237,
+                "p99": 13.237
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptOutcomes": {
+              "503": 0,
+              "deadline_before_send": 0,
+              "success": 13,
+              "transport_error": 0,
+              "unexpected_status": 0
+            },
+            "attemptResponseMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 13,
+                "p50": 9.959,
+                "p95": 13.09,
+                "p99": 13.09
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptedLogical": 13,
+            "attempts": 13,
+            "connectMs": {
+              "n": 13,
+              "p50": 0.131,
+              "p95": 0.241,
+              "p99": 0.241
+            },
+            "connectNoSendAttempts": 0,
+            "droppedLate": 0,
+            "droppedNoWorker": 0,
+            "expiredBeforeAttempt": 0,
+            "failedLogical": 0,
+            "firstSuccess": 13,
+            "firstWithinDeadline": 13,
+            "lateAcknowledged": 0,
+            "launchLagMs": {
+              "n": 13,
+              "p50": 0.113,
+              "p95": 0.326,
+              "p99": 0.326
+            },
+            "launched": 13,
+            "planned": 13,
+            "requestBodyBytes": 0,
+            "responseBodyBytes": 64722,
+            "retries": 0,
+            "scheduledToAcknowledgedResponseMs": {
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 13,
+                "p50": 10.403,
+                "p95": 13.611,
+                "p99": 13.611
+              }
+            },
+            "scheduledToTerminalMs": {
+              "all": {
+                "n": 13,
+                "p50": 11.624,
+                "p95": 14.534,
+                "p99": 14.534
+              },
+              "driverDropped": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "failed": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "firstAttemptExpired": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 13,
+                "p50": 11.624,
+                "p95": 14.534,
+                "p99": 14.534
+              }
+            },
+            "sentAttempts": 13,
+            "sentLogical": 13,
+            "statusCounts": {
+              "200": 13
+            },
+            "withinDeadline": 13,
+            "workerLagMs": {
+              "n": 13,
+              "p50": 0.238,
+              "p95": 0.698,
+              "p99": 0.698
+            }
+          },
+          "sync": {
+            "acknowledged": 13,
+            "attemptFullMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 13,
+                "p50": 10.02,
+                "p95": 12.876,
+                "p99": 12.876
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptOutcomes": {
+              "503": 0,
+              "deadline_before_send": 0,
+              "success": 13,
+              "transport_error": 0,
+              "unexpected_status": 0
+            },
+            "attemptResponseMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 13,
+                "p50": 9.868,
+                "p95": 11.995,
+                "p99": 11.995
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptedLogical": 13,
+            "attempts": 13,
+            "connectMs": {
+              "n": 13,
+              "p50": 0.133,
+              "p95": 0.688,
+              "p99": 0.688
+            },
+            "connectNoSendAttempts": 0,
+            "droppedLate": 0,
+            "droppedNoWorker": 0,
+            "expiredBeforeAttempt": 0,
+            "failedLogical": 0,
+            "firstSuccess": 13,
+            "firstWithinDeadline": 13,
+            "lateAcknowledged": 0,
+            "launchLagMs": {
+              "n": 13,
+              "p50": 0.116,
+              "p95": 0.236,
+              "p99": 0.236
+            },
+            "launched": 13,
+            "planned": 13,
+            "requestBodyBytes": 0,
+            "responseBodyBytes": 14251,
+            "retries": 0,
+            "scheduledToAcknowledgedResponseMs": {
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 13,
+                "p50": 10.365,
+                "p95": 14.677,
+                "p99": 14.677
+              }
+            },
+            "scheduledToTerminalMs": {
+              "all": {
+                "n": 13,
+                "p50": 11.816,
+                "p95": 16.84,
+                "p99": 16.84
+              },
+              "driverDropped": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "failed": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "firstAttemptExpired": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 13,
+                "p50": 11.816,
+                "p95": 16.84,
+                "p99": 16.84
+              }
+            },
+            "sentAttempts": 13,
+            "sentLogical": 13,
+            "statusCounts": {
+              "200": 13
+            },
+            "withinDeadline": 13,
+            "workerLagMs": {
+              "n": 13,
+              "p50": 0.235,
+              "p95": 1.172,
+              "p99": 1.172
+            }
+          }
+        },
+        "plannedRatePerSecond": 5,
+        "plannedWindowMs": 8000,
+        "schemaVersion": 1,
+        "stage": 1,
+        "total": {
+          "acknowledged": 40,
+          "attemptFullMs": {
+            "503": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "deadline_before_send": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "success": {
+              "n": 40,
+              "p50": 11.187,
+              "p95": 14.971,
+              "p99": 39.982
+            },
+            "transport_error": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "unexpected_status": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          },
+          "attemptOutcomes": {
+            "503": 0,
+            "deadline_before_send": 0,
+            "success": 40,
+            "transport_error": 0,
+            "unexpected_status": 0
+          },
+          "attemptResponseMs": {
+            "503": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "deadline_before_send": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "success": {
+              "n": 40,
+              "p50": 11.031,
+              "p95": 14.679,
+              "p99": 39.835
+            },
+            "transport_error": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "unexpected_status": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          },
+          "attemptedLogical": 40,
+          "attempts": 40,
+          "connectMs": {
+            "n": 40,
+            "p50": 0.133,
+            "p95": 0.615,
+            "p99": 1.326
+          },
+          "connectNoSendAttempts": 0,
+          "droppedLate": 0,
+          "droppedNoWorker": 0,
+          "expiredBeforeAttempt": 0,
+          "failedLogical": 0,
+          "firstSuccess": 40,
+          "firstWithinDeadline": 40,
+          "lateAcknowledged": 0,
+          "launchLagMs": {
+            "n": 40,
+            "p50": 0.116,
+            "p95": 0.243,
+            "p99": 0.497
+          },
+          "launched": 40,
+          "planned": 40,
+          "requestBodyBytes": 308948,
+          "responseBodyBytes": 84003,
+          "retries": 0,
+          "scheduledToAcknowledgedResponseMs": {
+            "lateAcknowledged": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "withinDeadline": {
+              "n": 40,
+              "p50": 11.525,
+              "p95": 16.403,
+              "p99": 42.996
+            }
+          },
+          "scheduledToTerminalMs": {
+            "all": {
+              "n": 40,
+              "p50": 12.998,
+              "p95": 17.73,
+              "p99": 45.8
+            },
+            "driverDropped": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "failed": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "firstAttemptExpired": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "lateAcknowledged": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "withinDeadline": {
+              "n": 40,
+              "p50": 12.998,
+              "p95": 17.73,
+              "p99": 45.8
+            }
+          },
+          "sentAttempts": 40,
+          "sentLogical": 40,
+          "statusCounts": {
+            "200": 26,
+            "201": 14
+          },
+          "withinDeadline": 40,
+          "workerLagMs": {
+            "n": 40,
+            "p50": 0.236,
+            "p95": 0.906,
+            "p99": 1.365
+          }
+        },
+        "workerLimit": 16
+      },
+      "durableUnacknowledged": 0,
+      "durableWrites": 14,
+      "ghc": "ghc 9.6.6",
+      "independentHttpReadbacks": 14,
+      "peakWaiInFlight": 1,
+      "priorAllOwnerSequenceSum": 533,
+      "readinessHttpBeforeAfter": [
+        200,
+        200
+      ],
+      "residual503OrTransportOverlap": 0,
+      "resourceSampleCount": 383,
+      "retryPolicy": "bounded_jitter",
+      "roleAttributionExactWithoutSentTransportError": true,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        1,
+        0
+      ],
+      "sampledReadinessReadyUnknownUnavailable": [
+        85,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 61696,
+      "sendAttemptedWrites": 14,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 574.308622,
+      "variant": "fail_fast",
+      "waiArrivals": 40,
+      "waiResponseCallbacksCompleted": 40
+    },
+    {
+      "admissionRefused": 0,
+      "admitted": 40,
+      "archiveLeaseUsedBusyUnavailableClosedException": [
+        40,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bearerLeaseUsedBusyUnavailableClosedException": [
+        40,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bearerQueueAgeSamplesTotalNanosUpTo1_5_10_25_50_100_Over100ms": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bearerQueueEnqueuedGrantedFullExpiredCancelledClosedUnavailable": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "client": {
+        "actualDrainDurationMs": 8000.214,
+        "actualRatesPerSecond": {
+          "acknowledged": 5.0,
+          "attempts": 5.0,
+          "firstSuccess": 5.0,
+          "launched": 5.0,
+          "planned": 5.0,
+          "sentAttempts": 5.0,
+          "withinDeadline": 5.0
+        },
+        "actualSchedulerDurationMs": 7800.185,
+        "arm": 4,
+        "driverLateThresholdMs": 25.0,
+        "logicalDeadlineMs": 1000,
+        "maximumAttempts": 3,
+        "peakClientRequests": 1,
+        "peakDriverWorkers": 1,
+        "perOperation": {
+          "archive": {
+            "acknowledged": 14,
+            "attemptFullMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 14,
+                "p50": 15.471,
+                "p95": 40.451,
+                "p99": 40.451
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptOutcomes": {
+              "503": 0,
+              "deadline_before_send": 0,
+              "success": 14,
+              "transport_error": 0,
+              "unexpected_status": 0
+            },
+            "attemptResponseMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 14,
+                "p50": 15.295,
+                "p95": 40.277,
+                "p99": 40.277
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptedLogical": 14,
+            "attempts": 14,
+            "connectMs": {
+              "n": 14,
+              "p50": 0.178,
+              "p95": 1.315,
+              "p99": 1.315
+            },
+            "connectNoSendAttempts": 0,
+            "droppedLate": 0,
+            "droppedNoWorker": 0,
+            "expiredBeforeAttempt": 0,
+            "failedLogical": 0,
+            "firstSuccess": 14,
+            "firstWithinDeadline": 14,
+            "lateAcknowledged": 0,
+            "launchLagMs": {
+              "n": 14,
+              "p50": 0.122,
+              "p95": 0.445,
+              "p99": 0.445
+            },
+            "launched": 14,
+            "planned": 14,
+            "requestBodyBytes": 308948,
+            "responseBodyBytes": 5035,
+            "retries": 0,
+            "scheduledToAcknowledgedResponseMs": {
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 14,
+                "p50": 16.042,
+                "p95": 43.356,
+                "p99": 43.356
+              }
+            },
+            "scheduledToTerminalMs": {
+              "all": {
+                "n": 14,
+                "p50": 17.802,
+                "p95": 46.686,
+                "p99": 46.686
+              },
+              "driverDropped": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "failed": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "firstAttemptExpired": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 14,
+                "p50": 17.802,
+                "p95": 46.686,
+                "p99": 46.686
+              }
+            },
+            "sentAttempts": 14,
+            "sentLogical": 14,
+            "statusCounts": {
+              "201": 14
+            },
+            "withinDeadline": 14,
+            "workerLagMs": {
+              "n": 14,
+              "p50": 0.251,
+              "p95": 1.046,
+              "p99": 1.046
+            }
+          },
+          "read": {
+            "acknowledged": 13,
+            "attemptFullMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 13,
+                "p50": 13.428,
+                "p95": 22.211,
+                "p99": 22.211
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptOutcomes": {
+              "503": 0,
+              "deadline_before_send": 0,
+              "success": 13,
+              "transport_error": 0,
+              "unexpected_status": 0
+            },
+            "attemptResponseMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 13,
+                "p50": 12.922,
+                "p95": 20.708,
+                "p99": 20.708
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptedLogical": 13,
+            "attempts": 13,
+            "connectMs": {
+              "n": 13,
+              "p50": 0.208,
+              "p95": 1.125,
+              "p99": 1.125
+            },
+            "connectNoSendAttempts": 0,
+            "droppedLate": 0,
+            "droppedNoWorker": 0,
+            "expiredBeforeAttempt": 0,
+            "failedLogical": 0,
+            "firstSuccess": 13,
+            "firstWithinDeadline": 13,
+            "lateAcknowledged": 0,
+            "launchLagMs": {
+              "n": 13,
+              "p50": 0.119,
+              "p95": 0.948,
+              "p99": 0.948
+            },
+            "launched": 13,
+            "planned": 13,
+            "requestBodyBytes": 0,
+            "responseBodyBytes": 64722,
+            "retries": 0,
+            "scheduledToAcknowledgedResponseMs": {
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 13,
+                "p50": 14.114,
+                "p95": 29.336,
+                "p99": 29.336
+              }
+            },
+            "scheduledToTerminalMs": {
+              "all": {
+                "n": 13,
+                "p50": 15.114,
+                "p95": 32.053,
+                "p99": 32.053
+              },
+              "driverDropped": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "failed": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "firstAttemptExpired": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 13,
+                "p50": 15.114,
+                "p95": 32.053,
+                "p99": 32.053
+              }
+            },
+            "sentAttempts": 13,
+            "sentLogical": 13,
+            "statusCounts": {
+              "200": 13
+            },
+            "withinDeadline": 13,
+            "workerLagMs": {
+              "n": 13,
+              "p50": 0.278,
+              "p95": 6.167,
+              "p99": 6.167
+            }
+          },
+          "sync": {
+            "acknowledged": 13,
+            "attemptFullMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 13,
+                "p50": 11.441,
+                "p95": 17.778,
+                "p99": 17.778
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptOutcomes": {
+              "503": 0,
+              "deadline_before_send": 0,
+              "success": 13,
+              "transport_error": 0,
+              "unexpected_status": 0
+            },
+            "attemptResponseMs": {
+              "503": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "deadline_before_send": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "success": {
+                "n": 13,
+                "p50": 11.247,
+                "p95": 17.523,
+                "p99": 17.523
+              },
+              "transport_error": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "unexpected_status": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              }
+            },
+            "attemptedLogical": 13,
+            "attempts": 13,
+            "connectMs": {
+              "n": 13,
+              "p50": 0.173,
+              "p95": 0.295,
+              "p99": 0.295
+            },
+            "connectNoSendAttempts": 0,
+            "droppedLate": 0,
+            "droppedNoWorker": 0,
+            "expiredBeforeAttempt": 0,
+            "failedLogical": 0,
+            "firstSuccess": 13,
+            "firstWithinDeadline": 13,
+            "lateAcknowledged": 0,
+            "launchLagMs": {
+              "n": 13,
+              "p50": 0.121,
+              "p95": 0.244,
+              "p99": 0.244
+            },
+            "launched": 13,
+            "planned": 13,
+            "requestBodyBytes": 0,
+            "responseBodyBytes": 14251,
+            "retries": 0,
+            "scheduledToAcknowledgedResponseMs": {
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 13,
+                "p50": 12.036,
+                "p95": 18.209,
+                "p99": 18.209
+              }
+            },
+            "scheduledToTerminalMs": {
+              "all": {
+                "n": 13,
+                "p50": 14.41,
+                "p95": 20.332,
+                "p99": 20.332
+              },
+              "driverDropped": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "failed": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "firstAttemptExpired": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "lateAcknowledged": {
+                "n": 0,
+                "p50": null,
+                "p95": null,
+                "p99": null
+              },
+              "withinDeadline": {
+                "n": 13,
+                "p50": 14.41,
+                "p95": 20.332,
+                "p99": 20.332
+              }
+            },
+            "sentAttempts": 13,
+            "sentLogical": 13,
+            "statusCounts": {
+              "200": 13
+            },
+            "withinDeadline": 13,
+            "workerLagMs": {
+              "n": 13,
+              "p50": 0.249,
+              "p95": 0.906,
+              "p99": 0.906
+            }
+          }
+        },
+        "plannedRatePerSecond": 5,
+        "plannedWindowMs": 8000,
+        "schemaVersion": 1,
+        "stage": 1,
+        "total": {
+          "acknowledged": 40,
+          "attemptFullMs": {
+            "503": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "deadline_before_send": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "success": {
+              "n": 40,
+              "p50": 13.511,
+              "p95": 21.878,
+              "p99": 40.451
+            },
+            "transport_error": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "unexpected_status": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          },
+          "attemptOutcomes": {
+            "503": 0,
+            "deadline_before_send": 0,
+            "success": 40,
+            "transport_error": 0,
+            "unexpected_status": 0
+          },
+          "attemptResponseMs": {
+            "503": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "deadline_before_send": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "success": {
+              "n": 40,
+              "p50": 13.253,
+              "p95": 20.759,
+              "p99": 40.277
+            },
+            "transport_error": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "unexpected_status": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          },
+          "attemptedLogical": 40,
+          "attempts": 40,
+          "connectMs": {
+            "n": 40,
+            "p50": 0.182,
+            "p95": 0.383,
+            "p99": 1.315
+          },
+          "connectNoSendAttempts": 0,
+          "droppedLate": 0,
+          "droppedNoWorker": 0,
+          "expiredBeforeAttempt": 0,
+          "failedLogical": 0,
+          "firstSuccess": 40,
+          "firstWithinDeadline": 40,
+          "lateAcknowledged": 0,
+          "launchLagMs": {
+            "n": 40,
+            "p50": 0.121,
+            "p95": 0.413,
+            "p99": 0.948
+          },
+          "launched": 40,
+          "planned": 40,
+          "requestBodyBytes": 308948,
+          "responseBodyBytes": 84008,
+          "retries": 0,
+          "scheduledToAcknowledgedResponseMs": {
+            "lateAcknowledged": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "withinDeadline": {
+              "n": 40,
+              "p50": 14.114,
+              "p95": 22.312,
+              "p99": 43.356
+            }
+          },
+          "scheduledToTerminalMs": {
+            "all": {
+              "n": 40,
+              "p50": 15.381,
+              "p95": 23.458,
+              "p99": 46.686
+            },
+            "driverDropped": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "failed": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "firstAttemptExpired": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "lateAcknowledged": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "p99": null
+            },
+            "withinDeadline": {
+              "n": 40,
+              "p50": 15.381,
+              "p95": 23.458,
+              "p99": 46.686
+            }
+          },
+          "sentAttempts": 40,
+          "sentLogical": 40,
+          "statusCounts": {
+            "200": 26,
+            "201": 14
+          },
+          "withinDeadline": 40,
+          "workerLagMs": {
+            "n": 40,
+            "p50": 0.251,
+            "p95": 1.03,
+            "p99": 6.167
+          }
+        },
+        "workerLimit": 16
+      },
+      "durableUnacknowledged": 0,
+      "durableWrites": 14,
+      "ghc": "ghc 9.6.6",
+      "independentHttpReadbacks": 14,
+      "peakWaiInFlight": 1,
+      "priorAllOwnerSequenceSum": 547,
+      "readinessHttpBeforeAfter": [
+        200,
+        200
+      ],
+      "residual503OrTransportOverlap": 0,
+      "resourceSampleCount": 378,
+      "retryPolicy": "bounded_jitter",
+      "roleAttributionExactWithoutSentTransportError": true,
+      "sampledAdmissionPeak": 1,
+      "sampledLeasedWorkPeaksArchiveBearerEntry": [
+        1,
+        1,
+        0
+      ],
+      "sampledReadinessReadyUnknownUnavailable": [
+        85,
+        0,
+        0
+      ],
+      "sampledRolePidPeaksArchiveBearerEntry": [
+        2,
+        2,
+        1
+      ],
+      "sampledServerPeakRssKiB": 61964,
+      "sendAttemptedWrites": 14,
+      "serverCpuMillisIncludingSamplingAndDriverStartup": 735.687923,
+      "variant": "fifo_100ms",
+      "waiArrivals": 40,
+      "waiResponseCallbacksCompleted": 40
+    }
+  ],
+  "wholeRunIntegrity": {
+    "durableWrites": 899,
+    "extraRowsOrRoleBackends": 0,
+    "plannedLogical": 2720,
+    "retainedSyntheticHashesUnchanged": true
+  }
+}

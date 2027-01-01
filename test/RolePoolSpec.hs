@@ -331,6 +331,7 @@ rolePoolSpec = describe "isolated bounded role pools and independent probes" $ d
             putMVar releaseQueued ()
             within (wait waiter) `shouldReturn` PoolUsed ()
             poolWaitStats pool `shouldReturn` PoolWaitStats 1 1 1 0 0 0 0
+            verifyAgeSamples pool 1
       waitFor (Set.null <$> rolePids admin bearerRole)
 
   it "removes expired/cancelled FIFO tickets, never runs their callbacks, and admits a later waiter" $
@@ -358,6 +359,9 @@ rolePoolSpec = describe "isolated bounded role pools and independent probes" $ d
         waitingWork pool `shouldReturn` 0
         readIORef called `shouldReturn` 1
         poolWaitStats pool `shouldReturn` PoolWaitStats 3 1 0 1 1 0 0
+        verifyAgeSamples pool 3
+        age <- poolWaitAgeStats pool
+        waitAgeTotalNanos age `shouldSatisfy` (>= 100000000)
         rolePids admin bearerRole >>= (\actual -> Set.size actual `shouldBe` 1)
 
   it "closes a waiting FIFO immediately without consuming work or reserved probe capacity" $
@@ -381,6 +385,7 @@ rolePoolSpec = describe "isolated bounded role pools and independent probes" $ d
             waitingWork pool `shouldReturn` 0
             readIORef called `shouldReturn` False
             poolWaitStats pool `shouldReturn` PoolWaitStats 1 0 0 0 0 1 0
+            verifyAgeSamples pool 1
             tryPoolUseWaiting policy pool (const (pure ())) `shouldReturn` PoolClosed
             tryPoolProbe pool (const (pure True)) `shouldReturn` ProbeClosed
             waitFor ((== Set.singleton activePid) <$> rolePids admin bearerRole)
@@ -388,3 +393,10 @@ rolePoolSpec = describe "isolated bounded role pools and independent probes" $ d
             within (wait worker) `shouldReturn` PoolUsed ()
           within (wait scope)
         waitFor (Set.null <$> rolePids admin bearerRole)
+
+verifyAgeSamples :: RolePool -> Integer -> Expectation
+verifyAgeSamples pool expected = do
+  age <- poolWaitAgeStats pool
+  waitAgeSamples age `shouldBe` expected
+  sum [waitAgeUpTo1ms age, waitAgeUpTo5ms age, waitAgeUpTo10ms age, waitAgeUpTo25ms age, waitAgeUpTo50ms age, waitAgeUpTo100ms age, waitAgeOver100ms age] `shouldBe` expected
+  waitAgeTotalNanos age `shouldSatisfy` (> 0)

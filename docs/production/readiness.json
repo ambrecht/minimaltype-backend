@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "5fe7a2068e61c759b9628aa6fceed7d9f1fc27cd",
-  "commitMeaning": "Last exact fully tested 027 fixed-budget isolated measured HTTP workload; 028 optional bounded bearer FIFO candidate under test",
+  "commit": "a7beb55fb62e9d66959d6cadf60c864b51ac5689",
+  "commitMeaning": "Last exact fully tested 028 internal optional bounded bearer FIFO/aggregate attribution comparison; 029 paced sustained mixed candidate under test",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -517,6 +517,26 @@
       "codePatchSha256": "c49ec62fa6a26796cdd444ff2a1c5d89c1af1635e1d825f056955e3042e214da",
       "report": "docs/production/ADR-004-BOUNDED-BEARER-FIFO.md",
       "result": "Full actual local candidate25 typed/0+52/0+400/schema9/ordinary/prod100/20repeat/35 restored/hosted/MVP exit0. Actual 24 phases/760 primary offers each, fail-fast33 successes727×503=110 outer+617 Bearer Busy; FIFO100ms51 successes709×503 all outer,21 enqueued/granted, zero archive/unknown/residual/transport. All727/709 explicit serial first-success retries. Exact ten table fingerprints unchanged, each variant100 foreign404+200 live positive donors, no role backends. No production config/host/capacity claim; exact CI pending. Patch includes separately checked opaque wait policy probe."
+    },
+    {
+      "status": "PASS",
+      "scope": "028 exact full isolated fixed-cap repeated read/account A/B, role cause attribution and no writes",
+      "date": "2027-01-01",
+      "commit": "a7beb55fb62e9d66959d6cadf60c864b51ac5689",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53120263722",
+      "packageRun": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53120263704",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53120263704/artifacts/18394383101",
+      "report": "docs/production/ADR-004-BOUNDED-BEARER-FIFO.md",
+      "result": "Exact full clean local and all four CI PASS. Native/target actual25/0, exact ten unchanged synthetic table hashes, no extra role backends, prior full regression and package retained. Each760 primary offers; fast→FIFO successes local31→52, native24→44, target42→57; fast outer127/131/189 and Bearer Busy602/605/529, FIFO all708/716/703 503 outer and22/20/23 queue grants. All explicit serial recoveries first success, no residual/archive/transport/other. Primarily moved rejection upstream; no throughput/SLO or production wait activation."
+    },
+    {
+      "status": "PASS",
+      "scope": "029 hardened isolated independently paced mixed synthetic load and durable correctness, no production SLA",
+      "date": "2027-01-01",
+      "baseCommit": "a7beb55fb62e9d66959d6cadf60c864b51ac5689",
+      "candidateSourceFilesSha256": "f5a778337464d63ba3874741d7c0ecdba4c30d122b95f3e5c10670c95d5e2c6f",
+      "report": "docs/production/ADR-005-PACED-MIXED-WORKLOAD.md",
+      "result": "Full actual pinned local candidate26 typed/0+52/0+400/schema9/ordinary/prod100/20repeat/35 restored/hosted/MVP exit0. Deterministic no-send deadline and separate response/decision/drop metric PASS. 12 phases2720 planned/launched/logical sends,2762 sent attempts,42 extra retries; zero driver drop/no-send/late/transport/other/residual. All readiness Ready;912 send-attempted writes,899 independently exact durable and899 readbacks,0 unacknowledged,13 non-durable failed, retained hashes/no extra rows/role backends. At5/20 all 40/160 per arm;60 fast/FIFO no-retry468/462 within, jitter first458→478 and467→480, queue ages actual. No production cap/throughput/soak policy; exact clean repeat and four gates pending."
     }
   ],
   "blockers": [
@@ -532,11 +552,11 @@
     "NS-23 isolated SQL namespace gate exact 014 PASS; isolated exact typed Haskell context/owner-lock 019 PASS; actual production BFF/endpoint dispatch still NOT TESTED and mandatory before enablement"
   ],
   "nextActions": [
-    "028 exact clean repeat and native/target/adapter/package gates; record measured variation without capacity claim",
-    "029 sustained independently paced mixed save/read/sync no-retry vs bounded explicit jittered retry under same physical cap; queue age, driver missed starts, logical deadlines, actual independent readback/readiness",
-    "actual authorized host, physical devices/recovery and production security/ops acceptance separately"
+    "029 exact clean repeat and native/target/adapter/package gates; record actual measured variation, no host/throughput/SLO",
+    "030 P0 complete large archive export >50k synthetic fixture with immutable indexed manifest/bounded page or streaming and independent exact bytes; preserve old contract and no public runtime",
+    "redacted observability aggregates/alarms and isolated encrypted-copy restore drill; actual host/offsite/key custody/physical devices/recovery approval separately"
   ],
   "phase0BaselineComplete": true,
-  "activeWork": "028 isolated optional max-one Bearer FIFO and role outcome attribution, actual local candidate PASS (760 primary each,33→51 success; chiefly shifted rejection upstream), exact repeat/four CI pending",
+  "activeWork": "029 independently paced mixed 2720 planned, hardened actual local candidate PASS with899 exact durable/independent HTTP reads and no hidden retry, exact clean repeat/four CI pending",
   "phase1HostStatus": "BLOCKED"
 }

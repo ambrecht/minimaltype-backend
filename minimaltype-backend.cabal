@@ -36,7 +36,7 @@ test-suite production-context-tests
   type: exitcode-stdio-1.0
   hs-source-dirs: test
   main-is: ProductionContextLab.hs
-  other-modules: ProductionLabHarness, ProductionTenantSpec, ProductionEntrySpec, ProductionEntryHttpSpec, RolePoolSpec, RoleReadinessSpec, ProductionArchiveHttpSpec, ProductionArchiveLoadSpec
+  other-modules: ProductionLabHarness, ProductionTenantSpec, ProductionEntrySpec, ProductionEntryHttpSpec, RolePoolSpec, RoleReadinessSpec, ProductionArchiveHttpSpec, ProductionArchiveLoadSpec, ProductionArchivePacedSpec
   build-depends: minimaltype-backend, hspec, async, network, wai, warp, process, directory
   ghc-options: -threaded
 
