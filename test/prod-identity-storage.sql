@@ -328,8 +328,8 @@ DECLARE
     allowed_select text[];
     allowed_insert text[];
     allowed_update text[];
-    roles text[] := ARRAY['genesis_prod_storage_owner','genesis_prod_identity_api','genesis_prod_lookup','genesis_prod_issuer','genesis_prod_context_api','genesis_prod_revoker','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker','genesis_prod_add_issuer'];
-    denied_roles text[] := ARRAY['genesis_app','genesis_auth','genesis_alpha_auth','genesis_identity_maintenance','genesis_prod_identity_api','genesis_prod_context_api'];
+    roles text[] := ARRAY['genesis_prod_storage_owner','genesis_prod_identity_api','genesis_prod_lookup','genesis_prod_issuer','genesis_prod_context_api','genesis_prod_revoker','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker','genesis_prod_add_issuer','genesis_prod_bearer_api'];
+    denied_roles text[] := ARRAY['genesis_app','genesis_auth','genesis_alpha_auth','genesis_identity_maintenance','genesis_prod_identity_api','genesis_prod_context_api','genesis_prod_bearer_api'];
     relations text[] := ARRAY['prod_user_handles','prod_credentials','prod_onboarding_grants','prod_session_grants','prod_ceremonies'];
     procedures text[] := ARRAY['prod_preserve_handle_binding','prod_preserve_credential_binding','prod_preserve_onboarding_grant','prod_preserve_session_provenance','prod_preserve_ceremony_binding'];
 BEGIN
@@ -524,7 +524,7 @@ BEGIN
             RAISE EXCEPTION 'unexpected production issuer account-lock column permission';
         END IF;
     END LOOP;
-    FOREACH role_name IN ARRAY ARRAY['genesis_prod_lookup','genesis_prod_revoker','genesis_prod_identity_api','genesis_prod_context_api','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker','genesis_prod_add_issuer'] LOOP
+    FOREACH role_name IN ARRAY ARRAY['genesis_prod_lookup','genesis_prod_revoker','genesis_prod_identity_api','genesis_prod_context_api','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker','genesis_prod_add_issuer','genesis_prod_bearer_api'] LOOP
         FOR column_name IN SELECT attname::text FROM pg_attribute
             WHERE attrelid='genesis.auth_sessions'::regclass AND attnum>0 AND NOT attisdropped
         LOOP

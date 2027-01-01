@@ -31,6 +31,14 @@ test-suite foundation-tests
   build-depends: minimaltype-backend, hspec, async, QuickCheck
   ghc-options: -threaded
 
+test-suite production-context-tests
+  import: warnings
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is: ProductionContextLab.hs
+  build-depends: minimaltype-backend, hspec
+  ghc-options: -threaded
+
 test-suite identity-http-tests
   import: warnings
   type: exitcode-stdio-1.0

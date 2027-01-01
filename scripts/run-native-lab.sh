@@ -30,18 +30,21 @@ if [[ ${1:-} == --target-stack ]]; then
   test_command=("${stack[@]}" test minimaltype-backend:test:foundation-tests --test-arguments '--randomize --seed 731711')
   restore_seed_command=("${stack[@]}" test minimaltype-backend:test:foundation-tests --test-arguments '--match "seeds exact original and verified identity for recovery"')
   identity_http_command=("${stack[@]}" test minimaltype-backend:test:identity-http-tests)
+  production_context_command=("${stack[@]}" test minimaltype-backend:test:production-context-tests)
   health_command=("${stack[@]}" exec minimaltype-backend)
   hosted_binary=$("${stack[@]}" path --local-install-root)/bin/minimaltype-alpha
   [[ -x "$hosted_binary" ]] || { echo 'Missing target-stack hosted executable.' >&2; exit 1; }
   hosted_command=(env -u LD_LIBRARY_PATH "$hosted_binary" +RTS -N1 -M256m -RTS)
 else
   # Build via native package set, no Cabal dependency download required.
-  mkdir -p /tmp/mt-genesis-build/test /tmp/mt-genesis-build/app /tmp/mt-genesis-build/identity-http /tmp/mt-genesis-build/hosted
+  mkdir -p /tmp/mt-genesis-build/test /tmp/mt-genesis-build/app /tmp/mt-genesis-build/identity-http /tmp/mt-genesis-build/hosted /tmp/mt-genesis-build/prod-context
   packages=(-package aeson -package crypton -package memory -package uuid -package postgresql-simple -package hspec -package async -package QuickCheck)
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -itest -outputdir /tmp/mt-genesis-build/test -Wall -Werror=incomplete-patterns -threaded "${packages[@]}" -L"$T/usr/lib/x86_64-linux-gnu" test/Main.hs -o /tmp/mt-genesis-build/tests
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -itest -outputdir /tmp/mt-genesis-build/app -Wall -threaded -package servant-server -package warp -package aeson -L"$T/usr/lib/x86_64-linux-gnu" app/Main.hs -o /tmp/mt-genesis-build/health
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -itest -outputdir /tmp/mt-genesis-build/identity-http -Wall -Werror -threaded "${packages[@]}" -package wai -package warp -package http-types -package network -package process -package servant-server -package tagged -L"$T/usr/lib/x86_64-linux-gnu" test/IdentityHttpLab.hs -o /tmp/mt-genesis-build/identity-http-tests
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir /tmp/mt-genesis-build/hosted -Wall -Werror -threaded -rtsopts "${packages[@]}" -package wai -package warp -package http-types -package network -package unix -package servant-server -package tagged -L"$T/usr/lib/x86_64-linux-gnu" app/AlphaMain.hs -o /tmp/mt-genesis-build/minimaltype-alpha
+  "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -itest -outputdir /tmp/mt-genesis-build/prod-context -Wall -Werror -threaded "${packages[@]}" -L"$T/usr/lib/x86_64-linux-gnu" test/ProductionContextLab.hs -o /tmp/mt-genesis-build/production-context-tests
+  production_context_command=(/tmp/mt-genesis-build/production-context-tests)
   hosted_command=(/tmp/mt-genesis-build/minimaltype-alpha +RTS -N1 -M256m -RTS)
   identity_http_command=(/tmp/mt-genesis-build/identity-http-tests)
   test_command=(/tmp/mt-genesis-build/tests "$@" +RTS -N2)
@@ -382,8 +385,14 @@ apply_lab_migration mt_genesis_lab 018_production_add_credential.sql
     echo 'Additional credential migration changed retained prior state.' >&2; exit 1;
 }
 echo 'PASS nonempty additional credential upgrade preserves old Alpha/ordinary state'
-assert_lab_migrations_complete mt_genesis_lab
 apply_lab_migration mt_genesis_lab 018_production_add_credential.sql
+apply_lab_migration mt_genesis_lab 019_typed_namespace_capabilities.sql
+[[ "$(fingerprint_previous_identity)" == "$previous_identity_before" ]] || {
+    echo 'Typed namespace migration changed retained prior state.' >&2; exit 1;
+}
+echo 'PASS nonempty typed namespace upgrade preserves old Alpha/ordinary state'
+assert_lab_migrations_complete mt_genesis_lab
+apply_lab_migration mt_genesis_lab 019_typed_namespace_capabilities.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-identity-storage.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-identity-onboarding.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-identity-namespace.sql
@@ -405,6 +414,15 @@ apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql
 "${psql[@]}" -d mt_genesis_lab -f test/snapshot-security.sql
 "${test_command[@]}"
 "${identity_http_command[@]}"
+# Test-only disposable login memberships: always clean before restore seed.
+"${psql[@]}" -d mt_genesis_lab -f test/prod-context-lab-setup.sql
+if MT_CONTEXT_LAB_ADMIN="$(id -un)" "${production_context_command[@]}"; then
+    "${psql[@]}" -d mt_genesis_lab -f test/prod-context-lab-cleanup.sql
+else
+    context_status=$?
+    "${psql[@]}" -d mt_genesis_lab -f test/prod-context-lab-cleanup.sql
+    exit "$context_status"
+fi
 # The selected real archive/search case resets the lab and populates an exact
 # archive receipt and indexed projection before the recovery drill.
 "${restore_seed_command[@]}"

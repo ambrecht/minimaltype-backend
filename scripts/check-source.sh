@@ -7,6 +7,7 @@ export LD_LIBRARY_PATH="$T/usr/lib/x86_64-linux-gnu"
 GHC="$T/usr/lib/ghc/bin/ghc"
 args=(-B"$T/usr/lib/ghc/lib" -isrc -itest -fno-code -fforce-recomp -Wall -Wcompat -Wincomplete-patterns -Werror -package aeson -package crypton -package memory -package uuid -package postgresql-simple -package hspec -package async -package QuickCheck)
 "$GHC" "${args[@]}" test/Main.hs
+"$GHC" "${args[@]}" test/ProductionContextLab.hs
 "$GHC" "${args[@]}" -package wai -package warp -package http-types -package network -package process -package servant-server -package tagged test/IdentityHttpLab.hs
 "$GHC" "${args[@]}" -package wai -package warp -package http-types -package network -package unix -package servant-server -package tagged dev/MvpMain.hs
 "$GHC" "${args[@]}" -package wai -package warp -package http-types -package network -package unix -package servant-server -package tagged app/AlphaMain.hs
@@ -25,6 +26,31 @@ fi
 grep -q 'verifiedAccount' "$probe/forge.log"
 grep -qi 'not in scope' "$probe/forge.log"
 echo 'PASS: cannot construct verified AccountContext from arbitrary AccountId'
+cat > "$probe/ForgeNamespace.hs" <<'HS'
+module ForgeNamespace where
+import Core.Types
+import Modules.Identity.Context
+import qualified Data.ByteString as B
+import Data.Time (UTCTime)
+forge :: AccountId -> B.ByteString -> UTCTime -> AccountContext
+forge = AccountContext Production
+HS
+if "$GHC" "${args[@]}" "$probe/ForgeNamespace.hs" > "$probe/namespace.log" 2>&1; then
+  echo 'FAIL: production namespace context forged' >&2; exit 1
+fi
+grep -q 'AccountContext' "$probe/namespace.log"
+grep -Eqi 'not in scope|Illegal term-level use' "$probe/namespace.log"
+cat > "$probe/ForgeLane.hs" <<'HS'
+module ForgeLane where
+import Modules.Identity.Context
+forgeLane = Production
+HS
+if "$GHC" "${args[@]}" "$probe/ForgeLane.hs" > "$probe/lane.log" 2>&1; then
+  echo 'FAIL: production namespace discriminator exported' >&2; exit 1
+fi
+grep -q 'Production' "$probe/lane.log"
+grep -qi 'not in scope' "$probe/lane.log"
+echo 'PASS: cannot forge or relabel production AccountContext namespace'
 cat > "$probe/ForgeTransaction.hs" <<'HS'
 module ForgeTransaction where
 import Infrastructure.DB.Transaction

@@ -17,6 +17,7 @@ import qualified Data.Text as T
 import Data.UUID (UUID)
 import qualified Data.UUID as UUID
 import Database.PostgreSQL.Simple
+import qualified Database.PostgreSQL.Simple.Transaction as Transaction
 import Modules.Entitlements.Policy
 import Modules.Identity.Context
 
@@ -51,7 +52,7 @@ withAuthorizedAccount ::
   IO a
 withAuthorizedAccount connection context expectedAccount capability lockMode operation
   | accountId context /= expectedAccount = reject WrongAccount
-  | otherwise = withTransaction connection $ do
+  | otherwise = Transaction.withTransactionMode (Transaction.TransactionMode Transaction.ReadCommitted Transaction.ReadWrite) connection $ do
       owner <- ownerContext connection context
       sequenceNumber <- assertAccount connection context owner capability lockMode
       operation connection owner sequenceNumber

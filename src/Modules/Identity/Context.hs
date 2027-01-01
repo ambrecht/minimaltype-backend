@@ -4,11 +4,13 @@ module Modules.Identity.Context
   ( AccountContext,
     authenticate,
     authenticateHosted,
+    authenticateProduction,
     accountId,
     accountSessionExpiresAt,
     revalidateContext,
     revokeToken,
     revokeHostedToken,
+    revokeProductionContext,
   )
 where
 
@@ -23,30 +25,37 @@ import Modules.Identity.Token (fingerprintPresentedToken)
 
 -- Only this module can construct an authenticated account capability.
 -- Do not derive Show: opaque credentials and fingerprints must never appear in logs.
-data AccountContext = AccountContext AccountId B.ByteString UTCTime
+data CredentialNamespace = Ordinary | HostedAlpha | Production
+
+data AccountContext = AccountContext CredentialNamespace AccountId B.ByteString UTCTime
 
 accountId :: AccountContext -> AccountId
-accountId (AccountContext authenticatedAccount _ _) = authenticatedAccount
+accountId (AccountContext _ authenticatedAccount _ _) = authenticatedAccount
 
 accountSessionExpiresAt :: AccountContext -> UTCTime
-accountSessionExpiresAt (AccountContext _ _ expiry) = expiry
+accountSessionExpiresAt (AccountContext _ _ _ expiry) = expiry
 
 -- Caller supplies dedicated auth-role connection, not manuscript role.
 authenticate :: Connection -> T.Text -> IO (Maybe AccountContext)
-authenticate = authenticateUsing "SELECT account_id, session_expires_at FROM genesis.authenticate_session(?)"
+authenticate = authenticateUsing Ordinary "SELECT account_id, session_expires_at FROM genesis.authenticate_session(?)"
 
 -- Hosted runtime checks the singleton owner in its own narrowly scoped DB function.
 authenticateHosted :: Connection -> T.Text -> IO (Maybe AccountContext)
-authenticateHosted = authenticateUsing "SELECT account_id, session_expires_at FROM genesis.alpha_authenticate_session(?)"
+authenticateHosted = authenticateUsing HostedAlpha "SELECT account_id, session_expires_at FROM genesis.alpha_authenticate_session(?)"
 
-authenticateUsing :: Query -> Connection -> T.Text -> IO (Maybe AccountContext)
-authenticateUsing lookupQuery authConnection token =
+-- Disabled production capability; no ordinary or Alpha HTTP route uses it.
+-- Caller must supply the narrow production bearer connection, not verifier.
+authenticateProduction :: Connection -> T.Text -> IO (Maybe AccountContext)
+authenticateProduction = authenticateUsing Production "SELECT account_id, session_expires_at FROM genesis.prod_authenticate_session(?)"
+
+authenticateUsing :: CredentialNamespace -> Query -> Connection -> T.Text -> IO (Maybe AccountContext)
+authenticateUsing namespace lookupQuery authConnection token =
   case fingerprintPresentedToken token of
     Nothing -> pure Nothing
-    Just digest -> lookupActiveAccount lookupQuery authConnection digest
+    Just digest -> lookupActiveAccount namespace lookupQuery authConnection digest
 
-lookupActiveAccount :: Query -> Connection -> B.ByteString -> IO (Maybe AccountContext)
-lookupActiveAccount lookupQuery authConnection digest = do
+lookupActiveAccount :: CredentialNamespace -> Query -> Connection -> B.ByteString -> IO (Maybe AccountContext)
+lookupActiveAccount namespace lookupQuery authConnection digest = do
   matchingAccounts <-
     query
       authConnection
@@ -54,16 +63,21 @@ lookupActiveAccount lookupQuery authConnection digest = do
       (Only (Binary digest)) ::
       IO [(UUID, UTCTime)]
   pure $ case matchingAccounts of
-    [(owner, expiry)] -> fmap (\account -> AccountContext account digest expiry) (mkAccountId (UUID.toText owner))
+    [(owner, expiry)] -> fmap (\account -> AccountContext namespace account digest expiry) (mkAccountId (UUID.toText owner))
     _ -> Nothing
 
 -- Must be called after owner context set and owner lock acquired by caller.
 revalidateContext :: Connection -> AccountContext -> IO Bool
-revalidateContext connection (AccountContext _ digest _) = do
+revalidateContext connection (AccountContext namespace _ digest _) = do
+  -- No fallback from an exact namespace to generic legacy validation.
+  let statement = case namespace of
+        Ordinary -> "SELECT genesis.context_token_valid(?)"
+        HostedAlpha -> "SELECT genesis.alpha_context_token_valid(?)"
+        Production -> "SELECT genesis.prod_context_token_valid(?)"
   validity <-
     query
       connection
-      "SELECT genesis.context_token_valid(?)"
+      statement
       (Only (Binary digest)) ::
       IO [Only Bool]
   pure (validity == [Only True])
@@ -86,3 +100,16 @@ revokeUsing revokeQuery authConnection token =
           (Only (Binary digest)) ::
           IO [Only Bool]
       pure (revoked == [Only True])
+
+-- Only an existing opaque production capability selects the owner and
+-- digest. Generic/Alpha capabilities cannot be relabeled as production.
+revokeProductionContext :: Connection -> AccountContext -> IO Bool
+revokeProductionContext authConnection (AccountContext Production owner digest _) = do
+  revoked <-
+    query
+      authConnection
+      "SELECT genesis.prod_revoke_session(?,?)"
+      (accountUUID owner, Binary digest) ::
+      IO [Only Bool]
+  pure (revoked == [Only True])
+revokeProductionContext _ _ = pure False

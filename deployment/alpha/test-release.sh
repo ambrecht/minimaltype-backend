@@ -28,6 +28,14 @@ printf 'ALPHA_IMAGE=%s\nALPHA_SECRETS_DIR=%s\nALPHA_BACKUP_DIR=%s\n' "$image" "$
 # authentication route or fixture is present in any release image or archive.
 "${compose[@]}" exec -T db bash -ec 'export PGPASSWORD=$(cat /run/secrets/alpha_admin.password); exec psql -X -h 127.0.0.1 -U alpha_admin -d mt_genesis_alpha -v ON_ERROR_STOP=1' <<'SQL'
 BEGIN;
+DO $$ BEGIN
+    IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname LIKE 'mt_context_%')
+       OR EXISTS(SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.roleid OR r.oid=m.member
+            WHERE r.rolname LIKE 'genesis_prod_%')
+       OR EXISTS(SELECT 1 FROM pg_roles WHERE rolname LIKE 'genesis_prod_%' AND rolcanlogin)
+    THEN RAISE EXCEPTION 'packaged release contains synthetic or enabled production role membership'; END IF;
+END $$;
+\echo PASS packaged isolated release has no synthetic context roles or production memberships
 INSERT INTO genesis.accounts(owner_id,sync_seq) VALUES (gen_random_uuid(),1) RETURNING owner_id \gset
 INSERT INTO genesis.alpha_owner(owner_id,bootstrap_hash,bootstrap_expires_at)
 VALUES (:'owner_id', sha256(convert_to(gen_random_uuid()::text,'UTF8')), clock_timestamp()+interval '30 minutes');

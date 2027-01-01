@@ -150,3 +150,17 @@ Base a5f2c2518998b3dcf9b763e342417ffa10675ada; source/test patch SHA256 bbab2504
 | Isolation | PASS | Both issue and completion RR live proof/ticket fail closed, exact state unchanged before rollback, same proof/ticket RC succeeds. |
 | Production WebAuthn/BFF/typed context/recovery | NOT TESTED | No actual crypto/device/auth/public runtime. Next type-tagged Haskell exact revalidation/isolated roles, then actual verifier/key scopes and tenant acceptance. |
 | Exact source CI | NOT TESTED | Pending commit, exact clean local repeat and native/target/adapter/package. |
+
+### ID-01 018 exact isolated additional credential registration PASS
+
+Commit 1e77b984c19be8b933a345287d5f9a8e090c2bc7, exact clean local full exit0; [CI 53084447920](https://github.com/ambrecht/minimaltype-backend/actions/runs/53084447920) native 164381466663, target 164381466328, adapter 164381466598 all success; [package 53084447932/164381466526](https://github.com/ambrecht/minimaltype-backend/actions/runs/53084447932/job/164381466526) PASS, artifact18380307596 7d. Actual five observed-lock race categories, three-mode causal/immutable mapping/FK retention/rollback and scope checks,18 ledger/repeat previous state,35 canonical restored tables,52/0+400+9,ordinary tenant100/398/900+300,hosted Alpha/MVP. No actual verifier/BFF/context/recovery production acceptance.
+
+### NS-23 / ID-01 019 local candidate — typed namespace (scoped PASS only)
+
+| Scope | Status | Actual evidence |
+| --- | --- | --- |
+| Exact namespace, opaque context, independent SQL ACL | PASS | Real restricted synthetic roles; ordinary/Alpha historical compatibility, prod exact lookup and revalidation, dual/foreign/expired/inactive denial, wrong connection 42501 no fallback, constructor/namespace inaccessible compile probes. |
+| Authorized typed archive transaction | PASS | Actual production-issued contexts, exact originals/receipts/changes, replay, foreign expected owner/session, injected receipt fault rollback, GUC reset and reusable connection, default RR changed to explicit RC, credential/account/Alpha marker revocation after context creation, prod targeted revoke. |
+| Transient roles and native regression | PASS | Cleanup verifies zero production group members, 19 migration repeat, old canonical state, 35 exact restored tables/schema/roles, 1 typed example + 52 foundation examples / 0 failures, 400 properties, 9 schemas, ordinary TENANT-03 and hosted Alpha/MVP. |
+| Exact remote/packaged CI | NOT TESTED | Remote clean repetition and four exact CI jobs required; actual packaged zero production runtime members assertion added. |
+| Production end-to-end | NOT TESTED | No runtime/public route; actual WebAuthn/BFF/recovery/100 production-provenance owners and concurrent capacity still open. |

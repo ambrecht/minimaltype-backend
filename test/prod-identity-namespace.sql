@@ -356,7 +356,7 @@ DECLARE
     expected_api text;
     scope_roles text[] := ARRAY['genesis_app','genesis_auth','genesis_alpha_auth','genesis_identity_maintenance',
         'genesis_prod_storage_owner','genesis_prod_issuer','genesis_prod_lookup','genesis_prod_revoker',
-        'genesis_prod_identity_api','genesis_prod_context_api','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker','genesis_prod_add_issuer'];
+        'genesis_prod_identity_api','genesis_prod_context_api','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker','genesis_prod_add_issuer','genesis_prod_bearer_api'];
 BEGIN
     FOREACH signature IN ARRAY ARRAY['genesis.prod_authenticate_session(bytea)',
         'genesis.prod_context_token_valid(bytea)','genesis.prod_revoke_session(uuid,bytea)'] LOOP
@@ -372,7 +372,8 @@ BEGIN
         FOREACH role_name IN ARRAY scope_roles LOOP
             IF has_function_privilege(role_name,signature,'EXECUTE')
                 IS DISTINCT FROM (role_name IN(expected_owner,expected_api)
-                    OR (role_name IN ('genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker','genesis_prod_add_issuer') AND signature='genesis.prod_authenticate_session(bytea)'))
+                    OR (role_name IN ('genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker','genesis_prod_add_issuer') AND signature='genesis.prod_authenticate_session(bytea)')
+                    OR (role_name='genesis_prod_bearer_api' AND signature IN('genesis.prod_authenticate_session(bytea)','genesis.prod_revoke_session(uuid,bytea)')))
             THEN RAISE EXCEPTION 'unexpected namespace entrypoint authority: %, %',role_name,signature; END IF;
         END LOOP;
     END LOOP;
@@ -387,4 +388,18 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 \echo PASS production namespace restricted execute ACL and fixed definer ownership; lock-only account permission denies write
+DO $$ BEGIN
+    IF NOT EXISTS(SELECT 1 FROM pg_proc p JOIN pg_roles r ON r.oid=p.proowner
+        WHERE p.oid='genesis.alpha_context_token_valid(bytea)'::regprocedure
+          AND r.rolname='genesis_alpha_issuer' AND p.prosecdef
+          AND p.proconfig @> ARRAY['search_path=pg_catalog, genesis, pg_temp'])
+       OR EXISTS(SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+        WHERE p.oid='genesis.alpha_context_token_valid(bytea)'::regprocedure AND a.grantee=0)
+       OR NOT has_function_privilege('genesis_app','genesis.alpha_context_token_valid(bytea)','EXECUTE')
+       OR has_function_privilege('genesis_auth','genesis.alpha_context_token_valid(bytea)','EXECUTE')
+       OR has_function_privilege('genesis_prod_bearer_api','genesis.alpha_context_token_valid(bytea)','EXECUTE')
+       OR has_function_privilege('genesis_prod_context_api','genesis.alpha_context_token_valid(bytea)','EXECUTE')
+    THEN RAISE EXCEPTION 'unsafe exact Alpha checker ACL'; END IF;
+END $$;
+\echo PASS exact Alpha typed checker definer and narrow bearer capability ACL
 ROLLBACK;

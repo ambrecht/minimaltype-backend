@@ -43,7 +43,7 @@ BEGIN
  INSERT INTO genesis.session_state(owner_id,session_id,revision) VALUES ('fba009a3-bdc3-4675-8217-61c259bca6ec','00000000-0000-4000-8000-000000005300',1);
 END $$;
 REVOKE ALL ON FUNCTION public.lab_reset() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.lab_reset() TO genesis_app;
+GRANT EXECUTE ON FUNCTION public.lab_reset() TO mt_app;
 SELECT public.lab_reset();
 -- Test-only, guarded expiry helper; not part of product migrations.
 CREATE FUNCTION public.lab_expire_soon(p_owner uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,genesis AS $$
@@ -52,7 +52,7 @@ BEGIN
  UPDATE genesis.entitlements SET valid_until=clock_timestamp()+interval '100 milliseconds' WHERE owner_id=p_owner AND entitlement='cloud_sync';
 END $$;
 REVOKE ALL ON FUNCTION public.lab_expire_soon(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.lab_expire_soon(uuid) TO genesis_app;
+GRANT EXECUTE ON FUNCTION public.lab_expire_soon(uuid) TO mt_app;
 
 -- Test-only expiry injection; never used by a hosted service.
 CREATE FUNCTION public.lab_expire_login_challenge(challenge_digest bytea) RETURNS void
