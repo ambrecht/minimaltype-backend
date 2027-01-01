@@ -73,6 +73,7 @@ module Modules.Identity.ProductionEntry
     EntryRateKey,
     mkEntryRateKey,
     chargeEntryRate,
+    chargePreverifyRate,
     registrationCredential,
     assertionCredential,
   )
@@ -590,3 +591,17 @@ chargeEntryRate connection (EntryRateKey key) bearer binding credential grant = 
     "SELECT genesis.prod_charge_entry_rate(?,?,?,?)"
     (browserKey <$> binding, credentialKey <$> credential, ownerKey <$> owner, grantKey <$> grant)
     >>= boolResult
+
+-- Separate cost admission for the trusted verifier, without an identity
+-- lookup or a claim that the presented credential exists.
+chargePreverifyRate :: Connection -> EntryRateKey -> BrowserBinding -> EntryCredentialId -> IO Bool
+chargePreverifyRate connection (EntryRateKey key) (BrowserBinding binding) (EntryCredentialId credential) =
+  inEntryTransaction connection $
+    query
+      connection
+      "SELECT genesis.prod_charge_preverify_rate(?,?)"
+      (keyed "binding" binding, keyed "credential" credential)
+      >>= boolResult
+  where
+    keyed domain raw =
+      Binary (BA.convert (hmac key ("minimaltype.prod.preverify-rate.v1\0" <> domain <> "\0" <> raw) :: HMAC SHA256) :: B.ByteString)

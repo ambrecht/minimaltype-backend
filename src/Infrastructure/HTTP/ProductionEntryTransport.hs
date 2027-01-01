@@ -27,7 +27,7 @@ import Modules.Identity.ProductionEntry
 import Network.HTTP.Types
 import Network.Wai
 
-data EntryRoute = OnboardIssue | OnboardComplete | AuthIssue | AuthCredential | AuthComplete
+data EntryRoute = OnboardIssue | OnboardComplete | AuthIssue | AuthCredential | AuthComplete | Preverify
 
 data EntryCommand
   = IssueOnboard OnboardingGrant BrowserBinding
@@ -35,6 +35,7 @@ data EntryCommand
   | IssueAuth BrowserBinding
   | LookupAuth AuthenticationChallenge BrowserBinding EntryCredentialId UserHandle
   | CompleteAuth AuthenticationChallenge BrowserBinding TrustedAssertion
+  | PreverifyBudget BrowserBinding EntryCredentialId
 
 -- Exact raw route, no encoded/dot/trailing-slash aliases.
 entryRoute :: B.ByteString -> Maybe EntryRoute
@@ -44,6 +45,7 @@ entryRoute path = case path of
   "/internal/v1/prod-entry/auth/challenge" -> Just AuthIssue
   "/internal/v1/prod-entry/auth/credential" -> Just AuthCredential
   "/internal/v1/prod-entry/auth/complete" -> Just AuthComplete
+  "/internal/v1/prod-entry/verify-budget" -> Just Preverify
   _ -> Nothing
 
 productionEntryApplication :: EntryKeyRing -> DatabaseSlot -> IO Application
@@ -153,6 +155,9 @@ parseEntryCommand selected = JSON.withObject "ProductionEntryCommand" $ \fields 
       <$> validated mkAuthenticationChallenge fields "challenge"
       <*> validated mkBrowserBinding fields "binding"
       <*> (fields JSON..: "assertion" >>= parseTrustedAssertion)
+  Preverify -> do
+    expectKeys ["binding", "credentialId"] fields
+    PreverifyBudget <$> validated mkBrowserBinding fields "binding" <*> validated mkEntryCredentialId fields "credentialId"
 
 parseTrustedRegistration :: JSON.Value -> Parser TrustedRegistration
 parseTrustedRegistration = JSON.withObject "TrustedRegistration" $ \fields -> do
@@ -197,6 +202,7 @@ executeEntryCommand requestId command connection = case command of
     maybe (unauthenticated requestId) metadataResponse <$> lookupAuthenticationCredential connection challenge binding credential handle
   CompleteAuth challenge binding trustedResult ->
     maybe (unauthenticated requestId) grantResponse <$> completeTrustedAuthentication connection challenge binding trustedResult
+  PreverifyBudget _ _ -> pure (temporaryFailure requestId) -- budget-only route never invokes domain work
 
 initialResponse :: InitialChallenge -> Response
 initialResponse issued =
@@ -430,14 +436,20 @@ withEntryBudget rate requestId connection bearer binding credential grant action
   if accepted then action else pure (failureResponse requestId status429 "rate_limited" True)
 
 applyEntryBudget :: Maybe EntryRateKey -> T.Text -> EntryCommand -> Connection -> IO Response
-applyEntryBudget rate requestId command connection =
-  let (binding, credential, grant) = case command of
-        IssueOnboard g b -> (b, Nothing, Just g)
-        CompleteOnboard g _ b registration -> (b, Just (registrationCredential registration), Just g)
-        IssueAuth b -> (b, Nothing, Nothing)
-        LookupAuth _ b c _ -> (b, Just c, Nothing)
-        CompleteAuth _ b assertion -> (b, Just (assertionCredential assertion), Nothing)
-   in withEntryBudget rate requestId connection Nothing (Just binding) credential grant $
+applyEntryBudget rate requestId command connection = case command of
+  IssueOnboard grant binding -> dispatch binding Nothing (Just grant)
+  CompleteOnboard grant _ binding registration -> dispatch binding (Just (registrationCredential registration)) (Just grant)
+  IssueAuth binding -> dispatch binding Nothing Nothing
+  LookupAuth _ binding credential _ -> dispatch binding (Just credential) Nothing
+  CompleteAuth _ binding assertion -> dispatch binding (Just (assertionCredential assertion)) Nothing
+  PreverifyBudget binding credential -> case rate of
+    Nothing -> pure (failureResponse requestId status404 "not_found" False)
+    Just key -> do
+      accepted <- chargePreverifyRate connection key binding credential
+      pure (if accepted then emptyResponse status204 else failureResponse requestId status429 "rate_limited" True)
+  where
+    dispatch binding credential grant =
+      withEntryBudget rate requestId connection Nothing (Just binding) credential grant $
         executeEntryCommand requestId command connection
 
 applyLifecycleBudget :: Maybe EntryRateKey -> T.Text -> LifecycleCommand -> LifecycleToken -> Connection -> IO Response

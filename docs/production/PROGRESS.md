@@ -610,3 +610,48 @@ read or logged. Local bash syntax and diff check PASS; local cloud no
 Docker/privileged stage provisioner, actual package correction awaits CI.
 Native/adapter exact509e SUCCESS at diagnosis, target pending. No new
 runtime logic, no data change, no permission widening, no deployment.
+
+## 025 independent private preverification cost budget and virtual witness
+
+Additive migration025 preserves dispatch counter rows and separate capacity
+(600 global, binding24, credential48, owner100, grant24), adds independently
+locked preverify lane300 global, binding12/credential24 only. Shared private
+fixed-lane helper inaccessible runtime, narrow existing entry-scope
+POST /internal/v1/prod-entry/verify-budget canonical binding + presented
+credential only, no bearer/owner/source selector. Backend-only rate key
+and distinct HMAC domain, separately committed RC 204 or generic429.
+No identity lookup, no cryptographic proof, no dispatch double count;
+separate real cost budgets. Lane reset can't consume/reset other lane;
+bounded2400+600 opaque rows, no raw identifiers. Exact machine request SHA
+11e279935d70c19c9edab51dbb8aa6af682f4bd0fdfce15f81db8e917059352c.
+Actual trusted BFF must invoke before cryptography/lookup on all four verify
+routes, after exact Origin/CSRF/cookie/action/canonical ID. Invalid origin/
+malformed/untrusted preflight and source limits remain ingress/BFF controls.
+No public or hosted rate acceptance.
+
+Exact local6a81ad50ec76a3bc85ceaa9b4ff81470ed96c25d actual stage25 migrations,
+486 positive /580 negative HTTP checks; dispatch exhausted600 and newly
+admitted independent preverify, binding12, credential24 across rotated
+bindings, aggregate random canonical subjects exhaust300, no-store generic429,
+invalid bearer/key/owner field denial, archive read remains available.
+Independent actual database both exact global counts, ≤2400+600 opaque
+rows, no direct app/bearer/helper/raw rights, two independent owners/six
+committed sessions/target proof and preserved originals/receipts/changes,
+actual readiness fault/recovery and cleanup. Independent security peer
+no material blocker.
+
+Exact localbee48c7906f244d844f574a2e290f97d7c533798 full native exit0 52/0 and
+28/0, exact seven-function role, dispatch reset independent preverify,
+migration repeat/nonempty/restore/Alpha/hosted, paced2720/902 exact durable
+writes and no extra rows/role backends, 100 foreign/200 positive donors,
+50,106 frozen +50,107 fresh >50k originals exact bytes/hash, full account
+archive prep6165ms/verify1436ms. Root-approved explicit
+production-candidate-session-preverify-virtual report retains six-grant/
+five-revocation/proof/target checks, adds only observed minute and
+domain-separated failed challenge digest. Independent DB proves exact unused
+authenticate ticket attempt0 issued same minute and preverify counter ≥2;
+no extra grant. Structural SQL generation and aggregate-only summary checked,
+actual genuine BFF bad-signature then intended valid login not yet run.
+No whole-run count across window rollover, no physical proof.
+Preserve separate narrow c863 package owner correction; final combined
+stage and remote full CI required. No competing push or live deployment.

@@ -23,7 +23,8 @@ DECLARE
     'genesis.prod_issue_authentication_challenge(bytea,bytea,integer)'::regprocedure::oid,
     'genesis.prod_authentication_credential(bytea,bytea,integer,bytea,bytea)'::regprocedure::oid,
     'genesis.prod_complete_verified_authentication(bytea,bytea,integer,bytea,bytea,bigint,bigint,boolean,boolean,boolean,bytea)'::regprocedure::oid,
-    'genesis.prod_charge_entry_rate(bytea,bytea,bytea,bytea)'::regprocedure::oid];
+    'genesis.prod_charge_entry_rate(bytea,bytea,bytea,bytea)'::regprocedure::oid,
+    'genesis.prod_charge_preverify_rate(bytea,bytea)'::regprocedure::oid];
   proc record; relation record; col record;
 BEGIN
   IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='genesis_prod_entry_api' AND NOT rolcanlogin AND NOT rolinherit
@@ -58,6 +59,10 @@ DO $$ BEGIN
     RAISE EXCEPTION 'entry accessed bearer lookup';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN
+    PERFORM genesis.prod_charge_entry_budget('preverify',NULL,NULL,NULL,NULL);
+    RAISE EXCEPTION 'entry accessed generic private lane helper';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
     PERFORM genesis.prod_rate_authenticated_owner(NULL);
     RAISE EXCEPTION 'anonymous entry accessed rate owner resolver';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
@@ -77,14 +82,16 @@ END $$;
 RESET ROLE;
 -- Guarded synthetic test: a backward-clock observation must not reopen an
 -- exhausted bucket. Expiring only dedicated rate counters is permitted.
-UPDATE genesis.prod_entry_rate_window SET minute_bucket=floor(extract(epoch FROM clock_timestamp())/60)::bigint+2,attempts=600;
+UPDATE genesis.prod_entry_rate_window SET minute_bucket=floor(extract(epoch FROM clock_timestamp())/60)::bigint+2,attempts=600 WHERE lane='dispatch';
 SET LOCAL ROLE genesis_prod_entry_api;
 DO $$ BEGIN
  IF genesis.prod_charge_entry_rate(sha256(convert_to('synthetic-rate-rollback','UTF8')),NULL,NULL,NULL)
  THEN RAISE EXCEPTION 'clock rollback reopened global quota'; END IF;
+ IF NOT genesis.prod_charge_preverify_rate(sha256(convert_to('preverify-binding','UTF8')),sha256(convert_to('preverify-credential','UTF8')))
+ THEN RAISE EXCEPTION 'exhausted dispatch quota blocked preverification lane'; END IF;
 END $$;
 RESET ROLE;
-UPDATE genesis.prod_entry_rate_window SET minute_bucket=floor(extract(epoch FROM clock_timestamp())/60)::bigint-2,attempts=600;
+UPDATE genesis.prod_entry_rate_window SET minute_bucket=floor(extract(epoch FROM clock_timestamp())/60)::bigint-2,attempts=600 WHERE lane='dispatch';
 INSERT INTO genesis.prod_entry_rate_subjects(kind,key_digest,attempts)
 VALUES('binding',sha256(convert_to('synthetic-expired-counter','UTF8')),24);
 SET LOCAL ROLE genesis_prod_entry_api;
@@ -94,11 +101,14 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 DO $$ BEGIN
- IF (SELECT attempts FROM genesis.prod_entry_rate_window WHERE singleton)<>1
- OR (SELECT count(*) FROM genesis.prod_entry_rate_subjects)<>1
- OR NOT EXISTS(SELECT 1 FROM genesis.prod_entry_rate_subjects WHERE kind='binding'
+ IF (SELECT attempts FROM genesis.prod_entry_rate_window WHERE lane='dispatch')<>1
+ OR (SELECT count(*) FROM genesis.prod_entry_rate_subjects WHERE lane='dispatch')<>1
+ OR NOT EXISTS(SELECT 1 FROM genesis.prod_entry_rate_subjects WHERE lane='dispatch' AND kind='binding'
     AND key_digest=sha256(convert_to('synthetic-new-counter','UTF8')) AND attempts=1)
  THEN RAISE EXCEPTION 'counter reset retained old subjects or wrong count'; END IF;
+ IF (SELECT attempts FROM genesis.prod_entry_rate_window WHERE lane='preverify')<>1
+ OR (SELECT count(*) FROM genesis.prod_entry_rate_subjects WHERE lane='preverify')<>2
+ THEN RAISE EXCEPTION 'dispatch reset changed preverification lane'; END IF;
 END $$;
 ROLLBACK;
-\echo PASS disabled production entry role exact six functions including bounded rate charge, zero members, no raw columns/context/lifecycle/bearer rights
+\echo PASS disabled production entry role exact seven functions including separate bounded dispatch and preverification charge, zero members, no raw columns/context/lifecycle/bearer rights

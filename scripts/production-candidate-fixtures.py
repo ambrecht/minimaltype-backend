@@ -121,8 +121,15 @@ def descriptor(root, commit, schema_sha, schema_path):
 
 def report_sql(root):
     report = json.loads(private_read(root, "report.json"))
-    require(set(report) == {"kind", "registeredOwners", "committedGrants", "positiveChecks", "negativeChecks", "bearers", "revokedBearers", "originals"})
-    require(report["kind"] in ("production-transport-smoke", "production-rate-smoke", "production-session-management-smoke", "production-candidate-session-management-virtual", "production-lifecycle-smoke", "production-candidate-lifecycle-virtual", "production-candidate-virtual", "production-webauthn-virtual", "webauthn-virtual"))
+    preverify_virtual = report.get("kind") == "production-candidate-session-preverify-virtual"
+    expected_fields={"kind","registeredOwners","committedGrants","positiveChecks","negativeChecks","bearers","revokedBearers","originals"}
+    require(set(report) == (expected_fields | {"preverifyEvidence"} if preverify_virtual else expected_fields))
+    if preverify_virtual:
+        proof=report["preverifyEvidence"]
+        require(isinstance(proof,dict) and set(proof)=={"minuteBucket","failedChallengeSha256"})
+        require(type(proof["minuteBucket"]) is int and 0<proof["minuteBucket"]<1000000000)
+        require(isinstance(proof["failedChallengeSha256"],str) and re.fullmatch(r"[a-f0-9]{64}",proof["failedChallengeSha256"]))
+    require(report["kind"] in ("production-transport-smoke", "production-rate-smoke", "production-preverify-smoke", "production-session-management-smoke", "production-candidate-session-management-virtual", "production-candidate-session-preverify-virtual", "production-lifecycle-smoke", "production-candidate-lifecycle-virtual", "production-candidate-virtual", "production-webauthn-virtual", "webauthn-virtual"))
     for name in ("registeredOwners", "committedGrants", "positiveChecks", "negativeChecks"):
         require(type(report[name]) is int and 0 <= report[name] <= 10000)
     require(report["registeredOwners"] == 2 and 4 <= report["committedGrants"] <= 50)
@@ -152,8 +159,9 @@ def report_sql(root):
     values = ",".join(f"('{owner}'::uuid,decode('{digest}','hex'))" for owner,digest in evidence)
     fixtures = json.loads(private_read(root, "fixtures.json"))
     owner_list = ",".join("'" + owner + "'::uuid" for owner in OWNERS)
-    rate_management = report["kind"] == "production-rate-smoke"
-    session_management = rate_management or report["kind"] in ("production-session-management-smoke", "production-candidate-session-management-virtual")
+    preverify_management = report["kind"] == "production-preverify-smoke"
+    rate_management = preverify_management or report["kind"] == "production-rate-smoke"
+    session_management = rate_management or preverify_virtual or report["kind"] in ("production-session-management-smoke", "production-candidate-session-management-virtual")
     lifecycle = session_management or report["kind"] in ("production-lifecycle-smoke", "production-candidate-lifecycle-virtual")
     expected = report["registeredOwners"]
     credential_total = 3 if lifecycle else expected
@@ -221,14 +229,35 @@ THEN RAISE EXCEPTION 'synthetic verifier per-owner committed-state mismatch'; EN
  THEN RAISE EXCEPTION 'synthetic exact target session proof mismatch'; END IF;
 """
     if rate_management:
-        admin += """IF (SELECT attempts FROM genesis.prod_entry_rate_window WHERE singleton)<>600
- OR (SELECT count(*) FROM genesis.prod_entry_rate_subjects)>2400
- OR EXISTS(SELECT 1 FROM genesis.prod_entry_rate_subjects WHERE octet_length(key_digest)<>32
-     OR attempts>CASE kind WHEN 'binding' THEN 24 WHEN 'credential' THEN 48 WHEN 'owner' THEN 100 ELSE 24 END)
+        admin += """IF (SELECT attempts FROM genesis.prod_entry_rate_window WHERE lane='dispatch')<>600
+ OR (SELECT count(*) FROM genesis.prod_entry_rate_subjects WHERE lane='dispatch')>2400
+ OR EXISTS(SELECT 1 FROM genesis.prod_entry_rate_subjects WHERE lane='dispatch' AND (octet_length(key_digest)<>32
+     OR attempts>CASE kind WHEN 'binding' THEN 24 WHEN 'credential' THEN 48 WHEN 'owner' THEN 100 ELSE 24 END))
  OR has_column_privilege('prod_stage_entry','genesis.prod_entry_rate_subjects','key_digest','SELECT')
  OR has_function_privilege('prod_stage_app','genesis.prod_charge_entry_rate(bytea,bytea,bytea,bytea)','EXECUTE')
  OR has_function_privilege('prod_stage_bearer','genesis.prod_rate_authenticated_owner(bytea)','EXECUTE')
  THEN RAISE EXCEPTION 'synthetic exact bounded rate state/role mismatch'; END IF;
+"""
+    if preverify_management:
+        admin += """IF (SELECT attempts FROM genesis.prod_entry_rate_window WHERE lane='preverify')<>300
+ OR (SELECT count(*) FROM genesis.prod_entry_rate_subjects WHERE lane='preverify')>600
+ OR EXISTS(SELECT 1 FROM genesis.prod_entry_rate_subjects WHERE lane='preverify' AND
+     (octet_length(key_digest)<>32 OR kind NOT IN ('binding','credential')
+      OR attempts>CASE kind WHEN 'binding' THEN 12 ELSE 24 END))
+ OR has_function_privilege('prod_stage_app','genesis.prod_charge_preverify_rate(bytea,bytea)','EXECUTE')
+ OR has_function_privilege('prod_stage_bearer','genesis.prod_charge_preverify_rate(bytea,bytea)','EXECUTE')
+ OR has_function_privilege('prod_stage_entry','genesis.prod_charge_entry_budget(text,bytea,bytea,bytea,bytea)','EXECUTE')
+ THEN RAISE EXCEPTION 'synthetic exact independent preverification rate state/role mismatch'; END IF;
+"""
+    if preverify_virtual:
+        minute=report["preverifyEvidence"]["minuteBucket"]
+        failed=report["preverifyEvidence"]["failedChallengeSha256"]
+        admin += f"""IF NOT EXISTS(SELECT 1 FROM genesis.prod_entry_rate_window WHERE lane='preverify'
+             AND minute_bucket={minute} AND attempts>=2)
+ OR NOT EXISTS(SELECT 1 FROM genesis.prod_ceremonies WHERE challenge_hash=decode('{failed}','hex')
+     AND purpose='authenticate' AND policy_version=1 AND used_at IS NULL AND attempt_count=0
+     AND floor(extract(epoch FROM issued_at)/60)::bigint={minute})
+ THEN RAISE EXCEPTION 'synthetic virtual bad-signature preverification witness mismatch'; END IF;
 """
     for row in originals:
         owner,session,operation,digest = (row[k] for k in ("ownerId","sessionId","operationId","textSha256"))

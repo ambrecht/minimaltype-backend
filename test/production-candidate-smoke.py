@@ -534,7 +534,40 @@ def main():
         rejected_lookup(encoded(os.urandom(32)),encoded(os.urandom(32)),429)
         # Archive lane remains independent even when entry budget exhausted.
         archive_request("GET","/api/v1/sessions/"+originals[1]["sessionId"],owners[1],live)
-    kind="production-rate-smoke" if "--rate" in sys.argv[1:] else "production-session-management-smoke" if len(bearers)==6 else "production-lifecycle-smoke" if len(bearers)==5 else "production-transport-smoke"
+    if "--preverify" in sys.argv[1:]:
+        require("--rate" in sys.argv[1:])
+        prebinding=encoded(os.urandom(32)); precredential=encoded(os.urandom(32))
+        payload={"binding":prebinding,"credentialId":precredential}
+        request("/verify-budget",payload,403,wrong_key=True)
+        request("/verify-budget",{**payload,"ownerId":owners[0]},400)
+        request("/verify-budget",payload,403,token=live)
+        # Dispatch is already exhausted. Independent pre-verification lane
+        # can still charge its own canonical requests, no identity mutation.
+        for _ in range(12): require(request("/verify-budget",payload,204) is None)
+        require(request("/verify-budget",payload,429)["error"]=="rate_limited")
+        for _ in range(12):
+            require(request("/verify-budget",{**payload,"binding":encoded(os.urandom(32))},204) is None)
+        require(request("/verify-budget",{**payload,"binding":encoded(os.urandom(32))},429)["error"]=="rate_limited")
+        for _ in range(301):
+            subject={"binding":encoded(os.urandom(32)),"credentialId":encoded(os.urandom(32))}
+            headers={"Host":fixture["entryHost"],"Content-Type":"application/json",
+                "X-MinimalType-Production-Entry-Key-Id":fixture["entryKeyId"],
+                "X-MinimalType-Production-Entry-Key":fixture["entryKey"]}
+            with contextlib.closing(http.client.HTTPConnection("127.0.0.1",entry.port,timeout=7)) as connection:
+                connection.request("POST","/internal/v1/prod-entry/verify-budget",json.dumps(subject,separators=(",",":")),headers)
+                response=connection.getresponse(); raw=response.read()
+                require(response.getheader("Cache-Control")=="no-store" and response.status in (204,429))
+                if response.status==429:
+                    value=json.loads(raw)
+                    require(value["error"]=="rate_limited" and value["retryable"] is True)
+                    negatives+=1; break
+                require(not raw); positives+=1
+        else: raise RuntimeError("preverification global budget did not refuse")
+        require(int(time.time()//60)==window)
+        require(request("/verify-budget",{"binding":encoded(os.urandom(32)),"credentialId":encoded(os.urandom(32))},429)["error"]=="rate_limited")
+        rejected_lookup(encoded(os.urandom(32)),encoded(os.urandom(32)),429)
+        archive_request("GET","/api/v1/sessions/"+originals[1]["sessionId"],owners[1],live)
+    kind="production-preverify-smoke" if "--preverify" in sys.argv[1:] else "production-rate-smoke" if "--rate" in sys.argv[1:] else "production-session-management-smoke" if len(bearers)==6 else "production-lifecycle-smoke" if len(bearers)==5 else "production-transport-smoke"
     report = {"kind":kind,"registeredOwners":2,"committedGrants":len(bearers),"positiveChecks":positives,"negativeChecks":negatives,"bearers":bearers,"revokedBearers":revoked,"originals":originals}
     require(private_read(report_path) == b"")
     fd = os.open(report_path, os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW)
