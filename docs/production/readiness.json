@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "81aa3f72d0c24b1bf3f537d9ae4836c17e61c385",
-  "commitMeaning": "Last exact fully tested migration014 source; 015 isolated discoverable authentication candidate in progress",
+  "commit": "f82b988354aa0438fd1dcdcffac826c2c8990d57",
+  "commitMeaning": "Last exact fully tested migration015 source; migration016 isolated action-bound stepup evidence candidate in progress",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -235,12 +235,33 @@
       "migrationSha256": "09bd02443c7c601d0f466c49d7edd857803953b876b1f0d301a5df7db708692e",
       "environment": "pinned GHC9.6.6/PG17.12 isolated local",
       "result": "Initial quota fixture failed exact five-minute constraint; fixed same statement time, explicit READ COMMITTED and bounded count, corrected full suite exit0; final strengthened actual SQL and five observed-lock race cases passed incl committed account/credential state recheck with fresh ticket. Final strengthened full isolated sequence also exit0: 15 migration/repeat, previous identity canonical state, 32 exact tables, three SQL modes, 52/0+400+9, ordinary TENANT-03 100/398/900+300, hosted Alpha/MVP. Exact clean local and remote CI pending; no actual WebAuthn/runtime/device."
+    },
+    {
+      "status": "PASS",
+      "scope": "migration015 exact isolated discoverable verified-result authentication SQL",
+      "date": "2027-01-01",
+      "commit": "f82b988354aa0438fd1dcdcffac826c2c8990d57",
+      "environment": "pinned local GHC9.6.6 PG17.12 and CI native/GHC9.10.3 target/adapter/packaged",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53076440896",
+      "packageRun": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53076440927",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53076440927/artifacts/18376112388",
+      "result": "All four exact CI jobs+exact clean local exit0. Five observed lock races, three SQL modes, RR reject, 15 hash/ledger/repeat old state,32 canonical tables,52/0+400+9,ordinary tenant100/398/900+300,hosted Alpha/MVP and packaged restore; no actual WebAuthn/runtime."
+    },
+    {
+      "status": "PASS",
+      "scope": "local candidate 016 isolated action-bound stepup verified-result evidence SQL and lock races, exact CI pending",
+      "date": "2027-01-01",
+      "baseCommit": "f82b988354aa0438fd1dcdcffac826c2c8990d57",
+      "codePatchSha256": "9fe385010e2f646013b662da91206fe4432a53b508fc347b0d05707061b50501",
+      "migrationSha256": "7423e31be2336de81756d9836d60376fc1c385cd9b15f334dd153c7734aff294",
+      "environment": "pinned GHC9.6.6/PG17.12 isolated local",
+      "result": "First actual completion ambiguous account_id, fixed explicit alias; corrected full suite exit0; final strengthened SQL and four deterministic observed lock races PASS, target/current-session revoke/no mutation, short TTL, RR live donor deny, exact immutable intent/one-use evidence, no minted/extended bearer, role ACL. Final strengthened full isolated sequence also exit0: 16 ledger/repeat/old canonical,34 exact restored tables,three modes,52/0+400+9,ordinary tenant100/398/900+300,hosted Alpha/MVP. Exact clean local and remote CI pending; no actual WebAuthn or lifecycle."
     }
   ],
   "blockers": [
     "OPS-06 legitimate read-only actual host/deployment/owner device evidence absent",
     "DR-11 external key/storage and operational design not approved/verified",
-    "ID-01 exact 013 initial onboarding + 014 namespace, local 015 isolated discoverable verified-result SQL tested; exact CI, step-up/credential lifecycle, actual verifier/BFF scope, self-service/recovery and production auth not accepted",
+    "ID-01 exact 013/014/015 isolated SQL and local 016 action-bound stepup evidence tested; exact CI, 017 authority reduction/018 add registration, independent verifier/BFF scope, self-service/recovery and actual production auth not accepted",
     "TENANT-03 ordinary 100-owner test passed; production identity, pool, new endpoints and complete product isolation unproved",
     "EXIT-10 existing snapshot cap prevents complete large export",
     "LIFE-12 lifecycle not implemented",
@@ -250,12 +271,12 @@
     "NS-23 isolated SQL namespace gate exact 014 PASS; actual production typed context/owner-lock/BFF dispatch still NOT TESTED and mandatory before enablement"
   ],
   "nextActions": [
-    "complete exact migration015 local/native/target/adapter/packaged CI",
-    "016 isolated action-bound recent UV step-up evidence only (target credential immutable; same-owner, live current production session, one-use expiry, no lifetime extension)",
-    "017 separate add/remove/revoke-all consumption; last credential protection and exact session revocation, no recovery activation",
+    "complete exact migration016 local/native/target/adapter/packaged CI",
+    "017 targeted remove/revoke-all READ COMMITTED, exact consumed ticket proof and current session/target, last active credential denial under owner lock, exact nondual prod-only token revoke and deadline rollback",
+    "018 one registration ticket/proof and atomic fresh credential+ticket/proof consumption, no new account/recovery",
     "typed Haskell/BFF lane and 100 production-provenance owner checks only after isolated acceptance"
   ],
   "phase0BaselineComplete": true,
-  "activeWork": "ID-01 migration015 isolated discoverable challenge/verified-result authentication, no production runtime member or endpoint",
+  "activeWork": "ID-01 migration016 isolated action-bound stepup evidence only, no credential/session lifecycle or runtime member",
   "phase1HostStatus": "BLOCKED"
 }

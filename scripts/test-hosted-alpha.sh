@@ -47,6 +47,7 @@ done < migrations/manifest.sha256
 "${psql[@]}" -d mt_genesis_alpha -f test/prod-identity-onboarding.sql
 "${psql[@]}" -d mt_genesis_alpha -f test/prod-identity-namespace.sql
 "${psql[@]}" -d mt_genesis_alpha -f test/prod-identity-authentication.sql
+"${psql[@]}" -d mt_genesis_alpha -f test/prod-stepup-evidence.sql
 python3 - "$MT_ALPHA_SECRET_DIR" <<'PY' | "${psql[@]}" -d mt_genesis_alpha
 from pathlib import Path
 import secrets

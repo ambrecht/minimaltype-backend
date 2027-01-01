@@ -274,7 +274,7 @@ DECLARE
     helpers text[] := ARRAY['genesis.prod_lock_active_owner(uuid)',
         'genesis.prod_issue_session_for_verified_credential(uuid,bytea,bytea)'];
     denied_roles text[] := ARRAY['genesis_app','genesis_auth','genesis_alpha_auth','genesis_identity_maintenance',
-        'genesis_prod_lookup','genesis_prod_storage_owner','genesis_prod_context_api','genesis_prod_revoker'];
+        'genesis_prod_lookup','genesis_prod_storage_owner','genesis_prod_context_api','genesis_prod_revoker','genesis_prod_stepup_issuer'];
 BEGIN
     FOREACH signature IN ARRAY entrypoints||helpers LOOP
         IF NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_roles r ON r.oid=p.proowner
@@ -288,7 +288,8 @@ BEGIN
             RAISE EXCEPTION 'invalid production onboarding definer owner/search path/EXECUTE boundary';
         END IF;
         FOREACH role_name IN ARRAY denied_roles LOOP
-            IF has_function_privilege(role_name,signature,'EXECUTE') THEN
+            IF has_function_privilege(role_name,signature,'EXECUTE')
+                IS DISTINCT FROM (role_name='genesis_prod_stepup_issuer' AND signature='genesis.prod_lock_active_owner(uuid)') THEN
                 RAISE EXCEPTION 'non-production identity role can execute onboarding';
             END IF;
         END LOOP;

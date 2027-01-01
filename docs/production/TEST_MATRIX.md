@@ -103,3 +103,18 @@ Base 81aa3f72d0c24b1bf3f537d9ae4836c17e61c385; source/test patch SHA256 882c5a9d
 | Deterministic separate PostgreSQL contention | PASS | Observed actual blocker/peer chains: cross-owner same zero/zero ticket one grant, distinct same-credential stale CAS, actual unique-token expiry wait rollback, committed account/credential disable while owner-lock wait and nonexpired ticket, global cap99→100. |
 | Actual WebAuthn/BFF/production runtime/credential management | NOT TESTED | No independent cryptographic verifier, real-device proof, production role membership or endpoint; upcoming step-up and lifecycle proof, scoped transport, typed context and 100 production owners. |
 | Exact remote source CI | NOT TESTED | Pending commit, exact clean local repeat and native/target/adapter/package. |
+
+### ID-01 015 exact isolated discoverable verified-result authentication PASS
+
+Commit f82b988354aa0438fd1dcdcffac826c2c8990d57, full exact clean local exit0, [CI 53076440896](https://github.com/ambrecht/minimaltype-backend/actions/runs/53076440896) native 164355812137, target 164355812522, adapter 164355812505 all success, [package 53076440927/164355811696](https://github.com/ambrecht/minimaltype-backend/actions/runs/53076440927/job/164355811696) PASS; artifact18376112388 7-day retention. Actual three-mode SQL, five deterministic observed locks/races, READ COMMITTED quota and RR refusal, 15 migration repeat/nonempty old canonical state, 32 canonical restored tables,52/0+400+9, ordinary TENANT-03 100/398/900+300, hosted Alpha/MVP. No actual WebAuthn/BFF or runtime membership; production acceptance remains NOT_READY.
+
+### ID-01 016 action-bound stepup verified-result evidence candidate — scoped local proof
+
+Base f82b988354aa0438fd1dcdcffac826c2c8990d57; source/test patch SHA256 9fe385010e2f646013b662da91206fe4432a53b508fc347b0d05707061b50501; migration016 SHA256 7423e31be2336de81756d9836d60376fc1c385cd9b15f334dd153c7734aff294. First actual SQL completion failed ambiguous account_id reference; corrected explicit alias, complete corrected and final strengthened pinned local suites exit0 (16 ledger/repeat, old canonical state, 34 exact tables, three modes, 52/0,400 properties,9 schemas, ordinary TENANT-03 and hosted Alpha/MVP).
+| Scope | Status (isolated candidate) | Actual evidence |
+| --- | --- | --- |
+| Exact intent/evidence and trusted UV result | PASS | Composite FK wrong purpose/owner/session/browser/action/target denial, unbound ticket refusal, exact credential/handle/UV/BE/BS/CAS, replay and collision rollback, short effective session deadline, independently revoked current/target after lookup denies with no partial state, immutable evidence, unchanged bearer rows. |
+| Role and admission | PASS | Dedicated NOLOGIN stepup issuer has exact narrow rights and no auth-session mint/raw proof or manuscript authority; identity/context role separation; max4 owner active intent and actual RR rejection even with live bearer without partial ticket. |
+| Actual lock races | PASS | Same ticket two 0/0 creds exactly one evidence; distinct same-credential stale CAS; actual unique grant hash wait crossing current session/ticket deadline with full rollback; actual current-session revocation during owner lock wait, fresh ticket and no partial state. |
+| Credential lifecycle/recovery/real WebAuthn/runtime | NOT TESTED | Evidence only; no remove/add/revoke-all action, no public verifier/endpoint/members or physical acceptance; later 017/018 and typed runtime gates. |
+| Exact remote source CI | NOT TESTED | Pending commit, exact clean local repeat and native/target/adapter/package. |
