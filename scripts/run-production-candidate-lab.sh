@@ -44,7 +44,7 @@ GHC=$T/usr/lib/ghc/bin/ghc
 export LD_LIBRARY_PATH="$T/usr/lib/x86_64-linux-gnu"
 export PYTHONDONTWRITEBYTECODE=1
 OS_USER="$(id -un)"
-[[ "$OS_USER" =~ ^[a-zA-Z0-9_-]+$ && "$OS_USER" != prod_stage_entry && "$OS_USER" != prod_stage_bearer ]] || fail
+[[ "$OS_USER" =~ ^[a-zA-Z0-9_-]+$ && "$OS_USER" != prod_stage_entry && "$OS_USER" != prod_stage_bearer && "$OS_USER" != prod_stage_search ]] || fail
 DB=mt_genesis_production_stage
 state=$(mktemp -d /tmp/mt-production-candidate.XXXXXX)
 [[ -d "$state" && -O "$state" && ! -L "$state" ]] || fail
@@ -130,13 +130,14 @@ cleanup() {
           if [[ "$fault_active" == true ]]; then lab_psql "$DB" -c "ALTER ROLE prod_stage_bearer LOGIN" >/dev/null 2>&1 || result=1; fi
           lab_psql "$DB" >"$state/cleanup.log" 2>&1 <<'SQL'
 BEGIN;
-REVOKE SELECT ON public.prod_stage_marker FROM prod_stage_entry,prod_stage_bearer,prod_stage_app;
+REVOKE SELECT ON public.prod_stage_marker FROM prod_stage_entry,prod_stage_bearer,prod_stage_app,prod_stage_search;
 REVOKE genesis_app,genesis_prod_context_api FROM prod_stage_app;
 REVOKE genesis_prod_entry_api,genesis_prod_lifecycle_api FROM prod_stage_entry;
 REVOKE genesis_prod_bearer_api FROM prod_stage_bearer;
-DROP ROLE prod_stage_entry,prod_stage_bearer,prod_stage_app;
+REVOKE genesis_prod_search_worker FROM prod_stage_search;
+DROP ROLE prod_stage_entry,prod_stage_bearer,prod_stage_app,prod_stage_search;
 DO $$ BEGIN
- IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname IN ('prod_stage_entry','prod_stage_bearer','prod_stage_app'))
+ IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname IN ('prod_stage_entry','prod_stage_bearer','prod_stage_app','prod_stage_search'))
     OR EXISTS(SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.roleid OR r.oid=m.member WHERE r.rolname LIKE 'genesis_prod_%')
  THEN RAISE EXCEPTION 'synthetic verifier role cleanup incomplete'; END IF;
 END $$;
@@ -193,6 +194,7 @@ python3 scripts/production-candidate-fixtures.py generate "$state"
 printf '%s\n' 'host mt_genesis_production_stage prod_stage_entry 127.0.0.1/32 scram-sha-256' \
   'host mt_genesis_production_stage prod_stage_bearer 127.0.0.1/32 scram-sha-256' \
   'host mt_genesis_production_stage prod_stage_app 127.0.0.1/32 scram-sha-256' \
+  'host mt_genesis_production_stage prod_stage_search 127.0.0.1/32 scram-sha-256' \
   "host all $OS_USER 127.0.0.1/32 scram-sha-256" 'host all all 127.0.0.1/32 reject' \
   'host all all 0.0.0.0/0 reject' 'host all all ::0/0 reject' > "$state/cluster/pg_hba.conf"
 printf "\nmax_connections=12\n" >> "$state/cluster/postgresql.conf"
@@ -213,14 +215,16 @@ for migration in "${migration_names[@]}"; do
   lab_psql "$DB" -f "migrations/$migration" >>"$state/migrate.log" 2>&1
 done
 echo 'PASS exact fresh migration manifest applied'
-python3 scripts/production-candidate-fixtures.py fixture-sql "$state"
+search_fixture=()
+for arg in "${driver[@]}"; do if [[ "$arg" == --search ]]; then search_fixture=(--search); fi; done
+python3 scripts/production-candidate-fixtures.py fixture-sql "$state" "${search_fixture[@]}"
 verify_datadir || fail
 lab_psql "$DB" -f "$state/fixture.sql" >>"$state/migrate.log" 2>&1
 fixture_ready=true
 rm -- "$state/fixture.sql"
 verify_fixture || fail
 # Exact four synthetic role memberships and freshly allocated loopback ports.
-[[ "$(lab_psql "$DB" -Atc "SELECT count(*) FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.roleid JOIN pg_roles u ON u.oid=m.member WHERE (r.rolname,u.rolname) IN (('genesis_prod_entry_api','prod_stage_entry'),('genesis_prod_lifecycle_api','prod_stage_entry'),('genesis_prod_bearer_api','prod_stage_bearer'),('genesis_app','prod_stage_app'),('genesis_prod_context_api','prod_stage_app')) AND m.inherit_option AND NOT m.set_option AND NOT m.admin_option")" == 5 ]] || fail
+[[ "$(lab_psql "$DB" -Atc "SELECT count(*) FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.roleid JOIN pg_roles u ON u.oid=m.member WHERE (r.rolname,u.rolname) IN (('genesis_prod_entry_api','prod_stage_entry'),('genesis_prod_lifecycle_api','prod_stage_entry'),('genesis_prod_bearer_api','prod_stage_bearer'),('genesis_app','prod_stage_app'),('genesis_prod_context_api','prod_stage_app'),('genesis_prod_search_worker','prod_stage_search')) AND m.inherit_option AND NOT m.set_option AND NOT m.admin_option")" == 6 ]] || fail
 entry_port=$(select_restore_port)
 archive_port=$(select_restore_port)
 [[ "$entry_port" != "$archive_port" && "$entry_port" != "$db_port" && "$archive_port" != "$db_port" ]] || fail
@@ -255,6 +259,54 @@ fi
 echo 'PASS trusted local child exited zero; verifying actual committed evidence'
 verify_source_pin || fail
 verify_fixture || fail
+if [[ ${#search_fixture[@]} == 1 ]]; then
+  for _ in {1..100}; do
+    [[ "$(lab_psql "$DB" -Atc "SELECT count(*) FROM genesis.search_jobs WHERE state<>'indexed'")" == 0 ]] && break
+    sleep .1
+  done
+  [[ "$(lab_psql "$DB" -Atc "SELECT count(*) FROM genesis.search_jobs WHERE state<>'indexed'")" == 0 ]] || fail
+  # The worker role has no lookup/receipt/manuscript mutation access. A real
+  # SCRAM worker connection sees zero sources before/after an owner txn,
+  # and never sees the other owner under the first owner's GUC.
+  PGPASSWORD="$(cat "$state/prod_search.password")" "$P/psql" -X -q -w -h 127.0.0.1 -p "$db_port" -U prod_stage_search -d "$DB" -v ON_ERROR_STOP=1 >"$state/search-role.log" 2>&1 <<'SQL'
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM genesis.originals) THEN RAISE EXCEPTION 'worker unscoped source read'; END IF;
+END $$;
+BEGIN;
+SELECT set_config('app.owner_id','00000000-0000-4000-8000-000000003001',true);
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM genesis.originals WHERE owner_id<>genesis.current_owner()) THEN RAISE EXCEPTION 'worker foreign source read'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM genesis.originals) THEN RAISE EXCEPTION 'worker actual own scope missing'; END IF;
+ BEGIN
+   UPDATE genesis.originals SET original_utf8=decode('78','hex') WHERE FALSE;
+   RAISE EXCEPTION 'worker modified original authority';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+COMMIT;
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM genesis.originals) THEN RAISE EXCEPTION 'worker retained owner context'; END IF;
+END $$;
+SQL
+  echo 'PASS actual worker SCRAM scoped source and original-write denial'
+  # Stop and join actual listeners/worker; a queued derived rebuild survives
+  # shutdown and is processed only after restarting the same exact candidate.
+  stop_server || fail
+  verify_fixture || fail
+  [[ "$(lab_psql "$DB" -Atc "SELECT count(*) FROM pg_stat_activity WHERE usename='prod_stage_search' AND datname=current_database()")" == 0 ]] || fail
+  lab_psql "$DB" -c "UPDATE genesis.search_jobs SET state='pending',attempts=0,next_attempt_at=clock_timestamp(),last_error=NULL WHERE owner_id='00000000-0000-4000-8000-000000003002' AND session_id='00000000-0000-4000-8000-000000000002'" >/dev/null
+  [[ "$(lab_psql "$DB" -Atc "SELECT count(*) FROM genesis.search_jobs WHERE state='pending'")" == 1 ]] || fail
+  "${server_command[@]}" >"$state/server.log" 2>&1 &
+  server_pid=$!
+  for _ in {1..150}; do
+    jobs -pr | grep -Fxq "$server_pid" || fail
+    if python3 scripts/production-candidate-fixtures.py readiness "$state" >"$state/probe.log" 2>&1 &&
+       [[ "$(lab_psql "$DB" -Atc "SELECT count(*) FROM genesis.search_jobs WHERE state<>'indexed'")" == 0 ]]; then break; fi
+    sleep .1
+  done
+  python3 scripts/production-candidate-fixtures.py readiness "$state" || fail
+  [[ "$(lab_psql "$DB" -Atc "SELECT count(*) FROM genesis.search_jobs WHERE state<>'indexed'")" == 0 ]] || fail
+  echo 'PASS actual worker stopped with zero connections and resumed a durable derived job after restart'
+fi
 python3 scripts/production-candidate-fixtures.py report-sql "$state"
 lab_psql "$DB" -f "$state/admin-verify.sql" >"$state/admin-evidence.log" 2>&1
 # Independent actual narrow SCRAM bearer lookup from private report digests.

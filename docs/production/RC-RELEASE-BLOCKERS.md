@@ -160,3 +160,12 @@ contract and user download/recovery actually work.
   export scope, monitoring/DR/host/soak and release authorization remain
   mandatory. Isolated 2720-start tests are not a 24h soak, production
   capacity or SLA. No public signup, payment, deletion or LIVE enabled.
+
+Search private candidate now locally verified: durable derived worker,
+bounded own query/rebuild, actual two-owner isolation and independent
+exact original/role/retry/restart. No public query or LIVE reader;
+latest private UI acceptance and hosted capacity still required.
+Current release branch remains NOT_READY. Actual whole-web package
+against exact06b987 did verify full account downloads, session management,
+pre-verification failed-signature charging and direct-peer ingress rate
+control; closure/search are newer separate backend slices.

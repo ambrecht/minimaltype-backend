@@ -688,3 +688,52 @@ success: native164571869416, target164571869284, adapter164571869003
 SHA256 06daad86f192cc61e289c73d75e979045d68a47ef4a94a75e488522f52b866dd.
 Exact backend pin preserved for separate frontend browser/package work.
 No change to the launch gate or owner/host policy.
+
+### Private derived search candidate (not public search/LIVE)
+
+Migration027 restricted search role and scheduler, single owner-scoped
+background work connection, existing derived projection/savepoint/retry
+engine reused, actual bounded private candidate search and explicit
+derived-only rebuild. See
+[search v2 contract](../../contracts/docs/internal-production-search-v2.md).
+Exact local71144094685e8d64fa4b743c52d3976de1549641 actual full stage
+exit0 560 positive/575 negative, two owners/six committed sessions. Real
+first projection failure/retry, seeded fourth prior attempts then actual
+fifth failure visible, explicit own rebuild recovers, wrong owner/key/
+query/foreign rebuild and original write denied. Exact own and foreign
+search candidate IDs, keyset continuation, independent original readback,
+NUL retained in original but replaced only in derived projection. All
+derived chunks exact concatenation/bounds and all original/state/receipt/
+change intact; direct restricted SCRAM unscoped/foreign zero and own
+source visible, transaction-local context cleared. Actual worker stop zero
+connections and durable queued job resumed on restart. Prior lifecycle,
+closure, rate/preverify, export, reserved readiness fault/recovery and
+teardown retained. Independent peer no material source blocker.
+Actual native stage package adapter 27 migrations/four restricted SCRAM
+logins repeat/drift/refusal and independent exact original/role restore
+PASS; full format/source/native/restore/schema/MVP EXIT0, paced2720/890
+durable exact independent readbacks, frozen50,106/fresh50,107 exact
+originals and full account artifact prep6442ms/verify1507ms. No full public
+search or production SLA; private BFF/UI/host and LIVE remain separate.
+
+Exact prior8948c69366ff439973a3cc7bc10f96d573137751 all five CI green:
+native164578551668, target164578551886, adapter164578551778
+(run53147365648), stage164578551819 (53147365669), Alpha164578551604
+(53147365668). Tested artifact18405147124, 47,459,292 bytes SHA256
+711cf442cca3f32ddc02b870966c9383b99e2ee7668858eb49d6d8c3c96e7982.
+Prior optimized whole-web frontend141c exact06b987 native ordinary22+/10−,
+enriched30+/14−, packaged23+/15− and31+/19−, real Chromium/Nginx/Next/
+Haskell/PG, actual nginx source-peer429 despite spoofed XFF/recovery,
+both NDJSON downloads, selected other-session revoke and genuine failed
+signature401/fresh valid login with independently checked minute and
+unused ticket. Frontend full unit correction separately re-running; do not
+conflate package test with final frontend source gate. No host changes.
+
+Local workspace space reclaimed only older own stopped closure fixture
+pgdata/build, exact marked directory identity, owner/no symlink,
+PG_VERSION17, postmaster.opts exact path, no PID, pg_ctl status3, lock;
+six fixture IDs 220f214c,3b11df40,8652fa3a,d0822777,ec7ca8a0,ffa6d7eb,
+606,162,944 allocated bytes, free472,780,800→1,078,943,744 bytes.
+Skipped unverified failed-cluster b2c7b2bd. Latest search fixtures,
+markers, logs, remote evidence and all actual user/archive data retained.
+Fresh exact remote CI required, no public activation.

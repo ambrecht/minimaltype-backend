@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Private production derived search candidates and rebuild v2",
+  "description": "POST body only; scope derives from exact production bearer and expected account. Results are derived candidate IDs, not complete original text or a frozen snapshot.",
+  "routes": {
+    "/api/v2/search": {"method":"POST","request":{"$ref":"#/$defs/Query"},"success":{"status":200,"body":{"$ref":"#/$defs/Candidates"}}},
+    "/api/v2/search/rebuild": {"method":"POST","request":{"$ref":"#/$defs/Rebuild"},"success":{"status":204,"body":null}}
+  },
+  "$defs": {
+    "SessionId":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","maxLength":36},
+    "Page":{"anyOf":[{"$ref":"#/$defs/SessionId"},{"type":"null"}]},
+    "Query":{"type":"object","additionalProperties":false,"required":["query","limit","afterSessionId"],"properties":{
+      "query":{"type":"string","minLength":1,"maxLength":1000,"description":"Nonblank valid UTF-8 no NUL, <=4000 bytes; runtime validates byte bounds and whitespace."},
+      "limit":{"type":"integer","minimum":1,"maximum":100},
+      "afterSessionId":{"$ref":"#/$defs/Page"}
+    }},
+    "Candidates":{"type":"object","additionalProperties":false,"required":["sessionIds","nextAfterSessionId","pending","failed"],"properties":{
+      "sessionIds":{"type":"array","maxItems":100,"uniqueItems":true,"items":{"$ref":"#/$defs/SessionId"}},
+      "nextAfterSessionId":{"$ref":"#/$defs/Page"},
+      "pending":{"type":"boolean"},
+      "failed":{"type":"boolean"}
+    }},
+    "Rebuild":{"type":"object","additionalProperties":false,"required":["sessionId"],"properties":{"sessionId":{"$ref":"#/$defs/SessionId"}}}
+  }
+}

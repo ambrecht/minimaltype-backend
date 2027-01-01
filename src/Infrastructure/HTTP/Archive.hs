@@ -1,11 +1,13 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Infrastructure.HTTP.Archive (archiveApplication, archiveApplicationWithBoundary, archiveApplicationWithConnections, originalExitApplication, accountExportApplication) where
+module Infrastructure.HTTP.Archive (archiveApplication, archiveApplicationWithBoundary, archiveApplicationWithConnections, originalExitApplication, accountExportApplication, productionSearchApplication) where
 
 import Control.Exception (finally, mask, try)
 import Core.Error
 import Core.Types
 import qualified Data.Aeson as JSON
+import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.Types (parseEither)
 import qualified Data.ByteString as B
 import Data.Int (Int64)
 import qualified Data.Text as T
@@ -16,11 +18,12 @@ import Database.PostgreSQL.Simple (Connection)
 import Infrastructure.DB.ConnectionSlot (DatabaseSlot)
 import Infrastructure.DB.ConnectionUse
 import Infrastructure.DB.RolePool (PoolResult (..))
-import Infrastructure.HTTP.Json (decodeArchiveRequest)
+import Infrastructure.HTTP.Json (decodeArchiveRequest, decodeStructuredJson)
 import Infrastructure.HTTP.Transport
 import Modules.Entitlements.Policy (ActiveEntitlement (..))
 import Modules.Identity.Account
 import Modules.Identity.Context
+import Modules.Search.PostgreSQL (SearchCandidates (..), queueOwnRebuild, searchOwnCandidates)
 import Modules.Sync.AccountExportPostgreSQL (createAccountExport)
 import Modules.Sync.Contract.V1 (snapshotPageValue, syncPageValue)
 import Modules.Sync.Cursor (CursorSecret)
@@ -348,3 +351,52 @@ accountExportApplication bearerAccess archiveAccess request respond = mask $ \re
           withArchiveLease archiveAccess requestId $ \connection -> do
             result <- createAccountExport directory connection context expected
             pure (either (domainErrorResponse requestId) privateNdjsonResponse result)
+
+-- Only wired in the private production archive dispatcher. The old planned
+-- v1 sessions/search contract remains untouched. POST keeps private search
+-- terms out of URL/access logs. Response contains candidates, never full text.
+data SearchCommand = SearchQuery T.Text Int (Maybe SessionId) | SearchRebuild SessionId
+
+productionSearchApplication :: ConnectionUse -> ConnectionUse -> Application
+productionSearchApplication authAccess archiveAccess request respond =
+  withRequestId route >>= respond . closeRejectedBody request
+  where
+    route requestId
+      | requestMethod request /= methodPost = pure (methodNotAllowed "POST" requestId)
+      | not (B.null (rawQueryString request)) || headerValues hContentType request /= ["application/json"] || not (null (headerValues "Idempotency-Key" request)) = pure (invalidRequest requestId)
+      | otherwise = withVerifiedExpectedAccount authenticateProduction authAccess request requestId $ \context expected -> do
+          body <- readBoundedBody 8192 request
+          case body of
+            Left failure -> pure (bodyFailureResponse requestId failure)
+            Right bytes -> case decodeStructuredJson bytes >>= either (const (Left InvalidJson)) Right . parseEither parseCommand of
+              Left _ -> pure (invalidRequest requestId)
+              Right command -> withArchiveLease archiveAccess requestId $ \connection ->
+                case command of
+                  SearchQuery text limit after -> do
+                    result <- searchOwnCandidates connection context expected text limit after
+                    pure (either (domainErrorResponse requestId) (jsonResponse status200 . searchValue) result)
+                  SearchRebuild session -> do
+                    result <- queueOwnRebuild connection context expected session
+                    pure (either (domainErrorResponse requestId) (\accepted -> if accepted then emptyResponse status204 else failureResponse requestId status404 "not_found" False) result)
+    parseCommand = JSON.withObject "PrivateSearch" $ \fields ->
+      if rawPathInfo request == "/api/v2/search/rebuild"
+        then do
+          if KM.size fields == 1 && KM.member "sessionId" fields then pure () else fail "unexpected fields"
+          raw <- fields JSON..: "sessionId"
+          maybe (fail "invalid session") (pure . SearchRebuild) (canonicalSession (TE.encodeUtf8 raw))
+        else do
+          if KM.size fields == 3 && all (`KM.member` fields) ["query", "limit", "afterSessionId"] then pure () else fail "unexpected fields"
+          text <- fields JSON..: "query"
+          limit <- fields JSON..: "limit"
+          afterRaw <- fields JSON..: "afterSessionId"
+          after <- traverse (maybe (fail "invalid page") pure . canonicalSession . TE.encodeUtf8) afterRaw
+          if T.null (T.strip text) || T.length text > 1000 || B.length (TE.encodeUtf8 text) > 4000 || T.any (== '\0') text || limit < 1 || limit > 100
+            then fail "invalid search"
+            else pure (SearchQuery text limit after)
+    searchValue (SearchCandidates ids next pending failed) =
+      JSON.object
+        [ "sessionIds" JSON..= map UUID.toText ids,
+          "nextAfterSessionId" JSON..= fmap UUID.toText next,
+          "pending" JSON..= pending,
+          "failed" JSON..= failed
+        ]

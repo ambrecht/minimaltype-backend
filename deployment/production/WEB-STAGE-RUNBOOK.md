@@ -19,7 +19,7 @@ frontend acceptance is in progress. Choose only the exact accepted pair.
 The existing backend Compose remains private:
 - PostgreSQL 17.12 SCRAM on dedicated internal Docker network, database
   mt_genesis_production_stage, marker MINIMALTYPE_PRODUCTION_STAGE_ONLY,
-  exact three restricted logins and separate keys, no host DB port.
+  exact four restricted logins (archive, bearer, entry, derived search worker) and separate keys, no host DB port.
 - The two Haskell ports bind **actual IPv4 loopback only** inside the backend
   network namespace: entry8790 and archive8791. Exact virtual Host and
   independent service keys; no forwarded identity/browser headers or

@@ -19,7 +19,7 @@ cleanup() {
 trap cleanup EXIT
 mkdir -m 700 "$work"/{source,target,secrets,release,backups,invitations}
 cp -r deployment/production/bin migrations "$work/release/"
-for name in prod_stage_admin.password prod_app.password prod_bearer.password prod_entry.password; do
+for name in prod_stage_admin.password prod_app.password prod_bearer.password prod_entry.password prod_search.password; do
     od -An -v -tx1 -N32 /dev/urandom | tr -d ' \n' > "$work/secrets/$name"
     printf '\n' >> "$work/secrets/$name"
 done
@@ -41,11 +41,11 @@ createdb "$PGDATABASE"
 bash "$work/release/bin/migrate.sh"
 bash "$work/release/bin/migrate.sh"
 # Prove retained migration prefix is not silently repaired or replayed.
-psql -X -v ON_ERROR_STOP=1 -c "UPDATE public.stage_migrations SET status='pending' WHERE position=26" >/dev/null
+psql -X -v ON_ERROR_STOP=1 -c "UPDATE public.stage_migrations SET status='pending' WHERE position=27" >/dev/null
 if bash "$work/release/bin/migrate.sh"; then echo 'Pending ledger was accepted' >&2; exit 1; fi
-[[ $(psql -XAt -c 'SELECT status FROM public.stage_migrations WHERE position=26') == pending ]]
+[[ $(psql -XAt -c 'SELECT status FROM public.stage_migrations WHERE position=27') == pending ]]
 # Reset only the synthetic mutation to exercise later checks, never live state.
-psql -X -v ON_ERROR_STOP=1 -c "UPDATE public.stage_migrations SET status='applied' WHERE position=26" >/dev/null
+psql -X -v ON_ERROR_STOP=1 -c "UPDATE public.stage_migrations SET status='applied' WHERE position=27" >/dev/null
 psql -X -v ON_ERROR_STOP=1 -c "GRANT genesis_auth TO prod_stage_bearer" >/dev/null
 if bash "$work/release/bin/migrate.sh"; then echo 'Unexpected authority accepted' >&2; exit 1; fi
 psql -X -v ON_ERROR_STOP=1 -c "REVOKE genesis_auth FROM prod_stage_bearer" >/dev/null
@@ -87,11 +87,11 @@ export PGPORT=$target_port PGDATABASE=postgres
 [[ $(grep -cx 'CREATE ROLE prod_stage_admin;' "$backup/roles.sql") == 1 ]]
 grep -vx 'CREATE ROLE prod_stage_admin;' "$backup/roles.sql" | psql -X -q -v ON_ERROR_STOP=1 >/dev/null
 createdb -O prod_stage_admin mt_genesis_production_stage
-psql -X -v ON_ERROR_STOP=1 -c 'REVOKE CONNECT,TEMPORARY ON DATABASE mt_genesis_production_stage FROM PUBLIC; GRANT CONNECT ON DATABASE mt_genesis_production_stage TO prod_stage_app,prod_stage_bearer,prod_stage_entry' >/dev/null
+psql -X -v ON_ERROR_STOP=1 -c 'REVOKE CONNECT,TEMPORARY ON DATABASE mt_genesis_production_stage FROM PUBLIC; GRANT CONNECT ON DATABASE mt_genesis_production_stage TO prod_stage_app,prod_stage_bearer,prod_stage_entry,prod_stage_search' >/dev/null
 export PGDATABASE=mt_genesis_production_stage
 pg_restore --exit-on-error --dbname="$PGDATABASE" "$backup/database.dump" >/dev/null
 psql -X -q -v ON_ERROR_STOP=1 -f deployment/production/bin/original-manifest.sql > "$work/restored.csv"
 cmp -s "$backup/originals.csv" "$work/restored.csv"
 psql -X -q -v ON_ERROR_STOP=1 -f deployment/production/bin/verify-roles.sql >/dev/null
-[[ $(psql -XAt -c "SELECT count(*) FROM public.stage_migrations WHERE status='applied'") == 26 ]]
-echo 'PASS actual native PG17.12 SCRAM roles, 26 repeat-safe migration entries, pending/drift refusal, isolated exact-original and role restore.'
+[[ $(psql -XAt -c "SELECT count(*) FROM public.stage_migrations WHERE status='applied'") == 27 ]]
+echo 'PASS actual native PG17.12 SCRAM roles, 27 repeat-safe migration entries, pending/drift refusal, isolated exact-original and role restore.'

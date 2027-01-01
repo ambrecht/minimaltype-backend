@@ -4,17 +4,26 @@ module Modules.Search.PostgreSQL
   ( ProjectionResult (..),
     projectOne,
     projectionChunks,
+    projectNextProduction,
+    searchOwnCandidates,
+    queueOwnRebuild,
+    SearchCandidates (..),
   )
 where
 
 import Control.Exception (Exception, throwIO, try)
 import Control.Monad (forM_, unless)
+import Core.Error (DomainError (..))
+import Core.Types (AccountId, SessionId, sessionUUID)
 import qualified Data.ByteString as B
 import Data.Char (isSpace)
+import Data.Int (Int64)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.UUID (UUID)
+import qualified Data.UUID as UUID
 import Database.PostgreSQL.Simple
+import qualified Database.PostgreSQL.Simple.Transaction as Transaction
 import Infrastructure.DB.Transaction
 import Modules.Entitlements.Policy (Capability (..))
 import Modules.Identity.Context
@@ -60,14 +69,32 @@ projectionChunks text
 projectOne :: Connection -> AccountContext -> IO ProjectionResult
 projectOne connection context =
   withAuthorizedAccount connection context (accountId context) ReadOwnArchive SharedRead $ \transactionConnection owner _ -> do
-    pending <- claimNextPendingJob transactionConnection owner
-    case pending of
-      Nothing -> pure NoPendingJob
-      Just job -> do
-        source <- loadProjectionSource transactionConnection owner (jobSession job)
-        case source of
-          Nothing -> markInvalidOriginal transactionConnection owner job
-          Just original -> indexAndRecordResult transactionConnection owner job original
+    projectOwnerJob False transactionConnection owner
+
+-- Separate supervised worker, never authenticates as an author. One global
+-- due owner identifier, then owner lock and transaction-local RLS context.
+projectNextProduction :: Connection -> IO ProjectionResult
+projectNextProduction connection =
+  Transaction.withTransactionMode (Transaction.TransactionMode Transaction.ReadCommitted Transaction.ReadWrite) connection $ do
+    candidates <- query_ connection "SELECT genesis.prod_next_search_owner()" :: IO [Only (Maybe UUID)]
+    case candidates of
+      [Only Nothing] -> pure NoPendingJob
+      [Only (Just owner)] -> do
+        _ <- query connection "SELECT set_config('app.owner_id',?,true)" (Only (UUID.toText owner)) :: IO [Only T.Text]
+        locked <- query_ connection "SELECT genesis.prod_lock_search_owner()" :: IO [Only Bool]
+        if locked == [Only True] then projectOwnerJob True connection owner else pure NoPendingJob
+      _ -> fail "invalid search scheduler selection"
+
+projectOwnerJob :: Bool -> Connection -> UUID -> IO ProjectionResult
+projectOwnerJob rebuild connection owner = do
+  pending <- claimNextPendingJob connection owner
+  case pending of
+    Nothing -> pure NoPendingJob
+    Just job -> do
+      source <- loadProjectionSource connection owner (jobSession job)
+      case source of
+        Nothing -> markInvalidOriginal connection owner job
+        Just original -> indexAndRecordResult rebuild connection owner job original
 
 claimNextPendingJob :: Connection -> UUID -> IO (Maybe PendingJob)
 claimNextPendingJob connection owner = do
@@ -94,23 +121,33 @@ loadProjectionSource connection owner session = do
   rows <-
     query
       connection
-      "SELECT original_utf8 \
+      "SELECT original_utf8, encode(original_sha256,'hex'), utf16_units \
       \FROM genesis.originals \
       \WHERE owner_id = ? AND session_id = ?"
       (owner, session) ::
-      IO [Only (Binary B.ByteString)]
+      IO [(Binary B.ByteString, T.Text, Int)]
   pure $ case rows of
-    [Only (Binary bytes)]
+    [(Binary bytes, digest, units)]
       | Right decoded <- TE.decodeUtf8' bytes,
-        Right original <- mkOriginal decoded ->
+        Right original <- mkOriginal decoded,
+        originalDigest original == digest,
+        utf16Units original == units ->
           Just original
     _ -> Nothing
 
-indexAndRecordResult :: Connection -> UUID -> PendingJob -> Original -> IO ProjectionResult
-indexAndRecordResult connection owner job original = do
+indexAndRecordResult :: Bool -> Connection -> UUID -> PendingJob -> Original -> IO ProjectionResult
+indexAndRecordResult rebuild connection owner job original = do
   -- Projection and all chunks either succeed together or roll back to the
   -- savepoint. This job transaction can still commit bounded retry metadata.
   result <- try $ try $ withSavepoint connection $ do
+    -- Only the dedicated worker may replace reconstructible derived rows.
+    -- The savepoint preserves prior derived state on any failed rebuild.
+    if rebuild
+      then do
+        _ <- execute connection "DELETE FROM genesis.search_chunks WHERE owner_id=? AND session_id=?" (owner, jobSession job)
+        _ <- execute connection "DELETE FROM genesis.search_projection WHERE owner_id=? AND session_id=?" (owner, jobSession job)
+        pure ()
+      else pure ()
     let projection = searchProjection original
     persistSearchProjection connection owner (jobSession job) projection
     indexProjectionChunks connection owner (jobSession job) projection
@@ -187,3 +224,36 @@ markInvalidOriginal connection owner job = do
       \WHERE owner_id = ? AND session_id = ?"
       (owner, jobSession job)
   pure PermanentFailure
+
+-- Bounded, owner-scoped candidate IDs. The independent original endpoint
+-- remains the authoritative source; no snippets/full text in this response.
+data SearchCandidates = SearchCandidates [UUID] (Maybe UUID) Bool Bool deriving (Eq, Show)
+
+searchOwnCandidates :: Connection -> AccountContext -> AccountId -> T.Text -> Int -> Maybe SessionId -> IO (Either DomainError SearchCandidates)
+searchOwnCandidates connection context expected text limit after
+  | T.null (T.strip text) || T.length text > 1000 || B.length (TE.encodeUtf8 text) > 4000 || T.any (== '\0') text || limit < 1 || limit > 100 = pure (Left InvalidJson)
+  | otherwise = asResult $
+      withAuthorizedAccount connection context expected ReadOwnArchive SharedRead $ \transaction owner _ -> do
+        rows <- query transaction "SELECT DISTINCT chunk.session_id FROM genesis.search_chunks chunk JOIN genesis.search_jobs job USING(owner_id,session_id) JOIN genesis.session_state state USING(owner_id,session_id) WHERE chunk.owner_id=? AND job.state='indexed' AND state.trashed_at IS NULL AND (CAST(? AS uuid) IS NULL OR chunk.session_id>?) AND to_tsvector('simple'::regconfig,chunk.text_for_search) @@ plainto_tsquery('simple'::regconfig,?) ORDER BY chunk.session_id LIMIT ?" (owner, sessionUUID <$> after, sessionUUID <$> after, text, limit + 1) :: IO [Only UUID]
+        status <- query transaction "SELECT EXISTS(SELECT 1 FROM genesis.search_jobs WHERE owner_id=? AND state='pending'),EXISTS(SELECT 1 FROM genesis.search_jobs WHERE owner_id=? AND state='failed')" (owner, owner) :: IO [(Bool, Bool)]
+        let ids = [session | Only session <- take limit rows]
+            next = if length rows > limit then case reverse ids of lastId : _ -> Just lastId; _ -> Nothing else Nothing
+        case status of
+          [(pending, failed)] -> pure (SearchCandidates ids next pending failed)
+          _ -> reject UnexpectedStorage
+
+-- Requeue one exact retained session; repeated pending requests coalesce.
+-- Never delete or rewrite original, receipt, state or sync sequence.
+queueOwnRebuild :: Connection -> AccountContext -> AccountId -> SessionId -> IO (Either DomainError Bool)
+queueOwnRebuild connection context expected session = asResult $
+  withAuthorizedAccount connection context expected ReadOwnArchive SharedRead $ \transaction owner _ -> do
+    let resource = sessionUUID session
+    rows <- query transaction "SELECT state,COALESCE(rebuild_requested_at>clock_timestamp()-interval '1 minute',false) FROM genesis.search_jobs WHERE owner_id=? AND session_id=? FOR UPDATE" (owner, resource) :: IO [(T.Text, Bool)]
+    case rows of
+      [] -> pure False
+      [("pending", _)] -> pure True
+      [(_, True)] -> pure True
+      [(_, False)] -> do
+        changed <- execute transaction "UPDATE genesis.search_jobs SET state='pending',attempts=0,next_attempt_at=clock_timestamp(),last_error=NULL,rebuild_requested_at=clock_timestamp() WHERE owner_id=? AND session_id=?" (owner, resource)
+        if changed == (1 :: Int64) then pure True else reject UnexpectedStorage
+      _ -> reject UnexpectedStorage

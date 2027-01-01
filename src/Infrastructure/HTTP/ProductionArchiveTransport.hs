@@ -18,7 +18,7 @@ import qualified Data.Text as T
 import Infrastructure.DB.ConnectionUse
 import Infrastructure.DB.RoleComposition
 import Infrastructure.DB.RolePool (PoolResult (..), PoolWaitPolicy)
-import Infrastructure.HTTP.Archive (accountExportApplication, archiveApplicationWithConnections, originalExitApplication)
+import Infrastructure.HTTP.Archive (accountExportApplication, archiveApplicationWithConnections, originalExitApplication, productionSearchApplication)
 import Infrastructure.HTTP.ProductionArchiveKey
 import Infrastructure.HTTP.Transport
 import Modules.Identity.Context (accountId, authenticateProduction, revokeProductionContext)
@@ -68,6 +68,7 @@ archiveWithAdmission admission exportAdmission key (ArchiveLimits bodyLimit snap
           archiveApplicationWithConnections accepted authenticateProduction bodyLimit snapshotLimit bearerAccess archiveAccess cursorSecret
       logout = withResponseAdmission admission (productionLogout bearerAccess)
       originalExit = withResponseAdmission admission (originalExitApplication bearerAccess archiveAccess cursorSecret)
+      search = withResponseAdmission admission (productionSearchApplication bearerAccess archiveAccess)
       completeExport = withResponseAdmission admission (withResponseAdmission exportAdmission (accountExportApplication bearerAccess archiveAccess))
       dispatch request respond
         | not (accepted request) = reply request respond (\requestId -> failureResponse requestId status403 "forbidden" False)
@@ -76,6 +77,7 @@ archiveWithAdmission admission exportAdmission key (ArchiveLimits bodyLimit snap
         | rawPathInfo request == "/api/v1/auth/logout" = logout request respond
         | rawPathInfo request == "/api/v2/export/originals" = originalExit request respond
         | rawPathInfo request == "/api/v2/export/account" = completeExport request respond
+        | rawPathInfo request `elem` ["/api/v2/search", "/api/v2/search/rebuild"] = search request respond
         | not (archivePath (rawPathInfo request)) = reply request respond (\requestId -> failureResponse requestId status404 "not_found" False)
         -- Account-summary authority derives solely from the bearer, never
         -- an ignored caller-supplied expected-owner selector.

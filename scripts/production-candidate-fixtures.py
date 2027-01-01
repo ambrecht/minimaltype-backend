@@ -51,18 +51,19 @@ def decode(value):
 
 
 def generate(root):
-    for name in ("admin.password", "prod_entry.password", "prod_bearer.password", "prod_app.password", "prod_entry.key", "prod_archive.key", "prod_cursor.key", "prod_rate.key", "nonce"):
+    for name in ("admin.password", "prod_entry.password", "prod_bearer.password", "prod_app.password", "prod_search.password", "prod_entry.key", "prod_archive.key", "prod_cursor.key", "prod_rate.key", "nonce"):
         private_create(root, name, (secrets.token_hex(32) + "\n").encode())
     fixtures = [{"ownerId": owner, "userHandle": b64(secrets.token_bytes(32)), "onboardingGrant": b64(secrets.token_bytes(48))} for owner in OWNERS]
     private_create(root, "fixtures.json", json.dumps(fixtures).encode())
     private_create(root, "report.json", b"")
 
 
-def fixture_sql(root):
+def fixture_sql(root, search_test=False):
     nonce, entry_password, bearer_password = (text(root, name) for name in ("nonce", "prod_entry.password", "prod_bearer.password"))
     require(all(re.fullmatch(r"[a-f0-9]{64}", item) for item in (nonce, entry_password, bearer_password)))
     app_password = text(root, "prod_app.password")
-    require(re.fullmatch(r"[a-f0-9]{64}", app_password))
+    search_password = text(root, "prod_search.password")
+    require(re.fullmatch(r"[a-f0-9]{64}", app_password) and re.fullmatch(r"[a-f0-9]{64}", search_password))
     fixtures = json.loads(private_read(root, "fixtures.json"))
     require([obj["ownerId"] for obj in fixtures] == OWNERS)
     sql = f"""BEGIN;
@@ -75,7 +76,9 @@ GRANT genesis_prod_entry_api,genesis_prod_lifecycle_api TO prod_stage_entry WITH
 GRANT genesis_prod_bearer_api TO prod_stage_bearer WITH INHERIT TRUE,SET FALSE;
 CREATE ROLE prod_stage_app LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '{app_password}';
 GRANT genesis_app,genesis_prod_context_api TO prod_stage_app WITH INHERIT TRUE,SET FALSE;
-GRANT SELECT ON public.prod_stage_marker TO prod_stage_entry,prod_stage_bearer,prod_stage_app;
+CREATE ROLE prod_stage_search LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '{search_password}';
+GRANT genesis_prod_search_worker TO prod_stage_search WITH INHERIT TRUE,SET FALSE;
+GRANT SELECT ON public.prod_stage_marker TO prod_stage_entry,prod_stage_bearer,prod_stage_app,prod_stage_search;
 """
     for fixture in fixtures:
         owner = fixture["ownerId"]
@@ -88,6 +91,25 @@ INSERT INTO genesis.entitlements(owner_id,entitlement,valid_until) VALUES('{owne
 INSERT INTO genesis.prod_user_handles(owner_id,user_handle) VALUES('{owner}',decode('{handle.hex()}','hex'));
 INSERT INTO genesis.prod_onboarding_grants(owner_id,grant_hash,issued_at,expires_at)
 VALUES('{owner}',decode('{digest}','hex'),statement_timestamp(),statement_timestamp()+interval '15 minutes');
+"""
+    if search_test:
+        # Guarded synthetic only. A real retry and a seeded fifth-failure
+        # exercise durable job recovery without changing original bytes.
+        sql += """CREATE FUNCTION public.lab_search_seed_failure() RETURNS trigger LANGUAGE plpgsql
+SET search_path=pg_catalog,genesis,pg_temp AS $$ BEGIN
+ IF NEW.session_id='00000000-0000-4000-8000-000000000002' THEN NEW.attempts:=4; END IF;
+ RETURN NEW;
+END $$;
+CREATE FUNCTION public.lab_search_fail_chunk() RETURNS trigger LANGUAGE plpgsql
+SET search_path=pg_catalog,genesis,pg_temp AS $$ BEGIN
+ IF EXISTS(SELECT 1 FROM genesis.search_jobs j WHERE j.owner_id=NEW.owner_id AND j.session_id=NEW.session_id
+ AND ((NEW.session_id='00000000-0000-4000-8000-000000000001' AND j.attempts=0)
+ OR (NEW.session_id='00000000-0000-4000-8000-000000000002' AND j.attempts=4)))
+ THEN RAISE EXCEPTION 'synthetic projection fault'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER lab_search_seed BEFORE INSERT ON genesis.search_jobs FOR EACH ROW EXECUTE FUNCTION public.lab_search_seed_failure();
+CREATE TRIGGER lab_search_fail BEFORE INSERT ON genesis.search_chunks FOR EACH ROW EXECUTE FUNCTION public.lab_search_fail_chunk();
 """
     sql += "COMMIT;\n"
     # Private file and redirected SQL stdin, not human logs.
@@ -129,7 +151,7 @@ def report_sql(root):
         require(isinstance(proof,dict) and set(proof)=={"minuteBucket","failedChallengeSha256"})
         require(type(proof["minuteBucket"]) is int and 0<proof["minuteBucket"]<1000000000)
         require(isinstance(proof["failedChallengeSha256"],str) and re.fullmatch(r"[a-f0-9]{64}",proof["failedChallengeSha256"]))
-    require(report["kind"] in ("production-transport-smoke", "production-rate-smoke", "production-preverify-smoke", "production-closure-smoke", "production-closure-preverify-smoke", "production-session-management-smoke", "production-candidate-session-management-virtual", "production-candidate-session-preverify-virtual", "production-lifecycle-smoke", "production-candidate-lifecycle-virtual", "production-candidate-virtual", "production-webauthn-virtual", "webauthn-virtual"))
+    require(report["kind"] in ("production-transport-smoke", "production-rate-smoke", "production-preverify-smoke", "production-closure-smoke", "production-closure-preverify-smoke", "production-search-closure-preverify-smoke", "production-session-management-smoke", "production-candidate-session-management-virtual", "production-candidate-session-preverify-virtual", "production-lifecycle-smoke", "production-candidate-lifecycle-virtual", "production-candidate-virtual", "production-webauthn-virtual", "webauthn-virtual"))
     for name in ("registeredOwners", "committedGrants", "positiveChecks", "negativeChecks"):
         require(type(report[name]) is int and 0 <= report[name] <= 10000)
     require(report["registeredOwners"] == 2 and 4 <= report["committedGrants"] <= 50)
@@ -159,8 +181,9 @@ def report_sql(root):
     values = ",".join(f"('{owner}'::uuid,decode('{digest}','hex'))" for owner,digest in evidence)
     fixtures = json.loads(private_read(root, "fixtures.json"))
     owner_list = ",".join("'" + owner + "'::uuid" for owner in OWNERS)
-    closure_management = report["kind"] in ("production-closure-smoke","production-closure-preverify-smoke")
-    preverify_management = report["kind"] in ("production-preverify-smoke","production-closure-preverify-smoke")
+    search_management = report["kind"] == "production-search-closure-preverify-smoke"
+    closure_management = search_management or report["kind"] in ("production-closure-smoke","production-closure-preverify-smoke")
+    preverify_management = search_management or report["kind"] in ("production-preverify-smoke","production-closure-preverify-smoke")
     rate_management = preverify_management or report["kind"] == "production-rate-smoke"
     session_management = closure_management or rate_management or preverify_virtual or report["kind"] in ("production-session-management-smoke", "production-candidate-session-management-virtual")
     lifecycle = session_management or report["kind"] in ("production-lifecycle-smoke", "production-candidate-lifecycle-virtual")
@@ -246,6 +269,25 @@ THEN RAISE EXCEPTION 'synthetic verifier per-owner committed-state mismatch'; EN
  OR has_function_privilege('prod_stage_bearer','genesis.prod_cancel_closure_request(bytea,bytea,bytea)','EXECUTE')
  THEN RAISE EXCEPTION 'synthetic exact request-only closure state or role mismatch'; END IF;
 """
+    if search_management:
+        admin += f"""IF (SELECT count(*) FROM genesis.search_jobs)<> (SELECT count(*) FROM genesis.originals)
+ OR EXISTS(SELECT 1 FROM genesis.search_jobs WHERE state<>'indexed' OR last_error IS NOT NULL)
+ OR (SELECT count(*) FROM genesis.search_projection)<>(SELECT count(*) FROM genesis.originals)
+ OR EXISTS(SELECT 1 FROM genesis.search_projection p WHERE p.text_for_search IS DISTINCT FROM
+   (SELECT string_agg(c.text_for_search,'' ORDER BY c.chunk_no) FROM genesis.search_chunks c WHERE c.owner_id=p.owner_id AND c.session_id=p.session_id))
+ OR EXISTS(SELECT 1 FROM genesis.search_chunks WHERE octet_length(text_for_search)>16384)
+ OR NOT EXISTS(SELECT 1 FROM genesis.search_jobs WHERE owner_id='{OWNERS[0]}' AND session_id='00000000-0000-4000-8000-000000000001' AND attempts=1)
+ OR NOT EXISTS(SELECT 1 FROM genesis.search_jobs WHERE owner_id='{OWNERS[1]}' AND session_id='00000000-0000-4000-8000-000000000002' AND attempts=0)
+ OR NOT EXISTS(SELECT 1 FROM genesis.search_projection WHERE owner_id='{OWNERS[0]}' AND session_id='00000000-0000-4000-8000-000000000001' AND right(text_for_search,1)=chr(65533))
+ OR has_function_privilege('prod_stage_app','genesis.prod_next_search_owner()','EXECUTE')
+ OR has_function_privilege('prod_stage_entry','genesis.prod_next_search_owner()','EXECUTE')
+ OR has_function_privilege('prod_stage_bearer','genesis.prod_next_search_owner()','EXECUTE')
+ OR has_column_privilege('prod_stage_search','genesis.originals','original_utf8','UPDATE')
+ OR has_table_privilege('prod_stage_search','genesis.auth_sessions','SELECT,INSERT,UPDATE,DELETE')
+ OR has_table_privilege('prod_stage_search','genesis.operation_receipts','SELECT,INSERT,UPDATE,DELETE')
+ OR has_table_privilege('prod_stage_search','genesis.session_state','SELECT,INSERT,UPDATE,DELETE')
+ THEN RAISE EXCEPTION 'synthetic search worker exact role or derived-state mismatch'; END IF;
+"""
     if rate_management:
         admin += """IF (SELECT attempts FROM genesis.prod_entry_rate_window WHERE lane='dispatch')<>600
  OR (SELECT count(*) FROM genesis.prod_entry_rate_subjects WHERE lane='dispatch')>2400
@@ -317,8 +359,8 @@ def main():
     require(info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o700 and text(root, "marker") == MARKER)
     if operation == "generate" and not args:
         generate(root)
-    elif operation == "fixture-sql" and not args:
-        fixture_sql(root)
+    elif operation == "fixture-sql" and args in ([],["--search"]):
+        fixture_sql(root,bool(args))
     elif operation == "descriptor" and len(args) == 3:
         descriptor(root, *args)
     elif operation in ("readiness","readiness-unavailable") and not args:

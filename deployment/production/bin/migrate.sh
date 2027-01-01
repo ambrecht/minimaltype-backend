@@ -11,11 +11,12 @@ while read -r digest filename; do
     [[ $digest =~ ^[0-9a-f]{64}$ && $filename =~ ^[0-9]{3}_[a-z0-9_.]+\.sql$ &&
        ${filename:0:3} == "$(printf '%03d' "$migration_count")" ]] || exit 1
 done < manifest.sha256
-(( migration_count >= 26 )) || { echo 'Production entry migration absent.' >&2; exit 1; }
-export STAGE_APP_PASSWORD STAGE_BEARER_PASSWORD STAGE_ENTRY_PASSWORD
+(( migration_count >= 27 )) || { echo 'Production entry migration absent.' >&2; exit 1; }
+export STAGE_APP_PASSWORD STAGE_BEARER_PASSWORD STAGE_ENTRY_PASSWORD STAGE_SEARCH_PASSWORD
 STAGE_APP_PASSWORD=$(read_secret prod_app.password)
 STAGE_BEARER_PASSWORD=$(read_secret prod_bearer.password)
 STAGE_ENTRY_PASSWORD=$(read_secret prod_entry.password)
+STAGE_SEARCH_PASSWORD=$(read_secret prod_search.password)
 # All migrations run in this one database session, under a session advisory
 # lock. Existing migration files control their own SQL transactions; the
 # separately committed pending record forbids replay on interruption.
@@ -30,7 +31,7 @@ SELECT to_regclass('public.prod_stage_marker') IS NULL AS new_deployment \gset
             OR EXISTS (SELECT 1 FROM pg_roles WHERE rolcanlogin AND rolname <> 'prod_stage_admin')
             OR EXISTS (SELECT 1 FROM pg_database WHERE datname NOT IN ('postgres','template0','template1','mt_genesis_production_stage'))
             OR EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN
-                ('genesis_app', 'genesis_auth', 'genesis_alpha_auth', 'alpha_app', 'alpha_auth', 'prod_stage_app', 'prod_stage_bearer', 'prod_stage_entry'))
+                ('genesis_app', 'genesis_auth', 'genesis_alpha_auth', 'alpha_app', 'alpha_auth', 'prod_stage_app', 'prod_stage_bearer', 'prod_stage_entry', 'prod_stage_search'))
         THEN RAISE EXCEPTION 'Refusing non-empty or foreign database'; END IF;
     END $$;
     BEGIN;
@@ -108,6 +109,7 @@ SQL
 \getenv app_password STAGE_APP_PASSWORD
 \getenv bearer_password STAGE_BEARER_PASSWORD
 \getenv entry_password STAGE_ENTRY_PASSWORD
+\getenv search_password STAGE_SEARCH_PASSWORD
 SELECT NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='prod_stage_app') AS create_app \gset
 SELECT NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='prod_stage_bearer') AS create_bearer \gset
 SELECT NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='prod_stage_entry') AS create_entry \gset
@@ -123,9 +125,14 @@ SELECT NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='prod_stage_entry') AS cr
     CREATE ROLE prod_stage_entry LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'entry_password';
     GRANT genesis_prod_entry_api,genesis_prod_lifecycle_api TO prod_stage_entry WITH INHERIT TRUE, SET FALSE;
 \endif
+SELECT NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='prod_stage_search') AS create_search \gset
+\if :create_search
+    CREATE ROLE prod_stage_search LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'search_password';
+    GRANT genesis_prod_search_worker TO prod_stage_search WITH INHERIT TRUE, SET FALSE;
+\endif
 \i /release/bin/verify-roles.sql
-GRANT CONNECT ON DATABASE mt_genesis_production_stage TO prod_stage_app, prod_stage_bearer, prod_stage_entry;
-GRANT SELECT ON public.prod_stage_marker TO prod_stage_app, prod_stage_bearer, prod_stage_entry;
+GRANT CONNECT ON DATABASE mt_genesis_production_stage TO prod_stage_app, prod_stage_bearer, prod_stage_entry, prod_stage_search;
+GRANT SELECT ON public.prod_stage_marker TO prod_stage_app, prod_stage_bearer, prod_stage_entry, prod_stage_search;
 SELECT pg_advisory_unlock(426142930002);
 SQL
 } 2>/dev/null | psql_stage -q >/dev/null 2>&1 || { echo 'Stage migration/role validation failed; inspect private ledger.' >&2; exit 1; }
@@ -133,4 +140,5 @@ SQL
 PGPASSWORD=$STAGE_APP_PASSWORD PGUSER=prod_stage_app psql_stage -qAtc 'SELECT 1' >/dev/null
 PGPASSWORD=$STAGE_BEARER_PASSWORD PGUSER=prod_stage_bearer psql_stage -qAtc 'SELECT 1' >/dev/null
 PGPASSWORD=$STAGE_ENTRY_PASSWORD PGUSER=prod_stage_entry psql_stage -qAtc 'SELECT 1' >/dev/null
-printf 'Verified %s Stage migration entries and all three restricted runtime logins.\n' "$migration_count"
+PGPASSWORD=$STAGE_SEARCH_PASSWORD PGUSER=prod_stage_search psql_stage -qAtc 'SELECT 1' >/dev/null
+printf 'Verified %s Stage migration entries and all four restricted runtime logins.\n' "$migration_count"

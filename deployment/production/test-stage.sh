@@ -20,7 +20,7 @@ sudo "$release/bin/create-secrets.sh" "$work/secrets"
 # reading or printing the contents. Do not repair a misprovisioned stage.
 [[ $(sudo stat -c '%u:%g:%a' "$work/secrets") == 0:0:700 ]]
 [[ $(sudo stat -c '%u:%g:%a' "$work/secrets/prod_stage_admin.password") == 0:0:400 ]]
-for name in prod_app.password prod_bearer.password prod_entry.password prod_archive.key prod_entry.key prod_cursor.key prod_rate.key; do
+for name in prod_app.password prod_bearer.password prod_entry.password prod_search.password prod_archive.key prod_entry.key prod_cursor.key prod_rate.key; do
     [[ $(sudo stat -c '%u:%g:%a' "$work/secrets/$name") == 10001:10001:400 ]]
 done
 echo 'PASS exact source secret ownership and restrictive permissions; no values read'
@@ -38,7 +38,7 @@ printf 'PROD_STAGE_IMAGE=%s\nPROD_STAGE_SECRETS_DIR=%s\nPROD_STAGE_BACKUP_DIR=%s
 "${compose[@]}" exec -T backend /usr/local/bin/production-stage-healthcheck
 "${compose[@]}" exec -T backend bash -se <<'BASH'
 [[ $(id -u):$(id -g) == 10001:10001 ]]
-for name in prod_app.password prod_bearer.password prod_entry.password prod_archive.key prod_entry.key prod_cursor.key prod_rate.key; do
+for name in prod_app.password prod_bearer.password prod_entry.password prod_search.password prod_archive.key prod_entry.key prod_cursor.key prod_rate.key; do
     [[ -f /run/secrets/$name && -r /run/secrets/$name && ! -w /run/secrets/$name ]]
     [[ $(stat -c '%u:%g:%a' "/run/secrets/$name") == 10001:10001:400 ]]
 done

@@ -7,7 +7,7 @@ module Main (main) where
 import Control.Concurrent (threadDelay)
 import Control.Concurrent.Async (link, race, wait, waitEither, withAsync)
 import Control.Concurrent.MVar
-import Control.Exception (SomeException, bracketOnError, try)
+import Control.Exception (Handler (..), SomeException, bracketOnError, catches, try)
 import Control.Monad (unless)
 import qualified Data.ByteString as B
 import qualified Data.ByteString.Char8 as BC
@@ -17,12 +17,14 @@ import qualified Data.Text as T
 import Data.Time (getCurrentTime)
 import Database.PostgreSQL.Simple
 import Infrastructure.DB.RoleComposition
+import Infrastructure.DB.RolePool (PoolInvariant, PoolResult (..), RolePool, mkPoolCapacity, tryPoolUse, withRolePool)
 import Infrastructure.HTTP.ProductionArchiveKey
 import Infrastructure.HTTP.ProductionArchiveTransport
 import Infrastructure.HTTP.ProductionEntryKey
 import Infrastructure.HTTP.ProductionEntryTransport
 import Infrastructure.HTTP.ProductionObservability
 import Modules.Identity.ProductionEntry (mkEntryRateKey)
+import Modules.Search.PostgreSQL (ProjectionResult (..), projectNextProduction)
 import Modules.Sync.Cursor (mkCursorSecret)
 import Network.Socket (SockAddr)
 import Network.Wai (Application)
@@ -52,7 +54,8 @@ runCandidate = do
   appPassword <- readSecret config "prod_app.password"
   bearerPassword <- readSecret config "prod_bearer.password"
   entryPassword <- readSecret config "prod_entry.password"
-  unless (length (nub [entryKey, archiveKey, cursorBytes, rateBytes, appPassword, bearerPassword, entryPassword]) == 7 && entryId /= archiveId) (fail "separate credentials required")
+  searchPassword <- readSecret config "prod_search.password"
+  unless (length (nub [entryKey, archiveKey, cursorBytes, rateBytes, appPassword, bearerPassword, entryPassword, searchPassword]) == 8 && entryId /= archiveId) (fail "separate credentials required")
   activeEntry <- require (mkEntryServiceKey entryId entryKey)
   now <- getCurrentTime
   ring <- require (mkEntryKeyRing now activeEntry Nothing)
@@ -62,18 +65,24 @@ runCandidate = do
   archivePlan <- plan config "prod_stage_app" ["genesis_app", "genesis_prod_context_api"] 2 appPassword
   bearerPlan <- plan config "prod_stage_bearer" ["genesis_prod_bearer_api"] 1 bearerPassword
   entryPlan <- plan config "prod_stage_entry" ["genesis_prod_entry_api", "genesis_prod_lifecycle_api"] 1 entryPassword
+  -- Three-role composition: 4 work+3 readiness; reserve includes one and
+  -- only one dedicated worker work handle plus two operational handles.
   composition <- require (mkPoolComposition 12 3 database archivePlan bearerPlan entryPlan)
+  searchCapacity <- require (mkPoolCapacity 1)
   policy <- require (mkReadinessPolicy 250 1500)
   limits <- require (mkArchiveLimits 3700000 3800000)
-  withRoleComposition composition $ \pools -> withReadinessMonitor policy pools $ \monitor -> do
-    awaitReady 100 monitor
-    (entryApp, entryAdmission) <- productionEntryApplicationObserved rate ring pools
-    (archiveApp, archiveAdmission) <- productionArchiveApplicationObserved archive limits pools monitor cursor
-    entryMetrics <- newRequestMetrics
-    archiveMetrics <- newRequestMetrics
-    interval <- metricsInterval
-    withProductionObservability interval pools monitor entryMetrics entryAdmission archiveMetrics archiveAdmission $
-      serveCandidate entryPort archivePort (observeApplication entryMetrics entryApp) (observeApplication archiveMetrics archiveApp)
+  withRolePool searchCapacity database "prod_stage_search" (connectStage config "prod_stage_search" ["genesis_prod_search_worker"] searchPassword) $ \searchPool ->
+    withRoleComposition composition $ \pools -> withReadinessMonitor policy pools $ \monitor -> do
+      awaitReady 100 monitor
+      (entryApp, entryAdmission) <- productionEntryApplicationObserved rate ring pools
+      (archiveApp, archiveAdmission) <- productionArchiveApplicationObserved archive limits pools monitor cursor
+      entryMetrics <- newRequestMetrics
+      archiveMetrics <- newRequestMetrics
+      interval <- metricsInterval
+      withAsync (searchLoop searchPool) $ \worker -> do
+        link worker
+        withProductionObservability interval pools monitor entryMetrics entryAdmission archiveMetrics archiveAdmission $
+          serveCandidate entryPort archivePort (observeApplication entryMetrics entryApp) (observeApplication archiveMetrics archiveApp)
 
 metricsInterval :: IO Int
 metricsInterval = do
@@ -162,13 +171,16 @@ stageProbe role connection = do
   rows <- query_ connection "SELECT current_database()::text, current_user::text, session_user::text, NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls), current_setting('max_connections')::integer>=12, (SELECT array_agg(marker) FROM public.prod_stage_marker)=ARRAY['MINIMALTYPE_PRODUCTION_STAGE_ONLY']::text[] FROM pg_roles WHERE rolname=current_user" :: IO [(T.Text, T.Text, T.Text, Bool, Bool, Maybe Bool)]
   privileges <- query_ connection "SELECT has_function_privilege(current_user,'genesis.prod_context_token_valid(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_authenticate_session(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_issue_authentication_challenge(bytea,bytea,integer)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_issue_stepup_challenge(bytea,bytea,bytea,integer,text,bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_list_active_credentials(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_list_active_sessions(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_revoke_other_session(bytea,bytea,bytea,bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_charge_entry_rate(bytea,bytea,bytea,bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_rate_authenticated_owner(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_charge_preverify_rate(bytea,bytea)','EXECUTE')" :: IO [(Bool, Bool, Bool, Bool, Bool, Bool, Bool, Bool, Bool, Bool)]
   closurePrivileges <- query_ connection "SELECT has_function_privilege(current_user,'genesis.prod_closure_status(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_submit_closure_request(bytea,bytea,bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_cancel_closure_request(bytea,bytea,bytea)','EXECUTE')" :: IO [(Bool, Bool, Bool)]
-  let closureExpected = if role == "prod_stage_entry" then [(True, True, True)] else [(False, False, False)]
+  searchPrivileges <- query_ connection "SELECT has_function_privilege(current_user,'genesis.prod_next_search_owner()','EXECUTE'),has_function_privilege(current_user,'genesis.prod_lock_search_owner()','EXECUTE')" :: IO [(Bool, Bool)]
+  let searchExpected = if role == "prod_stage_search" then [(True, True)] else [(False, False)]
+      closureExpected = if role == "prod_stage_entry" then [(True, True, True)] else [(False, False, False)]
       expected = case role of
         "prod_stage_app" -> [(True, False, False, False, False, False, False, False, False, False)]
         "prod_stage_bearer" -> [(False, True, False, False, False, False, False, False, False, False)]
         "prod_stage_entry" -> [(False, False, True, True, True, True, True, True, True, True)]
+        "prod_stage_search" -> [(False, False, False, False, False, False, False, False, False, False)]
         _ -> []
-  pure (rows == [(database, role, role, True, True, Just True)] && privileges == expected && closurePrivileges == closureExpected)
+  pure (rows == [(database, role, role, True, True, Just True)] && privileges == expected && closurePrivileges == closureExpected && searchPrivileges == searchExpected)
 
 awaitReady :: Int -> ReadinessMonitor -> IO ()
 awaitReady remaining monitor = do
@@ -192,3 +204,19 @@ settings port shutdown = do
               setGracefulShutdownTimeout (Just 5) $
                 setInstallShutdownHandler (putMVar shutdown) $
                   setOnException (\_ _ -> pure ()) defaultSettings
+
+-- Single supervised loop: no fanout, raw text, query, owner or SQL log.
+-- Storage failure discards the lease and delays; async cancellation is not
+-- swallowed. Projection retry classification remains durable in the job.
+searchLoop :: RolePool -> IO ()
+searchLoop pool = do
+  result <-
+    tryPoolUse pool projectNextProduction
+      `catches` [ Handler (unavailable :: SqlError -> IO (PoolResult ProjectionResult)),
+                  Handler (unavailable :: IOError -> IO (PoolResult ProjectionResult)),
+                  Handler (unavailable :: PoolInvariant -> IO (PoolResult ProjectionResult))
+                ]
+  threadDelay (case result of PoolUsed Indexed -> 250000; PoolUsed _ -> 500000; _ -> 2000000)
+  searchLoop pool
+  where
+    unavailable _ = pure PoolUnavailable

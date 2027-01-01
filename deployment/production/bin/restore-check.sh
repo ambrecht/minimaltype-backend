@@ -30,7 +30,7 @@ grep -vx 'CREATE ROLE prod_stage_admin;' /backup/roles.sql |
 createdb -O prod_stage_admin mt_genesis_production_stage
 psql -X -q -v ON_ERROR_STOP=1 -c '
     REVOKE CONNECT,TEMPORARY ON DATABASE mt_genesis_production_stage FROM PUBLIC;
-    GRANT CONNECT ON DATABASE mt_genesis_production_stage TO prod_stage_app,prod_stage_bearer,prod_stage_entry;'
+    GRANT CONNECT ON DATABASE mt_genesis_production_stage TO prod_stage_app,prod_stage_bearer,prod_stage_entry,prod_stage_search;'
 export PGDATABASE=mt_genesis_production_stage
 pg_restore --exit-on-error --dbname="$PGDATABASE" /backup/database.dump >/dev/null
 psql -X -q -v ON_ERROR_STOP=1 -f /release/bin/original-manifest.sql > "$work/originals.csv"

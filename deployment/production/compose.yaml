@@ -79,7 +79,7 @@ services:
       MT_PROD_STAGE_ARCHIVE_PORT: '8791'
       MT_PROD_STAGE_ENTRY_KEY_ID: stage-entry
       MT_PROD_STAGE_ARCHIVE_KEY_ID: stage-archive
-    secrets: [prod_app.password, prod_bearer.password, prod_entry.password, prod_entry.key, prod_archive.key, prod_cursor.key, prod_rate.key]
+    secrets: [prod_app.password, prod_bearer.password, prod_entry.password, prod_search.password, prod_entry.key, prod_archive.key, prod_cursor.key, prod_rate.key]
     healthcheck:
       test: [CMD, /usr/local/bin/production-stage-healthcheck]
       interval: 10s
@@ -93,7 +93,7 @@ services:
   migrate:
     <<: *db-client
     entrypoint: [/bin/bash, /release/bin/migrate.sh]
-    secrets: [prod_stage_admin.password, prod_app.password, prod_bearer.password, prod_entry.password]
+    secrets: [prod_stage_admin.password, prod_app.password, prod_bearer.password, prod_entry.password, prod_search.password]
   provision:
     <<: *db-client
     entrypoint: [/bin/bash, /release/bin/provision-owner.sh]
@@ -120,6 +120,8 @@ secrets:
     file: ${PROD_STAGE_SECRETS_DIR}/prod_bearer.password
   prod_entry.password:
     file: ${PROD_STAGE_SECRETS_DIR}/prod_entry.password
+  prod_search.password:
+    file: ${PROD_STAGE_SECRETS_DIR}/prod_search.password
   prod_entry.key:
     file: ${PROD_STAGE_SECRETS_DIR}/prod_entry.key
   prod_archive.key:

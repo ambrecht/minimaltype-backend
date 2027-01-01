@@ -173,6 +173,66 @@ def main():
         originals.append({"ownerId":owner,"sessionId":value["sessionId"],"operationId":value["operationId"],"textSha256":digest})
         expected_texts[(owner,value["sessionId"])]=value["text"].encode()
         revoked.append(hashlib.sha256(initial.encode()).hexdigest())
+    if "--search" in sys.argv[1:]:
+        search_schema=json.loads((pathlib.Path(fixture["contractPath"]).parent/"internal-production-search-v2.schema.json").read_text())
+        jsonschema.Draft202012Validator.check_schema(search_schema)
+        search_validator=jsonschema.Draft202012Validator(search_schema)
+        def search_request(path,owner,token,payload,expected=200,wrong_key=False):
+            nonlocal positives,negatives
+            headers={"Host":fixture["archiveHost"],"X-MinimalType-Production-Archive-Key-Id":fixture["archiveKeyId"],
+                     "X-MinimalType-Production-Archive-Key":fixture["entryKey"] if wrong_key else fixture["archiveKey"],
+                     "Content-Type":"application/json","X-Expected-Account":owner}
+            if token: headers["Authorization"]="Bearer "+token
+            with contextlib.closing(http.client.HTTPConnection("127.0.0.1",archive.port,timeout=7)) as connection:
+                connection.request("POST",path,body=json.dumps(payload,separators=(",",":")),headers=headers)
+                response=connection.getresponse(); raw=response.read(32768)
+                require(response.status==expected and response.getheader("Cache-Control")=="no-store")
+            if expected<400:
+                spec=search_schema["routes"][path]; search_validator.evolve(schema=spec["request"]).validate(payload)
+                require(spec["success"]["status"]==expected)
+                positives+=1
+                if expected==200:
+                    value=json.loads(raw)
+                    search_validator.evolve(schema=spec["success"]["body"]).validate(value)
+                    require(set(value)=={"sessionIds","nextAfterSessionId","pending","failed"})
+                    return value
+                require(not raw)
+            else: negatives+=1
+        a,b=owners; live_a=tokens[a][1]; live_b=tokens[b][1]
+        q={"query":"stage 1","limit":1,"afterSessionId":None}
+        first,second=originals[0]["sessionId"],originals[1]["sessionId"]
+        search_request("/api/v2/search",a,live_b,q,403)
+        search_request("/api/v2/search",a,None,q,401)
+        search_request("/api/v2/search",a,live_a,q,403,wrong_key=True)
+        search_request("/api/v2/search",a,live_a,{**q,"ownerId":b},400)
+        search_request("/api/v2/search",a,live_a,{**q,"limit":101},400)
+        search_request("/api/v2/search",a,live_a,{**q,"query":"\x00"},400)
+        search_request("/api/v2/search/rebuild",a,live_a,{"sessionId":second},404)
+        for _ in range(60):
+            found=search_request("/api/v2/search",a,live_a,q)
+            if found["sessionIds"]==[first] and not found["pending"]: break
+            time.sleep(.1)
+        else: raise RuntimeError("actual owner search did not retry")
+        require(not found["failed"] and found["nextAfterSessionId"] is None)
+        for _ in range(30):
+            failed=search_request("/api/v2/search",b,live_b,{**q,"query":"stage 2"})
+            if failed["failed"]: break
+            time.sleep(.1)
+        else: raise RuntimeError("actual exhausted job not visible")
+        require(failed["sessionIds"]==[] and not failed["pending"])
+        require(search_request("/api/v2/search",b,live_b,q)["sessionIds"]==[])
+        search_request("/api/v2/search/rebuild",b,live_b,{"sessionId":second},204)
+        search_request("/api/v2/search/rebuild",a,live_a,{"sessionId":first},204)
+        for who,token,query,session in ((a,live_a,"stage 1",first),(b,live_b,"stage 2",second)):
+            for _ in range(60):
+                result=search_request("/api/v2/search",who,token,{**q,"query":query})
+                if result["sessionIds"]==[session] and not result["pending"] and not result["failed"]: break
+                time.sleep(.1)
+            else: raise RuntimeError("actual rebuild not recovered")
+            require(search_request("/api/v2/search",who,token,{**q,"query":query,"afterSessionId":session})["sessionIds"]==[])
+            stored=archive_request("GET","/api/v1/sessions/"+session,who,token)
+            require(stored["text"].encode()==expected_texts[(who,session)])
+        require(search_request("/api/v2/search",b,live_b,q)["sessionIds"]==[])
     if "--exit" in sys.argv[1:]:
         # Real archive HTTP pages; no service HMAC key is exposed to the child.
         # Independently reassemble exact bytes and descriptor chain, verify
@@ -614,7 +674,7 @@ def main():
         require(request("/verify-budget",{"binding":encoded(os.urandom(32)),"credentialId":encoded(os.urandom(32))},429)["error"]=="rate_limited")
         rejected_lookup(encoded(os.urandom(32)),encoded(os.urandom(32)),429)
         archive_request("GET","/api/v1/sessions/"+originals[1]["sessionId"],owners[1],live)
-    kind="production-closure-preverify-smoke" if "--closure" in sys.argv[1:] and "--preverify" in sys.argv[1:] else "production-closure-smoke" if "--closure" in sys.argv[1:] else "production-preverify-smoke" if "--preverify" in sys.argv[1:] else "production-rate-smoke" if "--rate" in sys.argv[1:] else "production-session-management-smoke" if len(bearers)==6 else "production-lifecycle-smoke" if len(bearers)==5 else "production-transport-smoke"
+    kind="production-search-closure-preverify-smoke" if "--search" in sys.argv[1:] else "production-closure-preverify-smoke" if "--closure" in sys.argv[1:] and "--preverify" in sys.argv[1:] else "production-closure-smoke" if "--closure" in sys.argv[1:] else "production-preverify-smoke" if "--preverify" in sys.argv[1:] else "production-rate-smoke" if "--rate" in sys.argv[1:] else "production-session-management-smoke" if len(bearers)==6 else "production-lifecycle-smoke" if len(bearers)==5 else "production-transport-smoke"
     report = {"kind":kind,"registeredOwners":2,"committedGrants":len(bearers),"positiveChecks":positives,"negativeChecks":negatives,"bearers":bearers,"revokedBearers":revoked,"originals":originals}
     require(private_read(report_path) == b"")
     fd = os.open(report_path, os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW)
