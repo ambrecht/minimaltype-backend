@@ -376,18 +376,26 @@ apply_lab_migration mt_genesis_lab 017_production_authority_reduction.sql
     echo 'Authority reduction migration changed retained prior state.' >&2; exit 1;
 }
 echo 'PASS nonempty authority reduction upgrade preserves old Alpha/ordinary state'
-assert_lab_migrations_complete mt_genesis_lab
 apply_lab_migration mt_genesis_lab 017_production_authority_reduction.sql
+apply_lab_migration mt_genesis_lab 018_production_add_credential.sql
+[[ "$(fingerprint_previous_identity)" == "$previous_identity_before" ]] || {
+    echo 'Additional credential migration changed retained prior state.' >&2; exit 1;
+}
+echo 'PASS nonempty additional credential upgrade preserves old Alpha/ordinary state'
+assert_lab_migrations_complete mt_genesis_lab
+apply_lab_migration mt_genesis_lab 018_production_add_credential.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-identity-storage.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-identity-onboarding.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-identity-namespace.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-identity-authentication.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-stepup-evidence.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-authority-reduction.sql
+"${psql[@]}" -d mt_genesis_lab -f test/prod-add-registration.sql
 python3 test/prod-onboarding-concurrency.py
 python3 test/prod-authentication-concurrency.py
 python3 test/prod-stepup-concurrency.py
 python3 test/prod-authority-reduction-concurrency.py
+python3 test/prod-add-registration-concurrency.py
 probe_interrupted_migration
 apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql
 "${psql[@]}" -d mt_genesis_lab -f test/fixtures.sql

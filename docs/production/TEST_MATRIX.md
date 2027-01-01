@@ -134,3 +134,19 @@ Base 2072a608b3c25b8185c5abf07f8312d1b9eca1d2; source/test patch SHA256 9d7a5531
 | Transaction isolation | PASS | Both valid proof operations denied in REPEATABLE READ, exact unchanged in-transaction fingerprint, genuine same proofs succeed under READ COMMITTED. |
 | Additional credential, recovery, actual WebAuthn/runtime | NOT TESTED | 018 one-ticket add registration next; no public endpoint or runtime membership; no verified physical recovery override or actual verifier production proof. |
 | Exact source CI | NOT TESTED | Pending commit, exact clean local repeat and native/target/adapter/package. |
+
+### ID-01 017 exact isolated targeted removal/revoke-all PASS
+
+Commit a5f2c2518998b3dcf9b763e342417ffa10675ada exact clean local exit0, [CI 53081565925](https://github.com/ambrecht/minimaltype-backend/actions/runs/53081565925) native 164372276631, target 164372276901, adapter 164372276880 all success, [package 53081565852/164372276097](https://github.com/ambrecht/minimaltype-backend/actions/runs/53081565852/job/164372276097) PASS and artifact18377464965 retained 7d. Actual five deterministic observed locks and RR in-tx unchanged with genuine RC retry, three-mode SQL policy/current proof/target/last-key/exact scope+original protection,17 ledger/repeat and old state,34 canonical restored tables,52/0+400+9,ordinary TENANT-03 100/398/900+300; hosted Alpha/MVP. Not actual production auth/recovery/runtime acceptance.
+
+### ID-01 018 isolated additional credential registration candidate — local scoped proof
+
+Base a5f2c2518998b3dcf9b763e342417ffa10675ada; source/test patch SHA256 bbab2504ebd89469ce41123a77a19a9c5ad427d1a28474cb606c6caa721106c5; migration018 SHA256 f24ecfeb3730f4f30cd8b73acdd9040f1b0699e84e70ad71bb5c8a860e5e4a77. First full native pinned local exit0. Final strengthened full native sequence also exit0 (18 ledger/repeat previous state,35 exact restored tables,three modes,52/0+400+9,ordinary TENANT-03,hosted Alpha/MVP).
+| Scope | Status (isolated candidate) | Actual evidence |
+| --- | --- | --- |
+| Exact one-proof/one-ticket and verified result | PASS | Source consumed proof/time/action/current bearer/browser/handle/key metadata/UV, overlong/expired/unverified/predated, duplicate same/foreign ID and valid retry, actual current/proof revoke, two owners and second key, atomic credential/ticket/proof, unchanged accounts/bearers/originals. |
+| Structural FK retention and scopes | PASS | Exact composite source grant/intent and registration tuple, immutable mapping; registration-only purge blocked, guarded complete synthetic session cascade ephemeral only preserving originals; private lock helpers, exact NOLOGIN definer/column ACL, no raw session mint/revoke/UPDATE or manuscript access for add issuer. |
+| Actual observed lock races | PASS | Same proof two registration tickets, one mapping/no orphan; same ticket two new IDs one credential/consume; actual held global credential-ID expiry rollback; committed current/proof revoke while owner-lock wait fresh ticket denies with other state unchanged. |
+| Isolation | PASS | Both issue and completion RR live proof/ticket fail closed, exact state unchanged before rollback, same proof/ticket RC succeeds. |
+| Production WebAuthn/BFF/typed context/recovery | NOT TESTED | No actual crypto/device/auth/public runtime. Next type-tagged Haskell exact revalidation/isolated roles, then actual verifier/key scopes and tenant acceptance. |
+| Exact source CI | NOT TESTED | Pending commit, exact clean local repeat and native/target/adapter/package. |

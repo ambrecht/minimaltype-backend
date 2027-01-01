@@ -391,7 +391,7 @@ DECLARE
     role_name text; relation_name text; column_name text; signature text; expected_owner text;
     allowed_select text[]; allowed_insert text[]; allowed_update text[];
     roles text[]:=ARRAY['genesis_app','genesis_auth','genesis_alpha_auth','genesis_identity_maintenance','genesis_prod_identity_api',
-        'genesis_prod_context_api','genesis_prod_lookup','genesis_prod_revoker','genesis_prod_issuer','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker'];
+        'genesis_prod_context_api','genesis_prod_lookup','genesis_prod_revoker','genesis_prod_issuer','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker','genesis_prod_add_issuer'];
 BEGIN
     FOREACH relation_name IN ARRAY ARRAY['prod_stepup_intents','prod_stepup_grants'] LOOP
         IF NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
@@ -402,12 +402,12 @@ BEGIN
               WHERE n.nspname='genesis' AND c.relname=relation_name AND a.grantee=0)
         THEN RAISE EXCEPTION 'stepup storage owner/PUBLIC ACL unsafe'; END IF;
         FOREACH role_name IN ARRAY roles LOOP
-            allowed_select:=CASE WHEN relation_name='prod_stepup_intents' AND role_name IN ('genesis_prod_lookup','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker')
+            allowed_select:=CASE WHEN relation_name='prod_stepup_intents' AND role_name IN ('genesis_prod_lookup','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker','genesis_prod_add_issuer')
                 THEN ARRAY['challenge_hash','owner_id','session_token_hash','purpose','action','browser_binding_hash','target_credential_id']
-                WHEN relation_name='prod_stepup_grants' AND role_name='genesis_prod_lifecycle_revoker'
+                WHEN relation_name='prod_stepup_grants' AND role_name IN ('genesis_prod_lifecycle_revoker','genesis_prod_add_issuer')
                 THEN ARRAY['grant_hash','challenge_hash','owner_id','session_token_hash','verified_credential_id','issued_at','expires_at','consumed_at']
                 ELSE ARRAY[]::text[] END;
-            allowed_update:=CASE WHEN relation_name='prod_stepup_grants' AND role_name='genesis_prod_lifecycle_revoker'
+            allowed_update:=CASE WHEN relation_name='prod_stepup_grants' AND role_name IN ('genesis_prod_lifecycle_revoker','genesis_prod_add_issuer')
                 THEN ARRAY['consumed_at'] ELSE ARRAY[]::text[] END;
             allowed_insert:=CASE WHEN relation_name='prod_stepup_intents' AND role_name='genesis_prod_stepup_issuer'
                 THEN ARRAY['challenge_hash','owner_id','session_token_hash','purpose','action','browser_binding_hash','target_credential_id']

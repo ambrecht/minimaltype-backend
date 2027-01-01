@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "2072a608b3c25b8185c5abf07f8312d1b9eca1d2",
-  "commitMeaning": "Last exact fully tested migration016 source; migration017 isolated authority reduction candidate in progress",
+  "commit": "a5f2c2518998b3dcf9b763e342417ffa10675ada",
+  "commitMeaning": "Last exact fully tested migration017 source; migration018 isolated add registration candidate in progress",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -277,12 +277,33 @@
       "migrationSha256": "07f22e387f8fb78b7040633e3de221ae3db176e6b170561770cf49db4d0cfcea",
       "environment": "pinned GHC9.6.6/PG17.12 isolated local",
       "result": "First full pinned local exit0; final strengthened actual SQL and five categories observed lock tests PASS. Last-two remove one survivor live proof/bearer, both deadline rollback, current bearer revoke during genuine owner-first/admin row-only waits, RR pre-rollback unchanged genuine proof RC retry; exact original/legacy/dual/foreign scope, 2min bound, no runtime/real recovery. Final strengthened full local sequence exit0: 17 ledger/repeat and old state,34 exact restored tables,three modes,52/0+400+9,ordinary tenant100/398/900+300,hosted Alpha/MVP. Exact clean local and remote CI pending."
+    },
+    {
+      "status": "PASS",
+      "scope": "migration017 exact isolated targeted authority reduction SQL",
+      "date": "2027-01-01",
+      "commit": "a5f2c2518998b3dcf9b763e342417ffa10675ada",
+      "environment": "pinned local GHC9.6.6 PG17.12 and CI native/GHC9.10.3 target/adapter/packaged",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53081565925",
+      "packageRun": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53081565852",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53081565852/artifacts/18377464965",
+      "result": "All four exact CI jobs+exact clean local exit0; five observed authority reduction lock categories, RR unchanged-state, last-key/2min proof/current session and exact originals/legacy/foreign/dual,17 ledger/repeat old state,34 exact restored tables,52/0+400+9,ordinary tenant100/398/900+300,hosted Alpha/MVP and packaged restore. No production deployment/recovery/runtime."
+    },
+    {
+      "status": "PASS",
+      "scope": "local candidate 018 isolated additional credential registration SQL and observed lock races, exact CI pending",
+      "date": "2027-01-01",
+      "baseCommit": "a5f2c2518998b3dcf9b763e342417ffa10675ada",
+      "codePatchSha256": "bbab2504ebd89469ce41123a77a19a9c5ad427d1a28474cb606c6caa721106c5",
+      "migrationSha256": "f24ecfeb3730f4f30cd8b73acdd9040f1b0699e84e70ad71bb5c8a860e5e4a77",
+      "environment": "pinned GHC9.6.6/PG17.12 isolated local",
+      "result": "First full pinned local exit0; sequential lock and causal-source lower bound final hardening, actual final core SQL/five lock/RC categories PASS: one proof mapping/no orphan, same ticket one new credential, unique ID expiry rollback, current/proof revoke, RR unchanged+RC retry, exact FK retention/ephemeral cascade, duplicate retry and unchanged account/bearer/original. Final strengthened full local sequence also exit0:18 ledger/repeat old state,35 canonical restored tables,three modes,52/0+400+9,ordinary tenant100/398/900+300,hosted Alpha/MVP. Exact clean local and remote CI pending; no actual WebAuthn/runtime/recovery."
     }
   ],
   "blockers": [
     "OPS-06 legitimate read-only actual host/deployment/owner device evidence absent",
     "DR-11 external key/storage and operational design not approved/verified",
-    "ID-01 exact 013/014/015/016 isolated SQL + local 017 authority reduction tested; exact CI, 018 add registration, independent verifier/BFF scope, self-service/recovery and actual production auth not accepted",
+    "ID-01 exact 013–017 isolated SQL + local 018 add registration tested; exact CI, typed Haskell namespace/context gate, independent verifier/BFF scope, self-service/recovery and actual production auth not accepted",
     "TENANT-03 ordinary 100-owner test passed; production identity, pool, new endpoints and complete product isolation unproved",
     "EXIT-10 existing snapshot cap prevents complete large export",
     "LIFE-12 lifecycle not implemented",
@@ -292,11 +313,12 @@
     "NS-23 isolated SQL namespace gate exact 014 PASS; actual production typed context/owner-lock/BFF dispatch still NOT TESTED and mandatory before enablement"
   ],
   "nextActions": [
-    "complete exact migration017 clean local/native/target/adapter/packaged CI",
-    "018 immutable one registration ticket/proof mapping, exact source consumed ticket/current owner/session/action/browser and atomic fresh credential+ticket/proof consumption, no new account/bearer/recovery; mapping retention gate",
-    "typed Haskell/BFF lane and 100 production-provenance owner checks only after isolated acceptance"
+    "complete exact migration018 clean local/native/target/adapter/packaged CI",
+    "019 isolated typed Haskell ordinary/Alpha/Production context, exact namespace revalidation, scoped bearer role/group and transient synthetic app roles with cleanup, rollback/reuse/foreign proof; no public route",
+    "100 distinct production-provenance owner pipeline (not concurrent capacity benchmark)",
+    "actual WebAuthn/BFF scoped service credentials, privacy/device and recovery gates before runtime activation"
   ],
   "phase0BaselineComplete": true,
-  "activeWork": "ID-01 migration017 isolated targeted removal and revoke-all authority reduction, no recovery or runtime member",
+  "activeWork": "ID-01 migration018 isolated existing-account additional credential registration, no public/self-service/recovery or runtime member",
   "phase1HostStatus": "BLOCKED"
 }

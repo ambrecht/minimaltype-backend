@@ -328,7 +328,7 @@ DECLARE
     allowed_select text[];
     allowed_insert text[];
     allowed_update text[];
-    roles text[] := ARRAY['genesis_prod_storage_owner','genesis_prod_identity_api','genesis_prod_lookup','genesis_prod_issuer','genesis_prod_context_api','genesis_prod_revoker','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker'];
+    roles text[] := ARRAY['genesis_prod_storage_owner','genesis_prod_identity_api','genesis_prod_lookup','genesis_prod_issuer','genesis_prod_context_api','genesis_prod_revoker','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker','genesis_prod_add_issuer'];
     denied_roles text[] := ARRAY['genesis_app','genesis_auth','genesis_alpha_auth','genesis_identity_maintenance','genesis_prod_identity_api','genesis_prod_context_api'];
     relations text[] := ARRAY['prod_user_handles','prod_credentials','prod_onboarding_grants','prod_session_grants','prod_ceremonies'];
     procedures text[] := ARRAY['prod_preserve_handle_binding','prod_preserve_credential_binding','prod_preserve_onboarding_grant','prod_preserve_session_provenance','prod_preserve_ceremony_binding'];
@@ -438,6 +438,33 @@ BEGIN
                OR has_column_privilege('genesis_prod_lifecycle_revoker','genesis.'||relation_name,column_name,'INSERT,REFERENCES')
             THEN RAISE EXCEPTION 'lifecycle revoker unexpected existing column right'; END IF;
         END LOOP;
+        allowed_select := CASE relation_name
+            WHEN 'prod_user_handles' THEN ARRAY['owner_id','user_handle']
+            WHEN 'prod_credentials' THEN ARRAY['owner_id','credential_id','revoked_at']
+            WHEN 'prod_ceremonies' THEN ARRAY['challenge_hash','owner_id','session_token_hash','purpose','policy_version','stepup_action',
+                'browser_binding_hash','issued_at','expires_at','used_at','attempt_count']
+            ELSE ARRAY[]::text[] END;
+        allowed_insert := CASE relation_name
+            WHEN 'prod_credentials' THEN ARRAY['owner_id','credential_id','public_key_cose','algorithm','sign_count','backup_eligible','backup_state','created_at']
+            WHEN 'prod_ceremonies' THEN ARRAY['challenge_hash','owner_id','session_token_hash','purpose','policy_version','stepup_action',
+                'browser_binding_hash','issued_at','expires_at'] ELSE ARRAY[]::text[] END;
+        allowed_update := CASE relation_name WHEN 'prod_ceremonies' THEN ARRAY['used_at','attempt_count'] ELSE ARRAY[]::text[] END;
+        IF has_table_privilege('genesis_prod_add_issuer','genesis.'||relation_name,
+            'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') THEN
+            RAISE EXCEPTION 'add issuer gained full existing table authority';
+        END IF;
+        FOR column_name IN SELECT attname::text FROM pg_attribute
+            WHERE attrelid=('genesis.'||relation_name)::regclass AND attnum>0 AND NOT attisdropped
+        LOOP
+            IF has_column_privilege('genesis_prod_add_issuer','genesis.'||relation_name,column_name,'SELECT')
+                    IS DISTINCT FROM (column_name=ANY(allowed_select))
+               OR has_column_privilege('genesis_prod_add_issuer','genesis.'||relation_name,column_name,'INSERT')
+                    IS DISTINCT FROM (column_name=ANY(allowed_insert))
+               OR has_column_privilege('genesis_prod_add_issuer','genesis.'||relation_name,column_name,'UPDATE')
+                    IS DISTINCT FROM (column_name=ANY(allowed_update))
+               OR has_column_privilege('genesis_prod_add_issuer','genesis.'||relation_name,column_name,'REFERENCES')
+            THEN RAISE EXCEPTION 'add issuer unexpected existing column right'; END IF;
+        END LOOP;
         -- Migration 013 intentionally enables only the bounded initial
         -- onboarding definer's NOLOGIN issuer column permissions. Check
         -- the exact grant set rather than weaken migration012 ACL coverage.
@@ -497,7 +524,7 @@ BEGIN
             RAISE EXCEPTION 'unexpected production issuer account-lock column permission';
         END IF;
     END LOOP;
-    FOREACH role_name IN ARRAY ARRAY['genesis_prod_lookup','genesis_prod_revoker','genesis_prod_identity_api','genesis_prod_context_api','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker'] LOOP
+    FOREACH role_name IN ARRAY ARRAY['genesis_prod_lookup','genesis_prod_revoker','genesis_prod_identity_api','genesis_prod_context_api','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker','genesis_prod_add_issuer'] LOOP
         FOR column_name IN SELECT attname::text FROM pg_attribute
             WHERE attrelid='genesis.auth_sessions'::regclass AND attnum>0 AND NOT attisdropped
         LOOP
@@ -541,7 +568,7 @@ BEGIN
                WHERE n.nspname='genesis' AND p.proname=procedure_name AND a.grantee=0) THEN
             RAISE EXCEPTION 'unsafe trigger owner/search path or PUBLIC permission';
         END IF;
-        FOREACH role_name IN ARRAY (denied_roles||ARRAY['genesis_prod_issuer','genesis_prod_lookup','genesis_prod_revoker','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker']) LOOP
+        FOREACH role_name IN ARRAY (denied_roles||ARRAY['genesis_prod_issuer','genesis_prod_lookup','genesis_prod_revoker','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker','genesis_prod_add_issuer']) LOOP
             IF has_function_privilege(role_name,'genesis.'||procedure_name||'()','EXECUTE') THEN
                 RAISE EXCEPTION 'production identity trigger callable by runtime';
             END IF;
