@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "744b341616d2e01154d99db00eb1fe4e3d095a4c",
-  "commitMeaning": "Last exact fully tested source commit (strengthened ordinary tenant matrix); migration012 local storage candidate tested and exact remote CI still pending",
+  "commit": "e8a6d4c1348e4b5b46ee67c88be934b6c5db223b",
+  "commitMeaning": "Last exact fully tested source commit (disabled production identity storage migration012); later documentation-only commits do not change runtime",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -139,12 +139,36 @@
       "environment": "local pinned Debian13 GHC9.6.6 PostgreSQL17.12 disposable clusters",
       "command": "bash scripts/test-restore-port-collision.sh && bash scripts/check-haskell-format.sh && bash scripts/check-source.sh && bash scripts/run-native-lab.sh --randomize --seed 731711 && python3 contracts/contract-tests/test_schemas.py && python3 test/mvp-instance.py",
       "result": "exit0;12 migration manifest+ledger/repeat,nonempty Alpha/ordinary prior state hash unchanged,immutable/composite/ACL schema tests upgraded/fresh/restored,32 tables exact restore,52/0,400 properties,9 schema,TENANT-03,standalone instance; no issuer/production auth"
+    },
+    {
+      "status": "PASS",
+      "scope": "exact migration012 storage-only local and CI, not production authentication",
+      "date": "2027-01-01",
+      "commit": "e8a6d4c1348e4b5b46ee67c88be934b6c5db223b",
+      "environment": "local pinned GHC9.6.6 PG17.12 and CI native + GHC9.10.3 target + adapter, all disposable synthetic clusters",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53068631977",
+      "nativeJob": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53068631977/job/164330660516",
+      "targetJob": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53068631977/job/164330660229",
+      "command": "scripts/provision-lab.sh; bash scripts/test-restore-port-collision.sh; scripts/check-haskell-format.sh; scripts/check-source.sh; scripts/run-native-lab.sh --randomize --seed 731711; scripts/run-native-lab.sh --target-stack; python3 contracts/contract-tests/test_schemas.py; python3 test/mvp-instance.py",
+      "result": "12 migration ledger/repeat; nonempty prior ordinary/Alpha state hash preserved; three storage SQL invariant/role tests upgraded/fresh/restored;32 exact table restore;52/0,400 properties,9 schema,TENANT-03 strengthened 100/398/900+300; no issuer or runtime/auth acceptance"
+    },
+    {
+      "status": "PASS",
+      "scope": "exact migration012 packaged Alpha candidate",
+      "date": "2027-01-01",
+      "commit": "e8a6d4c1348e4b5b46ee67c88be934b6c5db223b",
+      "environment": "CI Linux-amd64 fresh synthetic package",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53068632033/job/164330660402",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53068632033/artifacts/18371958933",
+      "retentionDays": 7,
+      "command": "bash deployment/alpha/assemble-release.sh && bash deployment/alpha/test-release.sh release",
+      "result": "012 manifest/repeat,authenticated readiness,anonymous denial,restart,independent original-verified restore; no deployment"
     }
   ],
   "blockers": [
     "OPS-06 legitimate read-only actual host/deployment/owner device evidence absent",
     "DR-11 external key/storage and operational design not approved/verified",
-    "ID-01 disabled storage-only candidate local pass; no atomic ceremony issuance, verifier/BFF credential boundary, public account/recovery/lifecycle; TRUST-02 remains unaccepted",
+    "ID-01 disabled production identity storage verified on exact source; ceremony authority, production verifier/BFF credentials, public account/recovery/lifecycle not implemented; TRUST-02 remains unaccepted",
     "TENANT-03 ordinary 100-owner test passed; production identity, pool, new endpoints and complete product isolation unproved",
     "EXIT-10 existing snapshot cap prevents complete large export",
     "LIFE-12 lifecycle not implemented",
@@ -153,11 +177,11 @@
     "PERF-16 concurrency/soak/SLO measurements absent"
   ],
   "nextActions": [
-    "complete exact migration012 CI on the isolated branch",
-    "separate scoped definer challenge/credential/session transitions with replay/expiry/owner binding/BE/CAS/concurrency/rollback/role negatives; no runtime issuance until proof",
+    "migration013 preauthorized one-use initial onboarding SQL transition only: scoped NOLOGIN API, owner lock, grant/challenge/browser binding/policy/handle/expiry, post-wait expiry recheck, fresh atomic marker, concurrent one grant and collision rollback",
+    "migration014 discoverable authentication/verified counter+BE/CAS/provenance lookup negatives",
     "coordinate production BFF verifier route and scoped service keys only after isolated acceptance"
   ],
   "phase0BaselineComplete": true,
-  "activeWork": "ID-01/TRUST-02 disabled production identity storage candidate, no runtime binding",
+  "activeWork": "ID-01/TRUST-02 storage-only slice verified; next migration013 isolated preauthorized onboarding transitions",
   "phase1HostStatus": "BLOCKED"
 }
