@@ -286,3 +286,21 @@ Base 3e095c9faab079a9aa306df47d6575e2bcb55884, final source/test/CI patch SHA256
 | Body bounds/admission/revoke/fault and snapshot-only readiness | PASS | Actual known/chunked limit, both work leases2/bearer0 and role PIDs3/2/1 independently observed before 503 third/ready200; actual deadline/explicit retry/abort and independent typed revoke during body, surviving token. Actual ready negative/stale503/recovery200; 100 repeated key-only requests no role PID/callback fanout. |
 | Exact clean remote regression and CI | PARTIAL | Final full local candidate exit0 (3 new actual cases19 typed/0,52/0+400/schema9/prior ordinary and production100/20repeat/35 restored/hosted/MVP); exact full repeat and four CI required. |
 | Runtime/production key rotation, TLS/host/wider security/concurrent throughput | NOT TESTED | No runtime/executable route, actual host or public deployment. |
+
+### 026 exact final CI (isolated)
+
+| Evidence | Status | Scope |
+|---|---|---|
+| Exact clean local + native and target Stack | PASS | f0468d6 full prior regression,3 new actual internal archive HTTP cases19 typed/0 and exact 023 guard/smoke; run53112691193 jobs164469944401 / 164469944079 / 164469944324. |
+| Exact packaged candidate | PASS | 53112691285/164469944409, isolated no production membership and original-verified independent restore; not deployed. |
+| Runtime/actual throughput/host | NOT TESTED | Disabled internal archive WAI composition. |
+
+### 027 measured isolated role-budget workload (candidate)
+
+| Evidence | Status | Scope |
+|---|---|---|
+| Actual primary offered ramp and observed admission/backpressure metrics | PASS | Corrected hardened full local: 18 phases570 offered22 success548×503, admitted540/direct refusal30/post-admission503518 (cause unmeasured), no transport/other; actual client/WAI/admission, separate class percentiles, CPU/RSS/PIDs/toolchain. Full JSON evidence. No 100 admitted or SLO claim. |
+| Explicit serial recovery and independent 100 owner persisted integrity/foreign scope | PASS | Actual 548 explicit recovery attempts/548 logical successes,100 foreign404+200 live positive donors; preflight disjoint range all0, independently exact 192 each original/state/receipt/change, all prior hashes unchanged. |
+| Actual lock timeout/blocked PID termination under concurrent neighbor and readiness | PASS | Observed exact synthetic blocked PID/holder, target503 1006.574ms timeout and27.745ms terminated, neighbor/readiness200, no partial row/state/receipt/change and explicit same-ID201/replay200 exact read. |
+| Exact clean remote regression and CI | PARTIAL | Corrected hardened full local exit0,20 typed/0+52/0+400/schema9, prior tenants and20repeat/35 restored/hosted/MVP; exact remote four CI required. |
+| Production host capacity/SLO/24h soak | NOT TESTED | No production cap or actual host change. |

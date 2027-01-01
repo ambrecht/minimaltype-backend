@@ -6,6 +6,7 @@ module Infrastructure.HTTP.ProductionArchiveTransport
   ( ArchiveLimits,
     mkArchiveLimits,
     productionArchiveApplication,
+    productionArchiveApplicationObserved,
   )
 where
 
@@ -33,8 +34,19 @@ mkArchiveLimits bodyBytes snapshotBytes
   | otherwise = Nothing
 
 productionArchiveApplication :: ArchiveServiceKey -> ArchiveLimits -> RolePools -> ReadinessMonitor -> CursorSecret -> IO Application
-productionArchiveApplication key (ArchiveLimits bodyLimit snapshotLimit) pools monitor cursorSecret = do
+productionArchiveApplication key limits pools monitor cursorSecret = do
   admission <- newAdmission 2
+  pure (archiveWithAdmission admission key limits pools monitor cursorSecret)
+
+-- Same fixed composition/permit boundary, aggregate-only in-process observer
+-- for the isolated workload harness. No metrics endpoint or runtime config.
+productionArchiveApplicationObserved :: ArchiveServiceKey -> ArchiveLimits -> RolePools -> ReadinessMonitor -> CursorSecret -> IO (Application, IO AdmissionStats)
+productionArchiveApplicationObserved key limits pools monitor cursorSecret = do
+  (admission, snapshot) <- newObservedAdmission 2
+  pure (archiveWithAdmission admission key limits pools monitor cursorSecret, snapshot)
+
+archiveWithAdmission :: Admission -> ArchiveServiceKey -> ArchiveLimits -> RolePools -> ReadinessMonitor -> CursorSecret -> Application
+archiveWithAdmission admission key (ArchiveLimits bodyLimit snapshotLimit) pools monitor cursorSecret =
   let accepted = authorizedArchive key
       archive =
         withResponseAdmission admission $
@@ -48,7 +60,7 @@ productionArchiveApplication key (ArchiveLimits bodyLimit snapshotLimit) pools m
         -- an ignored caller-supplied expected-owner selector.
         | rawPathInfo request == "/api/v1/account" && not (null (headerValues "X-Expected-Account" request)) = reply request respond invalidRequest
         | otherwise = archive request respond
-  pure dispatch
+   in dispatch
 
 archivePath :: B.ByteString -> Bool
 archivePath path =

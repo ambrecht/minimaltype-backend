@@ -18,6 +18,7 @@ import Modules.Entitlements.Policy (Capability (ReadOwnArchive))
 import Modules.Identity.Context
 import Modules.Writing.Domain
 import ProductionArchiveHttpSpec (productionArchiveHttpSpec)
+import ProductionArchiveLoadSpec (productionArchiveLoadSpec)
 import ProductionEntryHttpSpec (productionEntryHttpSpec)
 import ProductionEntrySpec (productionEntrySpec)
 import ProductionLabHarness
@@ -160,3 +161,4 @@ main = hspec $ describe "isolated typed namespace and owner transaction capabili
   rolePoolSpec
   roleReadinessSpec
   productionArchiveHttpSpec
+  productionArchiveLoadSpec

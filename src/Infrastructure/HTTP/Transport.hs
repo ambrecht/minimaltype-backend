@@ -10,7 +10,9 @@ module Infrastructure.HTTP.Transport
     singleTextHeader,
     tryUseSlot,
     Admission,
+    AdmissionStats (..),
     newAdmission,
+    newObservedAdmission,
     withResponseAdmission,
     withConnectionSlot,
     BodyFailure (..),
@@ -118,21 +120,64 @@ tryUseSlot slot action = mask $ \restore -> do
 -- Concrete application-lane admission: the permit covers request handling
 -- AND the WAI response callback, not just construction of a lazy Response.
 -- A full lane refuses immediately; it does not queue a resource waiter.
-newtype Admission = Admission (MVar Int)
+-- Aggregate-only opt-in observer for isolated workload measurement. The
+-- existing runtime creates unobserved admissions and does not emit metrics.
+data AdmissionStats = AdmissionStats
+  { configuredPermits :: !Int,
+    activePermits :: !Int,
+    peakPermits :: !Int,
+    totalAdmitted :: !Integer,
+    totalRefused :: !Integer
+  }
+  deriving (Eq, Show)
+
+data AdmissionState = AdmissionState !Int !(Maybe AdmissionStats)
+
+newtype Admission = Admission (MVar AdmissionState)
 
 newAdmission :: Int -> IO Admission
-newAdmission limit = Admission <$> newMVar (max 0 limit)
+newAdmission limit = Admission <$> newMVar (AdmissionState (max 0 limit) Nothing)
+
+newObservedAdmission :: Int -> IO (Admission, IO AdmissionStats)
+newObservedAdmission limit = do
+  let bounded = max 0 limit
+  state <- newMVar (AdmissionState bounded (Just (AdmissionStats bounded 0 0 0 0)))
+  let snapshot = do
+        AdmissionState _ observed <- readMVar state
+        maybe (fail "missing admission observation") pure observed
+  pure (Admission state, snapshot)
 
 withResponseAdmission :: Admission -> Application -> Application
 withResponseAdmission (Admission permits) application request respond =
   mask $ \restore -> do
-    admitted <- modifyMVar permits $ \available ->
-      if available > 0 then pure (available - 1, True) else pure (available, False)
+    admitted <- modifyMVar permits $ \(AdmissionState available observed) -> do
+      let admitted = available > 0
+          next
+            | admitted = AdmissionState (available - 1) (strictUpdate admit observed)
+            | otherwise = AdmissionState available (strictUpdate refuse observed)
+      next `seq` pure (next, admitted)
     if admitted
-      then restore (application request respond) `finally` modifyMVar_ permits (pure . (+ 1))
+      then
+        restore (application request respond)
+          `finally` modifyMVar_
+            permits
+            ( \(AdmissionState available observed) -> do
+                let next = AdmissionState (available + 1) (strictUpdate release observed)
+                next `seq` pure next
+            )
       else restore $ do
         response <- withRequestId (pure . temporaryFailure)
         respond (mapResponseHeaders (("Connection", "close") :) response)
+  where
+    -- Force opt-in counters at the admission mutation, not at a later
+    -- metrics read; measurements must not accumulate deferred work.
+    strictUpdate _ Nothing = Nothing
+    strictUpdate update (Just observed) = let next = update observed in next `seq` Just next
+    admit stats =
+      let active = activePermits stats + 1
+       in stats {activePermits = active, peakPermits = max active (peakPermits stats), totalAdmitted = totalAdmitted stats + 1}
+    refuse stats = stats {totalRefused = totalRefused stats + 1}
+    release stats = stats {activePermits = activePermits stats - 1}
 
 withConnectionSlot :: DatabaseSlot -> T.Text -> (Connection -> IO Response) -> IO Response
 withConnectionSlot slot requestId action =

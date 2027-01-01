@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "4182e2d06303005d350928d26ffc3a91d41cd7ed",
-  "commitMeaning": "Last exact fully tested 025 isolated role composition/readiness supervisor; 026 disabled archive WAI candidate under test",
+  "commit": "f0468d6af35cbb87906c3635888d88564dd08b7d",
+  "commitMeaning": "Last exact fully tested 026 disabled production archive WAI; 027 measured fixed-budget isolated workload candidate under test",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -475,6 +475,28 @@
       "codePatchSha256": "d7d3418af8f360f71f8039b1ff63343e8a530a9389046eecb52fce9123511439",
       "environment": "pinned local GHC9.6.6/PG17.12 actual guarded synthetic production roles and IPv4 loopback HTTP",
       "result": "Final complete local exit0,3 new actual Hspec cases19 typed/0, raw lease/key/limits compile-negative. Separate internal key/Host/header/namespace boundary and exact old slot runtime regressions. Real two-owner 201/200 same scoped IDs independent originals, live foreign/delta-vs-snapshot donor refusals and established same-owner shared recovery/export manifest plus actual expired entitlement cannot confer sync/upload; frozen append/resume, six exact persisted originals/receipt JSON/changes and retained prior fingerprints. Actual body limit known/chunked, two occupied archive leases/bearer released/PIDs3/2/1, third503/ready200, deadline/explicit retry/abort and independent typed pending-body revocation, actual wrong connector sanitized503 no fallback/row. Actual readiness negative/stale/recovery and100 repeated requests no role PID/probe fanout. Prior 52/0+400/schema9/ordinary and production100/20repeat/35 restored/hosted/MVP. Exact remote test gates pending; not production runtime/key rotation/TLS/host/throughput/SLO."
+    },
+    {
+      "status": "PASS",
+      "scope": "026 exact actual disabled internal production archive WAI two-owner verification",
+      "date": "2027-01-01",
+      "commit": "f0468d6af35cbb87906c3635888d88564dd08b7d",
+      "environment": "pinned local GHC9.6.6/PG17.12 + exact CI native/target GHC9.10.3/adapter/package",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53112691193",
+      "packageRun": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53112691285",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53112691285/artifacts/18391186697",
+      "result": "Exact full clean local exit0 and 4 CI success. Actual three new internal archive HTTP cases19 typed/0, exact scope/key/namespace/role/receipt/live donor/frozen snapshot/delta and expired entitlement, actual body cap/timeout/overload+ready/revoke/abort/explicit retry, wrong connector sanitized no fallback, 6 independently verified originals/receipt/change and retained fingerprints, 100 repeated readiness no fanout. Prior complete regression and exact verifier guard retained, zero production members/35 canonical tables/independent package restore. Disabled module, not runtime/host/capacity/SLO acceptance."
+    },
+    {
+      "status": "PASS",
+      "scope": "027 local hardened actual fixed-budget isolated offered HTTP workload/fault correctness (not concurrency SLA or host acceptance)",
+      "date": "2027-01-01",
+      "baseCommit": "f0468d6af35cbb87906c3635888d88564dd08b7d",
+      "codePatchSha256": "02cbb627f8aa3f6b588b4c2c8fb7cb3657eb4e3f9cc0eb0dbea02995ffb45f17",
+      "environment": "pinned local GHC9.6.6/PG17.12/Python3.12.16 actual marked synthetic role HTTP loopback and hardware measured",
+      "report": "docs/production/PERFORMANCE_BASELINE.md",
+      "metrics": "docs/production/evidence/workload-027-native-candidate.json",
+      "result": "Corrected full local exit0,20 typed/0. 18 primary phases570 offers22 success548×503, admitted540/direct refused30/post-admission503518 subcause unmeasured;0 transport/other,548 explicit serial recoveries548 attempts/548 successes. Actual 100 offered each op2 success/98×503, actual client peak84/56/66; observed WAI peak3/admission2, role PIDs3/2/1, sampled Haskell RSS58444 KiB; exact per-class latency/rates/environment JSON.100 foreign404+200 live positive donors, actual lock timeout503 1006.574ms and exact blocked PID termination503 27.745ms neighbor/readiness200 and explicit retry201/replay200/no partial. Exact disjoint range preflight0/final192 each original/state/receipt/change across100, retained prior hashes and zero extra role backends. Initial fixture overlap failure corrected without count weakening. Prior full regression retained. Exact remote test gates pending; not production throughput/SLO/host capacity."
     }
   ],
   "blockers": [
@@ -490,11 +512,11 @@
     "NS-23 isolated SQL namespace gate exact 014 PASS; isolated exact typed Haskell context/owner-lock 019 PASS; actual production BFF/endpoint dispatch still NOT TESTED and mandatory before enablement"
   ],
   "nextActions": [
-    "026 actual isolated production archive HTTP two-owner integrity/role-bound scope, revoked pending body, overload/readiness and exact clean CI gates",
-    "027 representative >=100 synthetic concurrent HTTP traffic, measured ramp/backpressure/fault/latency/throughput/resource budgets; no actual host tuning",
-    "actual authorized host, physical authenticators/recovery, operational rotation/TLS and production acceptance separately"
+    "027 exact clean remote full repeat and native/target/adapter/package gates, compare actual measured environments",
+    "028 opt-in aggregate per-role checkout outcomes and compare max1 bounded monotonic FIFO bearer wait vs fail-fast on same warmed data/read/account under unchanged caps, explicit retry and exact no-writes; no cause guess",
+    "actual authorized host, physical devices/recovery and production security/ops acceptance separately"
   ],
   "phase0BaselineComplete": true,
-  "activeWork": "026 disabled production archive WAI, hardened full isolated local PASS (three new actual cases19 typed/0), exact clean repeat and four CI pending",
+  "activeWork": "027 actual isolated fixed-budget HTTP workload, corrected full local PASS and redacted metrics (570 primary/22 success/548×503;548 explicit recoveries), exact clean repeat/four CI pending",
   "phase1HostStatus": "BLOCKED"
 }
