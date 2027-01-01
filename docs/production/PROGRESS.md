@@ -784,3 +784,38 @@ Latest closure/search/LIVE backend slices not a new whole-web acceptance.
 Remaining real host, protected physical devices, recovery/retention policy,
 offsite key custody/RPO/RTO, commercial billing, true LIVE, and authorized
 24h soak/launch remain gated. No production or real data change.
+
+### Final bounded mock billing entitlement/reconciliation slice
+
+Additive migration029, separate disposable private Haskell loopback mock
+webhook test only; no candidate/public listener, provider, pricing or
+payment. Exact signed raw body+time, independently provisioned synthetic
+opaque customer binding, current source deadline gate, monotone version
+and exact event-id/payload receipts, atomic owner-locked grant/expiry/
+revoke/reconcile. Mock authority cannot read originals, auth or directly
+write entitlements; no real source overlap policy. See
+[mock-only contract](../../contracts/docs/internal-mock-billing-v1.md).
+Actual exact local implementation 25fe84abc9143c373e931b5283f4251008a656c1:
+65+/38− private mock stage, two owners/four committed sessions, six signed
+ledger entries (five applied/one older ignored), paid grant/expire/revoke/
+restore, duplicate/mismatch/unknown customer/clock/raw signature/header
+rejection, unchanged original and export rights. Independently verified
+source-overlap refusal, synthetic entitlement preserved, exact role/process
+cleanup. Previous full runtime stage 619+/627− also exit0. Native PG17.12
+migrations29/four restricted stage SCRAM roles/repeat/drift/restore PASS.
+Full format/source/native/restore/schema/MVP actual exit0: 52/0 and 28/0,
+paced2720/904 durable exact independent originals, 100 foreign/200 donors,
+frozen50,106/fresh50,107 originals/525 pages, account prep6382ms/verify1540ms,
+9 schema tests and independent MVP restart/parallel cleanup PASS. Remote
+CI on final commit pending. No new product expansion afterward.
+
+Exact preceding efa40a7bacd74a4b96ca1da5546454fd62b08ea3 all five CI green:
+native164595109048, target164595109422, adapter164595109398 (53152651860),
+Alpha164595109132 (53152651859), stage164595109280 (53152651918), artifact
+18407039349, 47,549,210 bytes SHA256
+c349ee2bfdfea4529de1c31b1d21f38ad35d7491a62b5175fd0b904f0660cb0e.
+Authorized bounded cleanup of only six older stopped marker-verified
+synthetic fixtures (20a0e3a7,a324f011,df8291d3,e689b8c5,eb4b5bcb,ee6121e1;
+pgdata/build only) freed 607,600,640 allocated bytes; free space
+416,194,560→1,023,795,200. Unverified 9566e7d5 skipped; current latest
+LIVE fixtures, logs and all real data untouched. See [final release dossier](RELEASE-DOSSIER.md).

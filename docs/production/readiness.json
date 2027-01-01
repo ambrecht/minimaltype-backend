@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "f45868448ee1fcd0942f6923408b6e43b44d80ea",
-  "commitMeaning": "Latest exact backend private stage derived search, all five actual CI GREEN; default-off private-test LIVE foundation locally tested and remote CI pending. Actual coherent optimized frontend/backend06b987 package verified; no real LIVE/public/host acceptance.",
+  "commit": "efa40a7bacd74a4b96ca1da5546454fd62b08ea3",
+  "commitMeaning": "Latest exact backend private stage default-off private-test LIVE all five CI GREEN; final isolated mock billing full local GREEN, exact remote CI pending. Actual coherent optimized frontend/backend06b987 package verified separately. No production acceptance.",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -750,26 +750,44 @@
       "commit": "0dfdb6869c9f85606224345f4216ce152178c9f5",
       "environment": "Cloud disposable PostgreSQL17.12 SCRAM and actual integrated native Haskell stage",
       "result": "619 positive/627 negative; 2 owners/6 sessions, independently exact 11 private test broadcasts (10+1), 2 confirmed segment bytes, 24 durable receipts, consent/owner/revoke/duplicate/mismatch/real expiry and paid expiry stop; A 11th start denied; default-off actual 29+/21− valid key+bearer route404. Native package 28 migrations/four SCRAM roles/restore and exact full rerun after cloud reset exit0, paced2720/898 exact durable originals and full >50k export retained."
+    },
+    {
+      "status": "PASS",
+      "scope": "exact default-off private-test LIVE backend-only package, not public stream",
+      "date": "2027-01-01",
+      "commit": "efa40a7bacd74a4b96ca1da5546454fd62b08ea3",
+      "environment": "native/locked GHC9.10.3 PostgreSQL17.12, adapter, Alpha and Docker stage",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53152651860",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53152651918/artifacts/18407039349",
+      "result": "All five CI SUCCESS. Artifact 47,549,210 bytes SHA256 c349ee2bfdfea4529de1c31b1d21f38ad35d7491a62b5175fd0b904f0660cb0e. No public LIVE/deployment."
+    },
+    {
+      "status": "PASS",
+      "scope": "final local private mock signed billing test only, not public/provider/commercial readiness",
+      "date": "2027-01-01",
+      "commit": "25fe84abc9143c373e931b5283f4251008a656c1",
+      "environment": "Cloud disposable native Haskell/PostgreSQL17.12 SCRAM",
+      "result": "65+/38−, two owners/four sessions, six exact signed ledger rows, grant/expire/revoke/restore, idempotency/source drift/clock/signature denial, retained originals/export and exact cleanup, prior runtime619+/627−, native migrations29/four roles/restore, full native/format/source/schema/MVP exit0, paced2720/904 durable originals, fresh50,107 originals/525 pages and account export. Exact final remote CI pending."
     }
   ],
   "blockers": [
     "OPS-06 legitimate actual host/deployment/owner device evidence absent; runnable private candidate exists",
     "DR-11 external key/storage and operational design not approved/verified; synthetic independent authenticated encrypted copy and fresh native restore passed; actual GPG package PASS; real offsite key custody/whole-host loss/RPO/RTO pending",
-    "ID-01 actual private entry runtime and independent virtual WebAuthn entry verifier tested; actual Next BFF integrated current CI retry and deployed BFF, physical device, public onboarding/recovery not accepted",
+    "ID-01 actual private Next BFF integrated virtual WebAuthn pair verified; actual hosted BFF, physical device, public onboarding/recovery not accepted",
     "TENANT-03 100 distinct production-provenance synthetic owners and actual private two-owner archive/lifecycle/exit scope; full product/host isolation and concurrent SLA remain unproved",
-    "EXIT-10 original-only bounded exit v2 actual >50k and private HTTP multi-page tested; private full category artifact actual >50k and concurrent native/HTTP PASS; actual BFF/UI/device, tombstone/legacy retention policy and larger operational quota remain incomplete",
-    "LIFE-12 isolated tested actual stepup/add/remove/revoke-all runtime; actual cryptographic BFF lifecycle and account recovery/deletion policy not complete",
+    "EXIT-10 original-only bounded exit v2 actual >50k and private HTTP multi-page; private full category artifact actual >50k and concurrent native/HTTP PASS; actual virtual BFF/UI downloads verified. Physical device, tombstone/legacy retention policy and larger operational quota incomplete",
+    "LIFE-12 actual private virtual BFF lifecycle and other-session revoke verified; backend request-only closure; account recovery/deletion policy not complete",
     "POOL-07 actual private role-separated bounded pools/readiness, isolated paced measurements; no hosted capacity acceptance",
     "SEC-13 comprehensive actual production security pipeline and operations unproved",
     "PERF-16 isolated concurrency/ramp/pace measured; production soak/SLO not accepted",
-    "NS-23 actual isolated typed production archive and logout verified; actual protected BFF/host acceptance pending"
+    "NS-23 actual isolated typed production archive/logout and virtual protected BFF verified; actual host acceptance pending"
   ],
   "nextActions": [
-    "Verify exact rate branch all five backend CI jobs and actual BFF account/session controls and full NDJSON byte/category/footer download against pinned tested stage.",
-    "Connect reviewed independent pre-verification cost lane to actual BFF verify paths and verify direct-peer Nginx source limit, 429/error/integrity; no public host.",
-    "Obtain owner-approved recovery/retention policy, physical passkeys, real host/TLS staging, external key storage/RPO/RTO, reviewed collector/alerts and final release authorization."
+    "Verify final exact mock test-only backend CI and record artifact identities. No new product feature scope.",
+    "Use exact known whole-web 06b987/141c verified pair for authorized private pilot, not newer backend-only slices until a new full-web integration is verified.",
+    "Obtain owner-approved recovery/retention policy, physical passkeys, real host/TLS staging, external key storage/RPO/RTO, reviewed collector/alerts, 24h soak and final release authorization."
   ],
   "phase0BaselineComplete": true,
-  "activeWork": "Exactde78 all five backend CI green, exact55b9 whole-web optimized packaged browser/PG proof against91017 green; next rate candidate local actual runtime and complete native regression green, remote CI pending; full account browser and session controls pending.",
+  "activeWork": "All five exact efa40 backend CI green, final mock local full GREEN; exact final remote gate pending. Whole-web 06b987/141c actual optimized verified, frontend test-corrected a548 full CI GREEN. Final release dossier; await owner/host/physical/policy decisions; no public deployment.",
   "phase1HostStatus": "BLOCKED"
 }

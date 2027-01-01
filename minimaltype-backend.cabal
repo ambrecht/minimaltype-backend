@@ -76,3 +76,11 @@ executable minimaltype-production-candidate
   main-is: ProductionMain.hs
   build-depends: minimaltype-backend, warp, wai, network, filepath, unix, async
   ghc-options: -threaded -rtsopts
+
+test-suite mock-billing-harness
+  import: warnings
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is: MockBillingHarness.hs
+  build-depends: minimaltype-backend, network, wai, warp, directory, filepath, unix, case-insensitive, http-types
+  ghc-options: -threaded

@@ -6,6 +6,8 @@ for two independent preauthorized owners. No raw bearer/key/grant logs.
 import base64
 import contextlib
 import hashlib
+import hmac
+import datetime
 import http.client
 import json
 import os
@@ -40,7 +42,8 @@ def main():
     require(descriptor.parent == report_path.parent and descriptor.parent.parent == pathlib.Path("/tmp"))
     require(stat.S_IMODE(descriptor.parent.stat().st_mode) == 0o700 and descriptor.parent.stat().st_uid == os.getuid() and not descriptor.parent.is_symlink())
     fixture = json.loads(private_read(descriptor))
-    require(set(fixture) == {"kind","backendCommit","contractSha256","contractPath","entryUrl","entryHost","entryKeyId","entryKey","syntheticBrowserRpId","fixtures","archiveUrl","archiveHost","archiveKeyId","archiveKey"})
+    descriptor_fields={"kind","backendCommit","contractSha256","contractPath","entryUrl","entryHost","entryKeyId","entryKey","syntheticBrowserRpId","fixtures","archiveUrl","archiveHost","archiveKeyId","archiveKey"}
+    require(set(fixture)==(descriptor_fields|{"mockBilling"} if "--billing" in sys.argv[1:] else descriptor_fields))
     require(fixture["kind"] == "synthetic-production-candidate-v1" and fixture["entryHost"] == "minimaltype-prod-entry.invalid")
     require(fixture["syntheticBrowserRpId"] == "localhost" and re.fullmatch(r"[a-f0-9]{40}",fixture["backendCommit"]) is not None)
     require(hashlib.sha256(pathlib.Path(fixture["contractPath"]).read_bytes()).hexdigest() == fixture["contractSha256"])
@@ -173,6 +176,103 @@ def main():
         originals.append({"ownerId":owner,"sessionId":value["sessionId"],"operationId":value["operationId"],"textSha256":digest})
         expected_texts[(owner,value["sessionId"])]=value["text"].encode()
         revoked.append(hashlib.sha256(initial.encode()).hexdigest())
+    if "--billing" in sys.argv[1:]:
+        require(not any(flag in sys.argv[1:] for flag in ("--lifecycle","--search","--live","--rate","--preverify","--closure","--exit","--account-full")))
+        billing_schema=json.loads((pathlib.Path(fixture["contractPath"]).parent/"internal-mock-billing-v1.schema.json").read_text())
+        jsonschema.Draft202012Validator.check_schema(billing_schema)
+        billing_validator=jsonschema.Draft202012Validator(billing_schema)
+        billing=fixture["mockBilling"]; endpoint=urlsplit(billing["url"])
+        require(set(billing)=={"url","host","key","customers"} and endpoint.scheme=="http" and endpoint.hostname=="127.0.0.1" and endpoint.port and not endpoint.path and not endpoint.query and not endpoint.username)
+        require(billing["host"]=="minimaltype-mock-billing.invalid" and re.fullmatch(r"[a-f0-9]{64}",billing["key"]))
+        require([c["ownerId"] for c in billing["customers"]]==owners)
+        customers={c["ownerId"]:c["customerId"] for c in billing["customers"]}
+        require(len(set(customers.values()))==2 and all(re.fullmatch(r"[a-f0-9]{64}",c) for c in customers.values()))
+        def signed_request(payload,expected=200,result=None,timestamp=None,wrong_key=False,tamper=False,duplicate=False):
+            nonlocal positives,negatives
+            raw=payload if isinstance(payload,bytes) else json.dumps(payload,separators=(",",":"),ensure_ascii=False).encode()
+            stamp=str(int(time.time()) if timestamp is None else timestamp)
+            secret=(("1" if billing["key"][0]=="0" else "0")+billing["key"][1:] if wrong_key else billing["key"]).encode()
+            signature=hmac.new(secret,b"minimaltype.mock.billing.v1\x00"+stamp.encode()+b"\x00"+raw,hashlib.sha256).hexdigest()
+            if tamper: raw+=b" "
+            with contextlib.closing(http.client.HTTPConnection("127.0.0.1",endpoint.port,timeout=7)) as connection:
+                connection.putrequest("POST","/internal/test/mock-billing/event",skip_host=True)
+                for name,value in (("Host",billing["host"]),("Content-Type","application/json"),("Content-Length",str(len(raw))),
+                    ("X-Mock-Billing-Timestamp",stamp),("X-Mock-Billing-Signature",signature)):
+                    connection.putheader(name,value)
+                if duplicate: connection.putheader("X-Mock-Billing-Signature",signature)
+                connection.endheaders(raw)
+                response=connection.getresponse(); value=json.loads(response.read(4096))
+                require(response.status==expected and response.getheader("Cache-Control")=="no-store")
+            if expected==200:
+                positives+=1; billing_validator.evolve(schema=billing_schema["$defs"]["Event"]).validate(payload)
+                billing_validator.evolve(schema=billing_schema["$defs"]["Receipt"]).validate(value)
+                require(value=={"result":result})
+            else:
+                negatives+=1; require(set(value)=={"error","requestId","retryable"})
+        def event(who,number,version,state,deadline=None,source="webhook"):
+            return {"eventId":f"00000000-0000-4000-8000-{number:012d}","customerId":customers[who],"version":version,"source":source,"state":state,"validUntil":deadline}
+        def wire_date(delta):
+            return (datetime.datetime.now(datetime.timezone.utc)+delta).strftime("%Y-%m-%dT%H:%M:%SZ")
+        a,b=owners; live_a=tokens[a][1]; live_b=tokens[b][1]
+        def assert_capability(who,token,allowed):
+            account=archive_request("GET","/api/v1/account",who,token,selector=False)
+            require(("cloud_sync" in account["entitlements"])==allowed)
+            row=next(row for row in originals if row["ownerId"]==who)
+            original=expected_texts[(who,row["sessionId"])]
+            payload={"sessionId":row["sessionId"],"operationId":row["operationId"],"schemaVersion":1,"text":original.decode(),
+                     "startedAt":None,"completedAt":"2026-12-29T13:24:00.000Z"}
+            archive_request("POST","/api/v1/sessions",who,token,payload,200 if allowed else 403)
+            archive_request("GET","/api/v1/sync/pull",who,token,expected=200 if allowed else 403)
+            retained=archive_request("GET","/api/v1/sessions/"+row["sessionId"],who,token)
+            require(retained["text"].encode()==original and retained["textSha256"]==row["textSha256"])
+            exported=archive_request("GET","/api/v1/export/snapshot",who,token)
+            require(exported["accountId"]==who and any(item["sessionId"]==row["sessionId"] and item["text"].encode()==original for item in exported["sessions"]))
+            # Independent private account artifact bytes/hash continue to
+            # export even during real revoked/expired mock entitlement.
+            headers={"Host":fixture["archiveHost"],"X-MinimalType-Production-Archive-Key-Id":fixture["archiveKeyId"],"X-MinimalType-Production-Archive-Key":fixture["archiveKey"],"X-Expected-Account":who,"Authorization":"Bearer "+token}
+            with contextlib.closing(http.client.HTTPConnection("127.0.0.1",archive.port,timeout=7)) as connection:
+                connection.request("GET","/api/v2/export/account",headers=headers)
+                response=connection.getresponse(); raw=response.read(65536)
+                require(response.status==200 and response.getheader("Cache-Control")=="no-store" and len(raw)<65536)
+            lines=raw.splitlines(keepends=True); footer=json.loads(lines[-1])
+            require(footer["type"]=="completion" and hashlib.sha256(b"".join(lines[:-1])).hexdigest()==footer["sha256"])
+            fragments=[json.loads(line) for line in lines[:-1] if json.loads(line).get("type")=="originalFragment"]
+            # Exact existing NDJSON originalFragment, no derived substitute.
+            require(len(fragments)==1)
+            item=fragments[0]
+            received=base64.urlsafe_b64decode(item["bytesBase64Url"]+"="*((4-len(item["bytesBase64Url"])%4)%4))
+            require(item["sessionId"]==row["sessionId"] and received==original and item["textSha256"]==row["textSha256"])
+        revoke=event(a,9701,1,"revoke")
+        signed_request(revoke,403,wrong_key=True)
+        signed_request(revoke,403,tamper=True)
+        signed_request(revoke,403,timestamp=int(time.time())-301)
+        signed_request(revoke,403,timestamp=int(time.time())+301)
+        signed_request(revoke,403,duplicate=True)
+        signed_request(b'{"broken":',400)
+        signed_request({**revoke,"ownerId":b},400)
+        unknown=next(format(n,"064x") for n in range(3) if format(n,"064x") not in customers.values())
+        signed_request({**revoke,"customerId":unknown},403)
+        signed_request(revoke,result="applied")
+        signed_request(revoke,result="replayed")
+        signed_request({**revoke,"source":"reconcile"},403)
+        assert_capability(a,live_a,False)
+        assert_capability(b,live_b,True)
+        future=wire_date(datetime.timedelta(days=1))
+        restored=event(a,9703,3,"grant",future,"reconcile")
+        signed_request(restored,result="applied")
+        signed_request(event(a,9702,2,"revoke"),result="ignored")
+        signed_request(event(a,9704,3,"revoke"),403)
+        # Exact globally duplicated event ID cannot bind another owner.
+        signed_request({**restored,"customerId":customers[b]},403)
+        assert_capability(a,live_a,True)
+        past=wire_date(datetime.timedelta(hours=-1))
+        signed_request(event(b,9711,1,"grant",past),result="applied")
+        assert_capability(b,live_b,False)
+        signed_request(event(b,9712,2,"revoke"),result="applied")
+        assert_capability(b,live_b,False)
+        signed_request(event(b,9713,3,"grant",future,"reconcile"),result="applied")
+        assert_capability(b,live_b,True)
+        assert_capability(a,live_a,True)
     if "--search" in sys.argv[1:]:
         search_schema=json.loads((pathlib.Path(fixture["contractPath"]).parent/"internal-production-search-v2.schema.json").read_text())
         jsonschema.Draft202012Validator.check_schema(search_schema)
@@ -757,7 +857,7 @@ def main():
         require(request("/verify-budget",{"binding":encoded(os.urandom(32)),"credentialId":encoded(os.urandom(32))},429)["error"]=="rate_limited")
         rejected_lookup(encoded(os.urandom(32)),encoded(os.urandom(32)),429)
         archive_request("GET","/api/v1/sessions/"+originals[1]["sessionId"],owners[1],live)
-    kind="production-live-search-closure-preverify-smoke" if "--live" in sys.argv[1:] else "production-search-closure-preverify-smoke" if "--search" in sys.argv[1:] else "production-closure-preverify-smoke" if "--closure" in sys.argv[1:] and "--preverify" in sys.argv[1:] else "production-closure-smoke" if "--closure" in sys.argv[1:] else "production-preverify-smoke" if "--preverify" in sys.argv[1:] else "production-rate-smoke" if "--rate" in sys.argv[1:] else "production-session-management-smoke" if len(bearers)==6 else "production-lifecycle-smoke" if len(bearers)==5 else "production-transport-smoke"
+    kind="production-mock-billing-smoke" if "--billing" in sys.argv[1:] else "production-live-search-closure-preverify-smoke" if "--live" in sys.argv[1:] else "production-search-closure-preverify-smoke" if "--search" in sys.argv[1:] else "production-closure-preverify-smoke" if "--closure" in sys.argv[1:] and "--preverify" in sys.argv[1:] else "production-closure-smoke" if "--closure" in sys.argv[1:] else "production-preverify-smoke" if "--preverify" in sys.argv[1:] else "production-rate-smoke" if "--rate" in sys.argv[1:] else "production-session-management-smoke" if len(bearers)==6 else "production-lifecycle-smoke" if len(bearers)==5 else "production-transport-smoke"
     report = {"kind":kind,"registeredOwners":2,"committedGrants":len(bearers),"positiveChecks":positives,"negativeChecks":negatives,"bearers":bearers,"revokedBearers":revoked,"originals":originals}
     require(private_read(report_path) == b"")
     fd = os.open(report_path, os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW)

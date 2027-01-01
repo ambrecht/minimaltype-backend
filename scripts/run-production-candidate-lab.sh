@@ -16,6 +16,8 @@ expected_commit=$2
 expected_schema=$4
 shift 5
 driver=("$@")
+billing_fixture=()
+for arg in "${driver[@]}"; do if [[ "$arg" == --billing ]]; then billing_fixture=(--billing); fi; done
 fail() { echo 'Isolated verifier harness rejected or blocked; no production action.' >&2; exit 1; }
 [[ "$expected_commit" =~ ^[a-f0-9]{40}$ && "$expected_schema" =~ ^[a-f0-9]{64}$ ]] || fail
 schema="$ROOT/contracts/internal-production-entry-v1.schema.json"
@@ -36,7 +38,7 @@ driver[0]=$driver_bin
 # Ignore all ambient libpq/service/database config; every connection below
 # is to the newly allocated, verified, loopback-only synthetic cluster.
 while IFS= read -r name; do
-  case "$name" in PG*|DATABASE_URL|MT_ALPHA_*|MT_MVP_*|MT_PROD_STAGE_*) unset "$name";; esac
+  case "$name" in PG*|DATABASE_URL|MT_ALPHA_*|MT_MVP_*|MT_PROD_STAGE_*|MT_MOCK_BILLING_*) unset "$name";; esac
 done < <(compgen -e)
 T=/tmp/mt-toolchain
 P=$T/usr/lib/postgresql/17/bin
@@ -44,12 +46,13 @@ GHC=$T/usr/lib/ghc/bin/ghc
 export LD_LIBRARY_PATH="$T/usr/lib/x86_64-linux-gnu"
 export PYTHONDONTWRITEBYTECODE=1
 OS_USER="$(id -un)"
-[[ "$OS_USER" =~ ^[a-zA-Z0-9_-]+$ && "$OS_USER" != prod_stage_entry && "$OS_USER" != prod_stage_bearer && "$OS_USER" != prod_stage_search ]] || fail
+[[ "$OS_USER" =~ ^[a-zA-Z0-9_-]+$ && "$OS_USER" != prod_stage_entry && "$OS_USER" != prod_stage_bearer && "$OS_USER" != prod_stage_search && "$OS_USER" != prod_stage_mock_billing ]] || fail
 DB=mt_genesis_production_stage
 state=$(mktemp -d /tmp/mt-production-candidate.XXXXXX)
 [[ -d "$state" && -O "$state" && ! -L "$state" ]] || fail
 printf 'MINIMALTYPE_PRODUCTION_STAGE_ONLY\n' > "$state/marker"
 server_pid=
+billing_pid=
 probe_state=
 db_port=
 fixture_ready=false
@@ -92,6 +95,26 @@ stop_server() {
   server_pid=
   return "$result"
 }
+stop_mock_billing() {
+  [[ -n "$billing_pid" ]] || return 0
+  if jobs -pr | grep -Fxq "$billing_pid"; then
+    kill -TERM "$billing_pid" || return 1
+    for _ in {1..100}; do
+      if ! jobs -pr | grep -Fxq "$billing_pid"; then break; fi
+      sleep .1
+    done
+    if jobs -pr | grep -Fxq "$billing_pid"; then
+      kill -KILL "$billing_pid" || true
+      wait "$billing_pid" || true
+      billing_pid=
+      return 1
+    fi
+  fi
+  wait "$billing_pid"
+  local result=$?
+  billing_pid=
+  return "$result"
+}
 remove_probe() {
   [[ -z "$probe_state" ]] && return 0
   [[ "$probe_state" == /tmp/mt-production-candidate.* && -d "$probe_state" && -O "$probe_state" && ! -L "$probe_state" &&
@@ -106,6 +129,7 @@ cleanup() {
   trap - EXIT INT TERM
   set +e
   if ! guard_state; then echo 'Refused unverified synthetic cleanup.' >&2; exit 1; fi
+  stop_mock_billing || result=1
   stop_server || result=1
   remove_probe || result=1
   # If interrupted while the dynamic start helper returned, identify our
@@ -137,7 +161,14 @@ REVOKE genesis_prod_bearer_api FROM prod_stage_bearer;
 REVOKE genesis_prod_search_worker FROM prod_stage_search;
 DROP ROLE prod_stage_entry,prod_stage_bearer,prod_stage_app,prod_stage_search;
 DO $$ BEGIN
- IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname IN ('prod_stage_entry','prod_stage_bearer','prod_stage_app','prod_stage_search'))
+ IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='prod_stage_mock_billing') THEN
+   REVOKE SELECT ON public.prod_stage_marker FROM prod_stage_mock_billing;
+   REVOKE genesis_prod_mock_billing_api FROM prod_stage_mock_billing;
+   DROP ROLE prod_stage_mock_billing;
+ END IF;
+END $$;
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname IN ('prod_stage_entry','prod_stage_bearer','prod_stage_app','prod_stage_search','prod_stage_mock_billing'))
     OR EXISTS(SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.roleid OR r.oid=m.member WHERE r.rolname LIKE 'genesis_prod_%')
  THEN RAISE EXCEPTION 'synthetic verifier role cleanup incomplete'; END IF;
 END $$;
@@ -188,6 +219,21 @@ else
     -L"$T/usr/lib/x86_64-linux-gnu" app/ProductionMain.hs -o "$state/harness" >"$state/build.log" 2>&1
   server_command=("$state/harness")
 fi
+if [[ ${#billing_fixture[@]} == 1 ]]; then
+  if [[ "$target_stack" == true ]]; then
+    "${stack[@]}" build minimaltype-backend:test:mock-billing-harness --test --no-run-tests --jobs 4 >"$state/mock-billing-build.log" 2>&1
+    dist=$("${stack[@]}" path --dist-dir)
+    mock_binary=$(realpath "$dist/build/mock-billing-harness/mock-billing-harness")
+    [[ "$mock_binary" == "$ROOT/.stack-work/"* && -x "$mock_binary" ]] || fail
+    billing_command=(env -u LD_LIBRARY_PATH "$mock_binary")
+  else
+    mkdir "$state/mock-billing-build"
+    "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir "$state/mock-billing-build" -Wall -Wcompat -Wincomplete-patterns -Werror -threaded \
+      -package aeson -package crypton -package memory -package uuid -package postgresql-simple -package wai -package warp -package http-types -package network -package case-insensitive -package unix \
+      -L"$T/usr/lib/x86_64-linux-gnu" test/MockBillingHarness.hs -o "$state/mock-billing-harness" >"$state/mock-billing-build.log" 2>&1
+    billing_command=("$state/mock-billing-harness")
+  fi
+fi
 echo 'PASS pinned verifier harness built before expiring fixture provisioning'
 python3 scripts/production-candidate-fixtures.py generate "$state"
 "$P/initdb" -D "$state/cluster" -L "$T/usr/share/postgresql/17" --no-locale -E UTF8 --auth-local=reject --auth-host=scram-sha-256 --pwfile="$state/admin.password" >"$state/init.log" 2>&1
@@ -195,6 +241,7 @@ printf '%s\n' 'host mt_genesis_production_stage prod_stage_entry 127.0.0.1/32 sc
   'host mt_genesis_production_stage prod_stage_bearer 127.0.0.1/32 scram-sha-256' \
   'host mt_genesis_production_stage prod_stage_app 127.0.0.1/32 scram-sha-256' \
   'host mt_genesis_production_stage prod_stage_search 127.0.0.1/32 scram-sha-256' \
+  'host mt_genesis_production_stage prod_stage_mock_billing 127.0.0.1/32 scram-sha-256' \
   "host all $OS_USER 127.0.0.1/32 scram-sha-256" 'host all all 127.0.0.1/32 reject' \
   'host all all 0.0.0.0/0 reject' 'host all all ::0/0 reject' > "$state/cluster/pg_hba.conf"
 printf "\nmax_connections=12\n" >> "$state/cluster/postgresql.conf"
@@ -221,7 +268,7 @@ for arg in "${driver[@]}"; do
   if [[ "$arg" == --search ]]; then search_fixture=(--search); fi
   if [[ "$arg" == --live ]]; then live_fixture=(--live); fi
 done
-python3 scripts/production-candidate-fixtures.py fixture-sql "$state" "${search_fixture[@]}" "${live_fixture[@]}"
+python3 scripts/production-candidate-fixtures.py fixture-sql "$state" "${search_fixture[@]}" "${live_fixture[@]}" "${billing_fixture[@]}"
 verify_datadir || fail
 lab_psql "$DB" -f "$state/fixture.sql" >>"$state/migrate.log" 2>&1
 fixture_ready=true
@@ -249,6 +296,21 @@ for _ in {1..150}; do
 done
 python3 scripts/production-candidate-fixtures.py readiness "$state" || fail
 jobs -pr | grep -Fxq "$server_pid" || fail
+if [[ ${#billing_fixture[@]} == 1 ]]; then
+  mock_port=$(select_restore_port)
+  [[ "$mock_port" != "$entry_port" && "$mock_port" != "$archive_port" && "$mock_port" != "$db_port" ]] || fail
+  printf '%s\n' "$mock_port" > "$state/mock-billing-port"
+  MT_MOCK_BILLING_ENABLE=1 MT_MOCK_BILLING_DIR="$state" MT_MOCK_BILLING_DB_PORT="$db_port" MT_MOCK_BILLING_HTTP_PORT="$mock_port"     "${billing_command[@]}" >"$state/mock-billing.log" 2>&1 &
+  billing_pid=$!
+  for _ in {1..100}; do
+    jobs -pr | grep -Fxq "$billing_pid" || fail
+    if python3 scripts/production-candidate-fixtures.py mock-billing-ready "$state" >"$state/mock-billing-probe.log" 2>&1; then break; fi
+    sleep .1
+  done
+  python3 scripts/production-candidate-fixtures.py mock-billing-ready "$state" || fail
+  jobs -pr | grep -Fxq "$billing_pid" || fail
+  echo 'PASS independent private mock billing listener ready (no production wiring)'
+fi
 python3 scripts/production-candidate-fixtures.py descriptor "$state" "$expected_commit" "$expected_schema" "$schema"
 echo 'PASS actual candidate entry+archive listeners and private descriptor ready'
 # Only explicit trusted test command. No ambient DB credentials, wallet,
@@ -262,6 +324,7 @@ if ! (
   fail
 fi
 echo 'PASS trusted local child exited zero; verifying actual committed evidence'
+if [[ ${#billing_fixture[@]} == 1 ]]; then stop_mock_billing || fail; fi
 verify_source_pin || fail
 verify_fixture || fail
 if [[ ${#search_fixture[@]} == 1 ]]; then

@@ -1,0 +1,23 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "title":"Synthetic-only private mock billing state event",
+  "description":"Not Stripe, not real provider or payment. Exact signed raw body, independent fixture binding, no owner/entitlement selector.",
+  "$defs":{
+    "Event":{
+      "type":"object","additionalProperties":false,
+      "required":["eventId","customerId","version","source","state","validUntil"],
+      "properties":{
+        "eventId":{"type":"string","maxLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+        "customerId":{"type":"string","maxLength":64,"pattern":"^[0-9a-f]{64}$"},
+        "version":{"type":"integer","minimum":1,"maximum":1000000000},
+        "source":{"enum":["webhook","reconcile"]},
+        "state":{"enum":["grant","revoke"]},
+        "validUntil":{"anyOf":[{"type":"string","maxLength":20,"pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},{"type":"null"}]}
+      },
+      "if":{"properties":{"state":{"const":"grant"}}},
+      "then":{"properties":{"validUntil":{"type":"string"}}},
+      "else":{"properties":{"validUntil":{"type":"null"}}}
+    },
+    "Receipt":{"type":"object","additionalProperties":false,"required":["result"],"properties":{"result":{"enum":["applied","ignored","replayed"]}}}
+  }
+}

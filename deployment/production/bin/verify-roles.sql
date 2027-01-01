@@ -14,6 +14,11 @@ DO $$ BEGIN
     OR EXISTS (SELECT 1 FROM pg_roles WHERE rolname LIKE 'mt_context_%')
     OR EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_roles u ON u.oid=m.member
         WHERE u.rolname IN ('genesis_app','genesis_prod_context_api','genesis_prod_entry_api','genesis_prod_lifecycle_api','genesis_prod_bearer_api','genesis_prod_search_worker'))
+    OR EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_roles u ON u.oid=m.member OR u.oid=m.roleid
+       WHERE u.rolname IN ('genesis_prod_mock_billing_api','genesis_prod_mock_billing_writer'))
+    OR has_function_privilege('prod_stage_app','genesis.prod_apply_mock_billing(bytea,uuid,bigint,bytea,text,text,timestamptz)','EXECUTE')
+    OR has_function_privilege('prod_stage_entry','genesis.prod_apply_mock_billing(bytea,uuid,bigint,bytea,text,text,timestamptz)','EXECUTE')
+    OR has_function_privilege('prod_stage_bearer','genesis.prod_apply_mock_billing(bytea,uuid,bigint,bytea,text,text,timestamptz)','EXECUTE')
     OR EXISTS (SELECT 1 FROM genesis.alpha_owner)
     THEN RAISE EXCEPTION 'Unexpected stage role authority or legacy owner'; END IF;
 END $$;

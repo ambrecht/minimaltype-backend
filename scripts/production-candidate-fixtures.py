@@ -58,7 +58,7 @@ def generate(root):
     private_create(root, "report.json", b"")
 
 
-def fixture_sql(root, search_test=False, live_test=False):
+def fixture_sql(root, search_test=False, live_test=False, billing_test=False):
     nonce, entry_password, bearer_password = (text(root, name) for name in ("nonce", "prod_entry.password", "prod_bearer.password"))
     require(all(re.fullmatch(r"[a-f0-9]{64}", item) for item in (nonce, entry_password, bearer_password)))
     app_password = text(root, "prod_app.password")
@@ -130,6 +130,23 @@ END $$;
 REVOKE ALL ON FUNCTION public.lab_live_expiry() FROM PUBLIC;
 CREATE TRIGGER lab_live_expiry BEFORE INSERT ON genesis.prod_live_broadcasts FOR EACH ROW EXECUTE FUNCTION public.lab_live_expiry();
 """
+    if billing_test:
+        # Only the trusted disposable fixture provisions a mapping and
+        # binds it to the *exact existing synthetic* cloud entitlement.
+        for name in ("mock_billing.password","mock_billing.key"):
+            private_create(root,name,(secrets.token_hex(32)+"\n").encode())
+        customers=[{"ownerId":owner,"customerId":secrets.token_hex(32)} for owner in OWNERS]
+        private_create(root,"mock_billing.json",json.dumps(customers,separators=(",",":")).encode())
+        password=text(root,"mock_billing.password")
+        sql += f"""CREATE ROLE prod_stage_mock_billing LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '{password}';
+GRANT genesis_prod_mock_billing_api TO prod_stage_mock_billing WITH INHERIT TRUE,SET FALSE;
+GRANT SELECT ON public.prod_stage_marker TO prod_stage_mock_billing;
+"""
+        for customer in customers:
+            sql += f"""INSERT INTO genesis.prod_mock_billing_customers(customer_ref,owner_id,expected_valid_until)
+SELECT decode('{customer["customerId"]}','hex'),owner_id,valid_until FROM genesis.entitlements
+WHERE owner_id='{customer["ownerId"]}' AND entitlement='cloud_sync';
+"""
     sql += "COMMIT;\n"
     # Private file and redirected SQL stdin, not human logs.
     private_create(root, "fixture.sql", sql.encode())
@@ -157,6 +174,11 @@ def descriptor(root, commit, schema_sha, schema_path):
         "syntheticBrowserRpId": "localhost",
         "fixtures": json.loads(private_read(root, "fixtures.json")),
     }
+    if (root/"mock_billing.json").is_file():
+        port=int(text(root,"mock-billing-port"))
+        require(1024<=port<=65535)
+        fixture["mockBilling"]={"url":f"http://127.0.0.1:{port}","host":"minimaltype-mock-billing.invalid",
+            "key":text(root,"mock_billing.key"),"customers":json.loads(private_read(root,"mock_billing.json"))}
     private_create(root, "descriptor.json", json.dumps(fixture, separators=(",", ":")).encode())
 
 
@@ -170,11 +192,11 @@ def report_sql(root):
         require(isinstance(proof,dict) and set(proof)=={"minuteBucket","failedChallengeSha256"})
         require(type(proof["minuteBucket"]) is int and 0<proof["minuteBucket"]<1000000000)
         require(isinstance(proof["failedChallengeSha256"],str) and re.fullmatch(r"[a-f0-9]{64}",proof["failedChallengeSha256"]))
-    require(report["kind"] in ("production-transport-smoke", "production-rate-smoke", "production-preverify-smoke", "production-closure-smoke", "production-closure-preverify-smoke", "production-search-closure-preverify-smoke", "production-live-search-closure-preverify-smoke", "production-session-management-smoke", "production-candidate-session-management-virtual", "production-candidate-session-preverify-virtual", "production-lifecycle-smoke", "production-candidate-lifecycle-virtual", "production-candidate-virtual", "production-webauthn-virtual", "webauthn-virtual"))
+    require(report["kind"] in ("production-transport-smoke", "production-mock-billing-smoke", "production-rate-smoke", "production-preverify-smoke", "production-closure-smoke", "production-closure-preverify-smoke", "production-search-closure-preverify-smoke", "production-live-search-closure-preverify-smoke", "production-session-management-smoke", "production-candidate-session-management-virtual", "production-candidate-session-preverify-virtual", "production-lifecycle-smoke", "production-candidate-lifecycle-virtual", "production-candidate-virtual", "production-webauthn-virtual", "webauthn-virtual"))
     for name in ("registeredOwners", "committedGrants", "positiveChecks", "negativeChecks"):
         require(type(report[name]) is int and 0 <= report[name] <= 10000)
     require(report["registeredOwners"] == 2 and 4 <= report["committedGrants"] <= 50)
-    if report["kind"] == "production-transport-smoke":
+    if report["kind"] in ("production-transport-smoke","production-mock-billing-smoke"):
         require(report["committedGrants"] == 4)
     require(report["positiveChecks"] > 0 and report["negativeChecks"] > 0 and isinstance(report["bearers"], list))
     require(len(report["bearers"]) == report["committedGrants"])
@@ -187,7 +209,7 @@ def report_sql(root):
     require(registered == set(OWNERS) and len({digest for _, digest in evidence}) == len(evidence))
     owner_counts = {owner: sum(1 for observed, _ in evidence if observed == owner) for owner in OWNERS}
     require(all(count >= 2 for count in owner_counts.values()))
-    if report["kind"] == "production-transport-smoke":
+    if report["kind"] in ("production-transport-smoke","production-mock-billing-smoke"):
         require(all(count == 2 for count in owner_counts.values()))
     revoked = report["revokedBearers"]
     require(isinstance(revoked, list) and len(set(revoked)) == len(revoked) and set(revoked) <= {digest for _,digest in evidence} and len(revoked) > 0)
@@ -200,6 +222,7 @@ def report_sql(root):
     values = ",".join(f"('{owner}'::uuid,decode('{digest}','hex'))" for owner,digest in evidence)
     fixtures = json.loads(private_read(root, "fixtures.json"))
     owner_list = ",".join("'" + owner + "'::uuid" for owner in OWNERS)
+    billing_management = report["kind"] == "production-mock-billing-smoke"
     live_management = report["kind"] == "production-live-search-closure-preverify-smoke"
     search_management = live_management or report["kind"] == "production-search-closure-preverify-smoke"
     closure_management = search_management or report["kind"] in ("production-closure-smoke","production-closure-preverify-smoke")
@@ -272,6 +295,29 @@ THEN RAISE EXCEPTION 'synthetic verifier per-owner committed-state mismatch'; EN
  WHERE i.action='revoke-session' AND g.consumed_at IS NOT NULL
  AND m.token_hash<>i.session_token_hash AND a.revoked_at IS NOT NULL)<>1
  THEN RAISE EXCEPTION 'synthetic exact target session proof mismatch'; END IF;
+"""
+    if billing_management:
+        customers=json.loads(private_read(root,"mock_billing.json"))
+        require([c["ownerId"] for c in customers]==OWNERS and all(re.fullmatch(r"[a-f0-9]{64}",c["customerId"]) for c in customers))
+        admin += f"""IF (SELECT count(*) FROM genesis.prod_mock_billing_customers)<>2
+ OR (SELECT count(*) FROM genesis.prod_mock_billing_events)<>6
+ OR (SELECT count(*) FROM genesis.prod_mock_billing_events WHERE result='applied')<>5
+ OR (SELECT count(*) FROM genesis.prod_mock_billing_events WHERE result='ignored')<>1
+ OR (SELECT count(*) FROM genesis.prod_mock_billing_events WHERE source='reconcile' AND result='applied')<>2
+ OR EXISTS(SELECT 1 FROM genesis.prod_mock_billing_customers c JOIN genesis.entitlements e USING(owner_id)
+    WHERE e.entitlement='cloud_sync' AND (c.applied_version<>3 OR c.expected_valid_until IS DISTINCT FROM e.valid_until OR e.valid_until<=clock_timestamp()))
+ OR NOT EXISTS(SELECT 1 FROM genesis.prod_mock_billing_events WHERE event_id='00000000-0000-4000-8000-000000009702' AND version=2 AND result='ignored')
+ OR has_function_privilege('prod_stage_app','genesis.prod_apply_mock_billing(bytea,uuid,bigint,bytea,text,text,timestamptz)','EXECUTE')
+ OR has_function_privilege('prod_stage_entry','genesis.prod_apply_mock_billing(bytea,uuid,bigint,bytea,text,text,timestamptz)','EXECUTE')
+ OR has_function_privilege('prod_stage_bearer','genesis.prod_apply_mock_billing(bytea,uuid,bigint,bytea,text,text,timestamptz)','EXECUTE')
+ OR has_any_column_privilege('prod_stage_mock_billing','genesis.entitlements','SELECT,INSERT,UPDATE,REFERENCES')
+ OR has_any_column_privilege('prod_stage_mock_billing','genesis.originals','SELECT,INSERT,UPDATE,REFERENCES')
+ OR has_table_privilege('prod_stage_mock_billing','genesis.prod_mock_billing_events','SELECT,INSERT,UPDATE,DELETE')
+ THEN RAISE EXCEPTION 'synthetic exact mock billing reconciliation/role mismatch'; END IF;
+"""
+        for customer in customers:
+            admin+=f"""IF NOT EXISTS(SELECT 1 FROM genesis.prod_mock_billing_customers WHERE owner_id='{customer["ownerId"]}' AND customer_ref=decode('{customer["customerId"]}','hex'))
+ THEN RAISE EXCEPTION 'synthetic mock billing binding mismatch'; END IF;
 """
     if closure_management:
         admin += f"""IF (SELECT count(*) FROM genesis.prod_closure_requests)<>1
@@ -399,6 +445,25 @@ THEN RAISE EXCEPTION 'wrong synthetic bearer observer'; END IF;
 THEN RAISE EXCEPTION 'independent synthetic bearer lookup mismatch'; END IF;
 """
     bearer += "END $$;\n"
+    if billing_management:
+        c=customers[0]
+        admin+=f"""BEGIN;
+SELECT owner_id FROM genesis.accounts WHERE owner_id='{c["ownerId"]}' FOR UPDATE;
+UPDATE genesis.entitlements SET valid_until=valid_until+interval '1 day' WHERE owner_id='{c["ownerId"]}' AND entitlement='cloud_sync';
+SET LOCAL ROLE genesis_prod_mock_billing_api;
+DO $$ BEGIN
+ IF genesis.prod_apply_mock_billing(decode('{c["customerId"]}','hex'),'00000000-0000-4000-8000-000000009799',4,sha256(convert_to('synthetic-drift','UTF8')),'reconcile','revoke',NULL) IS NOT NULL
+ THEN RAISE EXCEPTION 'mock reconciliation overwrote independent source'; END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+ IF (SELECT count(*) FROM genesis.prod_mock_billing_events)<>6 OR NOT EXISTS(
+ SELECT 1 FROM genesis.prod_mock_billing_customers c JOIN genesis.entitlements e USING(owner_id)
+ WHERE c.owner_id='{c["ownerId"]}' AND e.entitlement='cloud_sync' AND e.valid_until=c.expected_valid_until+interval '1 day')
+ THEN RAISE EXCEPTION 'mock source drift was not preserved'; END IF;
+END $$;
+ROLLBACK;
+"""
     private_create(root, "admin-verify.sql", admin.encode())
     private_create(root, "bearer-verify.sql", bearer.encode())
     summary = {k: report[k] for k in ("kind","registeredOwners","committedGrants","positiveChecks","negativeChecks")}
@@ -413,8 +478,8 @@ def main():
     require(info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o700 and text(root, "marker") == MARKER)
     if operation == "generate" and not args:
         generate(root)
-    elif operation == "fixture-sql" and len(args)==len(set(args)) and set(args)<={"--search","--live"}:
-        fixture_sql(root,"--search" in args,"--live" in args)
+    elif operation == "fixture-sql" and len(args)==len(set(args)) and set(args)<={"--search","--live","--billing"}:
+        fixture_sql(root,"--search" in args,"--live" in args,"--billing" in args)
     elif operation == "descriptor" and len(args) == 3:
         descriptor(root, *args)
     elif operation in ("readiness","readiness-unavailable") and not args:
@@ -463,6 +528,13 @@ def main():
             require(failure is not None and any(r["alert"]=="ready" and r["readiness"]=="Ready" and r["archive"]["503"]>0 for r in records[failure+1:]))
         else:
             require(False)
+    elif operation == "mock-billing-ready" and not args:
+        import http.client
+        connection=http.client.HTTPConnection("127.0.0.1",int(text(root,"mock-billing-port")),timeout=1)
+        try:
+            connection.request("POST","/internal/test/mock-billing/event",body="{}",headers={"Host":"minimaltype-mock-billing.invalid","Content-Type":"application/json"})
+            response=connection.getresponse(); require(response.status==403); response.read(4096)
+        finally: connection.close()
     elif operation == "report-sql" and not args:
         report_sql(root)
     else:
