@@ -1,0 +1,111 @@
+# Actual release candidate — what still blocks production
+
+This is a release-critical worklist, not a feature wish list. The primary RC
+must work across browser, trusted BFF, Haskell, PostgreSQL, package and
+operations before any authorized public multi-user release. Do not equate
+synthetic tests, a private package, real hosting, or physical passkey acceptance.
+
+## Identity and recovery
+
+**Working candidate:** genuine preauthorized initial onboarding, discoverable
+authentication, namespace-exact bearer, independent verified original read,
+targeted logout. Stage backend now has actual recent-UV action/target-bound
+step-up, adding a second credential, targeted removal (last active credential
+refused) and revoke-all. Actual frontend cryptographic vertical/lifecycle
+must be accepted separately. The existing preauthorization grant is opaque,
+single-owner, one-use and max 30 minutes; current native stage fixture
+provisions it synthetically. No public registration, email, password reset,
+automatic old-account link or operator takeover.
+
+**Small next UX correction:** authenticated list of **own active credential
+identifiers and creation time, current-credential marker** only, via narrow
+definer/entry capability. Never expose public keys, user handles, hashes,
+token data, other owners or arbitrary selector. No fabricated device label or
+last-used timestamp: schema stores only createdAt and revocation, with separate
+session provenance timestamps. Display current credential and age, explicit
+confirmation of exact target; last-key protection remains DB authority.
+Only then expose intuitive credential removal UI.
+
+**First real controlled onboarding:** owner-approved operator-only tool on the
+authorized host, not a public endpoint. Immutable random owner/handle,
+random short one-use grant delivered separately, hash-only persistence;
+transactional account/grant creation, no existing owner overwrite or Alpha
+link, explicit scope and audit event without secret. Test synthetic operation,
+duplicate refusal and newer candidate rollback before real provisioning.
+This alone permits a controlled pilot, not public signup.
+
+**Public self-service/recovery acceptance:** choose and approve enrollment and
+recovery policy first. Require at least one valid passkey enrollment plus clear
+account ownership; rate limiting and abuse controls separate from the current
+outstanding-ticket quota. Strong recovery via second passkey is first choice;
+lost-all-keys recovery needs separately approved pre-enrolled high-entropy
+one-use recovery material or other verifiable owner-held authority. Never
+infer identity from supplied email/UUID, support ticket or payment; never
+silently replace revoked key, disable UV, bypass authentication or access local
+text. Recovery proof/challenges bound to owner/action, short expiry, replay
+rejection, independent secret hash, bounded attempts, atomic new credential &
+revocation of old authority after explicit recovery verification. Separate
+recovery enrollment proof and policy; test wrong owner/expired/replay/concurrent
+recovery and old tokens, retained originals, physical device and independently
+controlled second credential. No actual recovery/public enrollment until
+reviewed implementation and acceptance. Account deletion/retention/purge
+requires separately approved legal/operator policy and explicit user intent;
+do not erase real texts or allow public deletion now.
+
+## Complete export, not just originals
+
+The actual original-only v2 path now exports every retained immutable original
+with bounded pages, byte-exact fragments, independent descriptor manifest and
+signed completion even when paid entitlement expired. Legacy s1 continues
+to freeze mutable lifecycle state and safely refuses >50k; neither alone is a
+complete account export. Client must verify all returned fragments, count,
+identity and chain, authenticate HMAC only server-side, write actual download
+and compare independent readback. A completed original-only export must be
+clearly labeled as such.
+
+Required explicit inclusion/exclusion inventory from real persisted schema:
+
+| Category | Export policy |
+|---|---|
+| originals | every retained owner-scoped exact UTF-8 bytes + immutable IDs/timestamp/hash |
+| session_state | trash/title/tags/status/revisions/metadataVersion/extensions; consistent with same snapshot |
+| refine_revisions | exact revision body bytes/hash/parent/createdAt; original remains separate |
+| session_links | owner-scoped source/target/type, preserve references |
+| accounts | only safe own account identifier/state, archive epoch/sequence and necessary user-visible metadata |
+| entitlements | safe own entitlement/validUntil, never billing credentials |
+| operation_receipts and changes | explicit safe user-relevant receipt/change fields, no generic raw JSON or hidden internal payload |
+| purge/tombstones/legacy_map | explicit policy decision whether safe own historical metadata is included; never resurrect deleted original |
+| search_projection, sync snapshot manifests/items, caches | derived/internal, exclude by documented rationale |
+| auth_sessions, credentials, ceremony/proof/onboarding/recovery tokens, service keys | never export hashes, secrets, public-key material or raw authentication internals via user manuscript export; separately show safe credential record only as appropriate |
+| local IndexedDB | independent local product export; backend cannot claim to include unsynced text |
+
+For actual full account archive implement bounded stream of explicit allowlisted
+rows from one consistent repeatable-read read-only owner-scoped snapshot,
+short-lived 0700 private directory/0600 artifact, max bytes/records/time;
+no unbounded memory or cross-request transaction, no partial user release.
+Finalize manifest/category counts/hashes and verified download only after a
+**fresh** normally authorized production bearer/owner/epoch check outside
+the snapshot, fail closed on revoke/cancel/expiry/changed epoch and clean up.
+Actual independent byte-exact parser/reconstruction, concurrent mutable
+metadata/append/refine changes, >50k, foreign/expired paid entitlement,
+resource/fault/cancel cleanup and retained data. No hidden secrets; legal
+data access and retention scope separately approved. Current original-only
+runtime is usable; do not mark completeExport PASS until this full category
+contract and user download/recovery actually work.
+
+## Operations and release
+
+- Exact runtime/package CI plus integrated actual browser→Next→Haskell→PG
+  passkey/WRITE/local Save/receipt/independent read/sync/logout and separate
+  account. Physical additional passkey and authorized hosted TLS/ingress.
+- Current stage metrics are redacted aggregate health, status/latency/admission/
+  occupancy logs only; actual synthetic scoped bearer-role loss→503 alert and
+  reconnect→Ready alert demonstrated. Real host collector/alert route,
+  ownership, delivery drill and privacy retention approval still required.
+- Independent encrypted copy with synthetic key and fresh restored exact
+  original/role graph, then separate authorized owner-held offsite key/storage
+  and whole-host loss recovery with actual RPO/RTO. No real data exported.
+- Measured fixed-budget isolated load tests do not establish hosted capacity,
+  production rate limits or user SLA. Real host read-only inspection, approved
+  private stage and isolated fault/soak, rollback compatibility. No cost,
+  live/public deployment or real data changes without owner approval.

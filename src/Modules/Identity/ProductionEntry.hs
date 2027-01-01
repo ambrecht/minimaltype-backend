@@ -43,6 +43,29 @@ module Modules.Identity.ProductionEntry
     lookupAuthenticationCredential,
     completeTrustedRegistration,
     completeTrustedAuthentication,
+    LifecycleToken,
+    LifecycleAction (..),
+    StepupChallenge,
+    AddChallenge,
+    StepupProof,
+    StepupGrant,
+    mkLifecycleToken,
+    mkStepupChallenge,
+    mkAddChallenge,
+    mkStepupProof,
+    stepupChallengeText,
+    addChallengeText,
+    stepupGrantAccount,
+    stepupGrantProofText,
+    stepupGrantExpiresAt,
+    issueStepupChallenge,
+    lookupStepupCredential,
+    completeTrustedStepup,
+    issueAddChallenge,
+    completeTrustedAdd,
+    removeCredential,
+    revokeAllSessions,
+    listActiveCredentials,
   )
 where
 
@@ -336,3 +359,144 @@ completeTrustedAuthentication connection challenge (BrowserBinding binding) (Tru
             Field.toField (Binary (secretTokenDigest token))
           ]
       )
+
+-- Only the current production bearer digest reaches SQL. The trusted BFF
+-- must verify actual WebAuthn RP/origin/challenge/UV/signature before finalizing.
+newtype LifecycleToken = LifecycleToken B.ByteString
+
+data LifecycleAction = AddCredential | RemoveCredential EntryCredentialId | RevokeAll
+
+newtype StepupChallenge = StepupChallenge B.ByteString
+
+newtype AddChallenge = AddChallenge B.ByteString
+
+newtype StepupProof = StepupProof B.ByteString
+
+data StepupGrant = StepupGrant AccountId SecretToken UTCTime
+
+mkLifecycleToken :: T.Text -> Maybe LifecycleToken
+mkLifecycleToken = fmap LifecycleToken . fingerprintPresentedToken
+
+mkStepupChallenge :: T.Text -> Maybe StepupChallenge
+mkStepupChallenge = fmap StepupChallenge . canonicalBytes 32 32
+
+mkAddChallenge :: T.Text -> Maybe AddChallenge
+mkAddChallenge = fmap AddChallenge . canonicalBytes 32 32
+
+mkStepupProof :: T.Text -> Maybe StepupProof
+mkStepupProof value = StepupProof . domainDigest "minimaltype.prod.stepup-proof.v1" <$> canonicalBytes 48 48 value
+
+stepupChallengeText :: StepupChallenge -> T.Text
+stepupChallengeText (StepupChallenge raw) = encodeBytes raw
+
+addChallengeText :: AddChallenge -> T.Text
+addChallengeText (AddChallenge raw) = encodeBytes raw
+
+stepupGrantAccount :: StepupGrant -> AccountId
+stepupGrantAccount (StepupGrant account _ _) = account
+
+stepupGrantProofText :: StepupGrant -> T.Text
+stepupGrantProofText (StepupGrant _ token _) = secretTokenText token
+
+stepupGrantExpiresAt :: StepupGrant -> UTCTime
+stepupGrantExpiresAt (StepupGrant _ _ expiry) = expiry
+
+stepupDigest :: StepupChallenge -> B.ByteString
+stepupDigest (StepupChallenge raw) = domainDigest "minimaltype.prod.stepup-challenge.v1" raw
+
+addDigest :: AddChallenge -> B.ByteString
+addDigest (AddChallenge raw) = domainDigest "minimaltype.prod.add-challenge.v1" raw
+
+actionFields :: LifecycleAction -> (T.Text, Maybe (Binary B.ByteString))
+actionFields action = case action of
+  AddCredential -> ("add-credential", Nothing)
+  RemoveCredential (EntryCredentialId credential) -> ("remove-credential", Just (Binary credential))
+  RevokeAll -> ("revoke-all", Nothing)
+
+boolResult :: [Only Bool] -> IO Bool
+boolResult [Only value] = pure value
+boolResult _ = inconsistentStorage
+
+issueStepupChallenge :: Connection -> LifecycleToken -> BrowserBinding -> LifecycleAction -> IO (Maybe StepupChallenge)
+issueStepupChallenge connection (LifecycleToken token) (BrowserBinding binding) action = do
+  challenge <- StepupChallenge <$> getRandomBytes 32
+  let (name, target) = actionFields action
+  inEntryTransaction connection $ do
+    accepted <- query connection "SELECT genesis.prod_issue_stepup_challenge(?,?,?,?,?,?)" (Binary token, Binary (stepupDigest challenge), Binary binding, policyVersion, name, target) >>= boolResult
+    pure (if accepted then Just challenge else Nothing)
+
+lookupStepupCredential :: Connection -> LifecycleToken -> StepupChallenge -> BrowserBinding -> LifecycleAction -> EntryCredentialId -> UserHandle -> IO (Maybe CredentialMetadata)
+lookupStepupCredential connection (LifecycleToken token) challenge (BrowserBinding binding) action (EntryCredentialId credential) (UserHandle handle) = do
+  let (name, target) = actionFields action
+  rows <- query connection "SELECT public_key_cose,algorithm,sign_count,backup_eligible,backup_state FROM genesis.prod_stepup_credential(?,?,?,?,?,?,?,?)" (Binary token, Binary (stepupDigest challenge), Binary binding, policyVersion, name, target, Binary credential, Binary handle) :: IO [(Binary B.ByteString, Int, Int64, Bool, Bool)]
+  case rows of
+    [] -> pure Nothing
+    [(Binary key, algorithm, counter, eligible, backupState)] -> maybe inconsistentStorage (pure . Just) (validMetadata key algorithm counter eligible backupState)
+    _ -> inconsistentStorage
+
+completeTrustedStepup :: Connection -> LifecycleToken -> StepupChallenge -> BrowserBinding -> LifecycleAction -> TrustedAssertion -> IO (Maybe StepupGrant)
+completeTrustedStepup connection (LifecycleToken token) challenge (BrowserBinding binding) action (TrustedAssertion (EntryCredentialId credential) (UserHandle handle) previousCounter nextCounter eligible previousState nextState) = do
+  secret <- generateSecretToken
+  StepupProof proof <- maybe inconsistentStorage pure (mkStepupProof (secretTokenText secret))
+  let (name, target) = actionFields action
+  inEntryTransaction connection $ do
+    rows <-
+      query
+        connection
+        "SELECT account_id,proof_expires_at FROM genesis.prod_complete_verified_stepup(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        (EntryParameters [Field.toField (Binary token), Field.toField (Binary (stepupDigest challenge)), Field.toField (Binary binding), Field.toField policyVersion, Field.toField name, Field.toField target, Field.toField (Binary credential), Field.toField (Binary handle), Field.toField previousCounter, Field.toField nextCounter, Field.toField eligible, Field.toField previousState, Field.toField nextState, Field.toField True, Field.toField (Binary proof)]) ::
+        IO [(UUID, UTCTime)]
+    case rows of
+      [] -> pure Nothing
+      [(owner, expiry)] -> do
+        account <- checkedOwner owner
+        pure (Just (StepupGrant account secret expiry))
+      _ -> inconsistentStorage
+
+issueAddChallenge :: Connection -> LifecycleToken -> StepupProof -> BrowserBinding -> IO (Maybe (AddChallenge, UserHandle))
+issueAddChallenge connection (LifecycleToken token) (StepupProof proof) (BrowserBinding binding) = do
+  challenge <- AddChallenge <$> getRandomBytes 32
+  inEntryTransaction connection $ do
+    rows <- query connection "SELECT account_id,user_handle FROM genesis.prod_issue_add_registration_challenge(?,?,?,?,?)" (Binary token, Binary proof, Binary (addDigest challenge), Binary binding, policyVersion) :: IO [(UUID, Binary B.ByteString)]
+    case rows of
+      [] -> pure Nothing
+      [(owner, Binary handle)] -> do
+        _ <- checkedOwner owner
+        if B.length handle == 32 then pure (Just (challenge, UserHandle handle)) else inconsistentStorage
+      _ -> inconsistentStorage
+
+completeTrustedAdd :: Connection -> LifecycleToken -> StepupProof -> AddChallenge -> BrowserBinding -> TrustedRegistration -> IO Bool
+completeTrustedAdd connection (LifecycleToken token) (StepupProof proof) challenge (BrowserBinding binding) (TrustedRegistration (UserHandle handle) (EntryCredentialId credential) (CredentialMetadata key algorithm counter eligible backupState)) =
+  inEntryTransaction connection $
+    query
+      connection
+      "SELECT genesis.prod_complete_verified_add_registration(?,?,?,?,?,?,?,?,?,?,?,?,?)"
+      (EntryParameters [Field.toField (Binary token), Field.toField (Binary proof), Field.toField (Binary (addDigest challenge)), Field.toField (Binary binding), Field.toField policyVersion, Field.toField (Binary handle), Field.toField (Binary credential), Field.toField (Binary key), Field.toField algorithm, Field.toField counter, Field.toField eligible, Field.toField backupState, Field.toField True])
+      >>= boolResult
+
+revocationResult :: [Only Int64] -> IO (Maybe Int64)
+revocationResult [] = pure Nothing
+revocationResult [Only count] | count >= 0 = pure (Just count)
+revocationResult _ = inconsistentStorage
+
+removeCredential :: Connection -> LifecycleToken -> StepupProof -> BrowserBinding -> EntryCredentialId -> IO (Maybe Int64)
+removeCredential connection (LifecycleToken token) (StepupProof proof) (BrowserBinding binding) (EntryCredentialId credential) =
+  inEntryTransaction connection $ query connection "SELECT revoked_sessions FROM genesis.prod_remove_credential(?,?,?,?)" (Binary token, Binary proof, Binary binding, Binary credential) >>= revocationResult
+
+revokeAllSessions :: Connection -> LifecycleToken -> StepupProof -> BrowserBinding -> IO (Maybe Int64)
+revokeAllSessions connection (LifecycleToken token) (StepupProof proof) (BrowserBinding binding) =
+  inEntryTransaction connection $ query connection "SELECT revoked_sessions FROM genesis.prod_revoke_all_sessions(?,?,?)" (Binary token, Binary proof, Binary binding) >>= revocationResult
+
+-- Valid current session always has at least its own live credential. Empty
+-- means invalid authority; excessive active rows fail closed, never truncate.
+listActiveCredentials :: Connection -> LifecycleToken -> IO (Maybe [(T.Text, UTCTime, Bool)])
+listActiveCredentials connection (LifecycleToken token) = inEntryTransaction connection $ do
+  rows <- query connection "SELECT credential_id,created_at,current_key FROM genesis.prod_list_active_credentials(?)" (Only (Binary token)) :: IO [(Binary B.ByteString, UTCTime, Bool)]
+  case rows of
+    [] -> pure Nothing
+    _
+      | length rows <= 100 && length (filter (\(_, _, current) -> current) rows) == 1 && all valid rows ->
+          pure (Just [(encodeBytes credential, created, current) | (Binary credential, created, current) <- rows])
+      | otherwise -> inconsistentStorage
+  where
+    valid (Binary credential, _, _) = B.length credential >= 1 && B.length credential <= 1023

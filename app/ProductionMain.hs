@@ -21,8 +21,10 @@ import Infrastructure.HTTP.ProductionArchiveKey
 import Infrastructure.HTTP.ProductionArchiveTransport
 import Infrastructure.HTTP.ProductionEntryKey
 import Infrastructure.HTTP.ProductionEntryTransport
+import Infrastructure.HTTP.ProductionObservability
 import Modules.Sync.Cursor (mkCursorSecret)
 import Network.Socket (SockAddr)
+import Network.Wai (Application)
 import Network.Wai.Handler.Warp
 import System.Environment (getEnvironment, lookupEnv)
 import System.FilePath ((</>))
@@ -56,36 +58,53 @@ runCandidate = do
   cursor <- require (mkCursorSecret cursorBytes)
   archivePlan <- plan config "prod_stage_app" ["genesis_app", "genesis_prod_context_api"] 2 appPassword
   bearerPlan <- plan config "prod_stage_bearer" ["genesis_prod_bearer_api"] 1 bearerPassword
-  entryPlan <- plan config "prod_stage_entry" ["genesis_prod_entry_api"] 1 entryPassword
+  entryPlan <- plan config "prod_stage_entry" ["genesis_prod_entry_api", "genesis_prod_lifecycle_api"] 1 entryPassword
   composition <- require (mkPoolComposition 12 3 database archivePlan bearerPlan entryPlan)
   policy <- require (mkReadinessPolicy 250 1500)
   limits <- require (mkArchiveLimits 3700000 3800000)
   withRoleComposition composition $ \pools -> withReadinessMonitor policy pools $ \monitor -> do
     awaitReady 100 monitor
-    entryApp <- productionEntryApplicationWithPools ring pools
-    archiveApp <- productionArchiveApplication archive limits pools monitor cursor
-    stopped <- newEmptyMVar
-    entryShutdown <- newEmptyMVar
-    archiveShutdown <- newEmptyMVar
-    let signal = do
-          _ <- tryPutMVar stopped ()
-          pure ()
-    _ <- installHandler sigINT (Catch signal) Nothing
-    _ <- installHandler sigTERM (Catch signal) Nothing
-    entrySettings <- settings entryPort entryShutdown
-    archiveSettings <- settings archivePort archiveShutdown
-    withAsync (runSettings entrySettings entryApp) $ \entryWorker ->
-      withAsync (runSettings archiveSettings archiveApp) $ \archiveWorker -> do
-        link entryWorker
-        link archiveWorker
-        outcome <- race (takeMVar stopped) (waitEither entryWorker archiveWorker)
-        case outcome of
-          Right _ -> fail "candidate listener stopped"
-          Left () -> do
-            readMVar entryShutdown >>= id
-            readMVar archiveShutdown >>= id
-            wait entryWorker
-            wait archiveWorker
+    (entryApp, entryAdmission) <- productionEntryApplicationObserved ring pools
+    (archiveApp, archiveAdmission) <- productionArchiveApplicationObserved archive limits pools monitor cursor
+    entryMetrics <- newRequestMetrics
+    archiveMetrics <- newRequestMetrics
+    interval <- metricsInterval
+    withProductionObservability interval pools monitor entryMetrics entryAdmission archiveMetrics archiveAdmission $
+      serveCandidate entryPort archivePort (observeApplication entryMetrics entryApp) (observeApplication archiveMetrics archiveApp)
+
+metricsInterval :: IO Int
+metricsInterval = do
+  value <- lookupEnv "MT_PROD_STAGE_METRICS_INTERVAL_MS"
+  case value of
+    Nothing -> pure 10000
+    Just raw -> require $ case readMaybe raw of
+      Just interval | interval >= 1000 && interval <= 60000 -> Just interval
+      _ -> Nothing
+
+serveCandidate :: Int -> Int -> Application -> Application -> IO ()
+serveCandidate entryPort archivePort entryApp archiveApp = do
+  stopped <- newEmptyMVar
+  entryShutdown <- newEmptyMVar
+  archiveShutdown <- newEmptyMVar
+  let signal = do
+        _ <- tryPutMVar stopped ()
+        pure ()
+  _ <- installHandler sigINT (Catch signal) Nothing
+  _ <- installHandler sigTERM (Catch signal) Nothing
+  entrySettings <- settings entryPort entryShutdown
+  archiveSettings <- settings archivePort archiveShutdown
+  withAsync (runSettings entrySettings entryApp) $ \entryWorker ->
+    withAsync (runSettings archiveSettings archiveApp) $ \archiveWorker -> do
+      link entryWorker
+      link archiveWorker
+      outcome <- race (takeMVar stopped) (waitEither entryWorker archiveWorker)
+      case outcome of
+        Right _ -> fail "candidate listener stopped"
+        Left () -> do
+          readMVar entryShutdown >>= id
+          readMVar archiveShutdown >>= id
+          wait entryWorker
+          wait archiveWorker
 
 require :: Maybe a -> IO a
 require = maybe (fail "invalid production candidate configuration") pure
@@ -138,11 +157,11 @@ connectStage (Config _ host port _ _ _ _) role groups password =
 stageProbe :: T.Text -> Connection -> IO Bool
 stageProbe role connection = do
   rows <- query_ connection "SELECT current_database()::text, current_user::text, session_user::text, NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls), current_setting('max_connections')::integer>=12, (SELECT array_agg(marker) FROM public.prod_stage_marker)=ARRAY['MINIMALTYPE_PRODUCTION_STAGE_ONLY']::text[] FROM pg_roles WHERE rolname=current_user" :: IO [(T.Text, T.Text, T.Text, Bool, Bool, Maybe Bool)]
-  privileges <- query_ connection "SELECT has_function_privilege(current_user,'genesis.prod_context_token_valid(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_authenticate_session(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_issue_authentication_challenge(bytea,bytea,integer)','EXECUTE')" :: IO [(Bool, Bool, Bool)]
+  privileges <- query_ connection "SELECT has_function_privilege(current_user,'genesis.prod_context_token_valid(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_authenticate_session(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_issue_authentication_challenge(bytea,bytea,integer)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_issue_stepup_challenge(bytea,bytea,bytea,integer,text,bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_list_active_credentials(bytea)','EXECUTE')" :: IO [(Bool, Bool, Bool, Bool, Bool)]
   let expected = case role of
-        "prod_stage_app" -> [(True, False, False)]
-        "prod_stage_bearer" -> [(False, True, False)]
-        "prod_stage_entry" -> [(False, False, True)]
+        "prod_stage_app" -> [(True, False, False, False, False)]
+        "prod_stage_bearer" -> [(False, True, False, False, False)]
+        "prod_stage_entry" -> [(False, False, True, True, True)]
         _ -> []
   pure (rows == [(database, role, role, True, True, Just True)] && privileges == expected)
 

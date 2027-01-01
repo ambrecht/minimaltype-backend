@@ -8,6 +8,7 @@ module Infrastructure.HTTP.ProductionEntryKey
     mkEntryServiceKey,
     mkEntryKeyRing,
     authorizedEntryAt,
+    authorizedLifecycleAt,
   )
 where
 
@@ -17,6 +18,7 @@ import qualified Data.ByteString.Char8 as BC
 import qualified Data.CaseInsensitive as CI
 import Data.Time (UTCTime, diffUTCTime)
 import Infrastructure.HTTP.Transport (headerValues, isPrivateLoopbackRequest)
+import Network.HTTP.Types (hAuthorization)
 import Network.Wai (Request, requestHeaders)
 
 -- Nonsecret key ID and canonical 256-bit lowercase hex server credential.
@@ -85,3 +87,10 @@ authorizedEntryAt observed (EntryKeyRing active previous) request =
             "x-minimaltype-archive-key",
             "x-minimaltype-bearer-key"
           ]
+
+-- Only the seven explicitly selected lifecycle routes use this boundary.
+-- Existing initial entry routes still reject Authorization entirely.
+authorizedLifecycleAt :: UTCTime -> EntryKeyRing -> Request -> Bool
+authorizedLifecycleAt observed ring request =
+  length (headerValues hAuthorization request) <= 1
+    && authorizedEntryAt observed ring (request {requestHeaders = filter ((/= hAuthorization) . fst) (requestHeaders request)})

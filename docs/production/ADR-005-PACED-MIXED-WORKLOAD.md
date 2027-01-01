@@ -42,3 +42,15 @@ At60 per-operation first→within deadline and planned→acknowledged response p
 
 [5/s full measured phases](evidence/workload-029-paced-5-candidate.json), [20/s](evidence/workload-029-paced-20-candidate.json), [60/s](evidence/workload-029-paced-60-candidate.json). Every metric has correct denominator per actual scheduled starts or sample count, no pooled percentile or hard timing threshold. Initial and hardened paced results support testing bounded retry against transient overload, not production retry/FIFO activation. No-retry FIFO not consistently superior; paced and burst tests answer different questions. Exact clean remote full repeat and four CI required. Next P0 complete independently verifiable large archive export (>50k current safe refusal), then redacted observability and isolated encrypted-copy/restore drill; actual external owner key custody/host remain blocked.
 
+
+## Exact clean source and independent CI measurements
+
+`0d6f57f8f4b1434071b8ecb8ca49c91c0693dbd0` full clean local exit0 and all four remote jobs PASS: [native/target/adapter53124263323](https://github.com/ambrecht/minimaltype-backend/actions/runs/53124263323), [packaged53124263325](https://github.com/ambrecht/minimaltype-backend/actions/runs/53124263325), artifact18396200570 expires Jan8 10:22 UTC. Both actual native and target26/0 and independent durable/readback/retained hashes/zero role backends.
+
+| Exact run (2720 scheduled each) | First / within deadline | Sent attempts | Durable / independent reads | 60-rate fast none / FIFO none / fast jitter / FIFO jitter within deadline (480 each) |
+|---|---:|---:|---:|---|
+| Local GHC9.6.6 | 2616 / 2658 | 2781 | 886 / 886 | 437 / 467 / 475 / 479 |
+| Native CI GHC9.6.6 | 2720 / 2720 | 2720 | 912 / 912 | 480 / 480 / 480 / 480 |
+| Target CI GHC9.10.3 | 2720 / 2720 | 2720 | 912 / 912 | 480 / 480 / 480 / 480 |
+
+Zero driver drops/no-send/late acknowledgements/transport/other and durable-unacknowledged in all exact runs. Both CI environments all first-attempt at these rates, no retry/503/queue in benchmark phases, 1008 readiness snapshots Ready each; exact local transient 60-rate load: fast no retry43×503(34 outer+9 bearer), FIFO13 outer; fast jitter449→475,42 extra/47×503(20 outer+27 bearer), FIFO463→479,19 extra/20 outer,11 queue grants. At5/20 all arms full success. Real runner variation reinforces no hosted throughput/SLO or production FIFO/retry/cap recommendation. Full redacted exact per-phase files: [local5](evidence/workload-029-exact-local-5.json), [local20](evidence/workload-029-exact-local-20.json), [local60](evidence/workload-029-exact-local-60.json), [native5](evidence/workload-029-native-ci-5.json), [native20](evidence/workload-029-native-ci-20.json), [native60](evidence/workload-029-native-ci-60.json), [target5](evidence/workload-029-target-ci-5.json), [target20](evidence/workload-029-target-ci-20.json), [target60](evidence/workload-029-target-ci-60.json).

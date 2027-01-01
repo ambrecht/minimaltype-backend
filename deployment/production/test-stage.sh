@@ -15,12 +15,12 @@ cleanup() {
 }
 trap cleanup EXIT
 sudo "$release/bin/create-secrets.sh" "$work/secrets"
-sudo mkdir -m 700 "$work/backups"
+sudo mkdir -m 700 "$work/backups" "$work/invitations"
 image=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["runtimeImage"])' "$release/PRODUCTION_STAGE_MANIFEST.json")
 pg_image=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["databaseImage"])' "$release/PRODUCTION_STAGE_MANIFEST.json")
 image_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["runtimeImageId"])' "$release/PRODUCTION_STAGE_MANIFEST.json")
 [[ $(docker image inspect --format '{{.Id}}' "$image") == "$image_id" ]]
-printf 'PROD_STAGE_IMAGE=%s\nPROD_STAGE_SECRETS_DIR=%s\nPROD_STAGE_BACKUP_DIR=%s\n' "$image" "$work/secrets" "$work/backups" > "$work/release.env"
+printf 'PROD_STAGE_IMAGE=%s\nPROD_STAGE_SECRETS_DIR=%s\nPROD_STAGE_BACKUP_DIR=%s\nPROD_STAGE_INVITATION_DIR=%s\n' "$image" "$work/secrets" "$work/backups" "$work/invitations" > "$work/release.env"
 "${compose[@]}" config --quiet
 "${compose[@]}" up -d --wait --wait-timeout 60 db
 "${compose[@]}" run --rm --no-deps migrate
@@ -60,16 +60,40 @@ INSERT INTO genesis.originals(owner_id,session_id,schema_version,completed_at,or
 VALUES(:'owner_id',gen_random_uuid(),1,clock_timestamp(),convert_to(E'CI only\nGrüße','UTF8'),13,1);
 COMMIT;
 SQL
+# Actual operator-only invitation on the disposable packaged stage; private
+# file is never uploaded. Same filename cannot create a duplicate owner.
+if "${compose[@]}" run --rm --no-deps provision fixture.json; then echo 'Missing stage invitation approval accepted' >&2; exit 1; fi
+"${compose[@]}" run --rm --no-deps -e MT_PROD_STAGE_PROVISION_ENABLE=1 provision fixture.json --synthetic-cloud-day
+[[ $(sudo stat -c '%a' "$work/invitations/fixture.json") == 600 ]]
+if "${compose[@]}" run --rm --no-deps -e MT_PROD_STAGE_PROVISION_ENABLE=1 provision fixture.json; then echo 'Duplicate stage invitation accepted' >&2; exit 1; fi
+# Verify hash-only committed owner mapping without echoing raw token.
+read -r fixture_owner fixture_digest < <(sudo python3 - "$work/invitations/fixture.json" <<'PYFIX'
+import hashlib,json,sys
+x=json.load(open(sys.argv[1]))
+assert set(x)=={"ownerId","onboardingGrant","expiresAt"} and len(x["onboardingGrant"])==64
+print(x["ownerId"],hashlib.sha256(x["onboardingGrant"].encode()).hexdigest())
+PYFIX
+)
+"${compose[@]}" exec -T db bash -c 'PGPASSWORD=$(cat /run/secrets/prod_stage_admin.password) psql -X -U prod_stage_admin -d mt_genesis_production_stage -v ON_ERROR_STOP=1 -Atq' <<SQL | grep -Fxq 1
+SELECT count(*) FROM genesis.prod_onboarding_grants g JOIN genesis.entitlements e USING(owner_id)
+WHERE g.owner_id='$fixture_owner' AND g.grant_hash=decode('$fixture_digest','hex') AND g.consumed_at IS NULL AND e.entitlement='cloud_sync';
+SQL
 "${compose[@]}" run --rm --no-deps backup
 backup=$(sudo find "$work/backups" -mindepth 1 -maxdepth 1 -type d -name 'stage-*' -print)
 [[ -n $backup && $(sudo cat "$backup/originals.csv" | wc -l) == 1 ]]
 expected=$(printf 'CI only\nGrüße' | sha256sum | cut -d' ' -f1)
 actual=$(sudo cut -d, -f3 "$backup/originals.csv")
 [[ $actual == "$expected" ]]
+# Local synthetic encrypted transfer in a separate recovery keyring/workspace.
+# The backup directory is root-owned; the drill runs as root only inside CI,
+# and copies no real data or secrets outside this disposable runner.
+sudo mkdir -m 700 "$work/recovery"
+sudo env MT_STAGE_SYNTHETIC_RESTORE=1 bash deployment/production/test/encrypted-copy.sh "$backup" "$release/bin" "$work/recovery/recovered-encrypted-backup"
+backup="$work/recovery/recovered-encrypted-backup"
 docker run --rm --network none --memory 384m --pids-limit 64 \
     --mount "type=bind,source=$backup,target=/backup,readonly" \
     --mount "type=bind,source=$release/bin,target=/release/bin,readonly" \
     --entrypoint /bin/bash "$pg_image" /release/bin/restore-check.sh
 "${compose[@]}" stop -t 30 backend
 "${compose[@]}" stop -t 60 db
-printf 'PASS packaged stage: exact runtime image, restricted SCRAM roles, migration repeat, key-only readiness, entry/anonymous denial, restart, no published ports, original-verified independent restore.\n'
+printf 'PASS packaged stage: exact runtime image, restricted SCRAM roles, migration repeat, key-only readiness, entry/anonymous denial, restart, no published ports, original-verified independent encrypted-copy restore.\n'

@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "a7beb55fb62e9d66959d6cadf60c864b51ac5689",
-  "commitMeaning": "Last exact fully tested 028 internal optional bounded bearer FIFO/aggregate attribution comparison; 029 paced sustained mixed candidate under test",
+  "commit": "a067ca0073583515bac57ca89b777a170d333c9d",
+  "commitMeaning": "Last exact pushed runnable stage a067ca all five backend CI green and actual isolated frontend browser vertical green; next coherent private candidate actual full native and focused runtime/operations passed, remote CI pending",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -537,26 +537,106 @@
       "candidateSourceFilesSha256": "f5a778337464d63ba3874741d7c0ecdba4c30d122b95f3e5c10670c95d5e2c6f",
       "report": "docs/production/ADR-005-PACED-MIXED-WORKLOAD.md",
       "result": "Full actual pinned local candidate26 typed/0+52/0+400/schema9/ordinary/prod100/20repeat/35 restored/hosted/MVP exit0. Deterministic no-send deadline and separate response/decision/drop metric PASS. 12 phases2720 planned/launched/logical sends,2762 sent attempts,42 extra retries; zero driver drop/no-send/late/transport/other/residual. All readiness Ready;912 send-attempted writes,899 independently exact durable and899 readbacks,0 unacknowledged,13 non-durable failed, retained hashes/no extra rows/role backends. At5/20 all 40/160 per arm;60 fast/FIFO no-retry468/462 within, jitter first458→478 and467→480, queue ages actual. No production cap/throughput/soak policy; exact clean repeat and four gates pending."
+    },
+    {
+      "status": "PASS",
+      "scope": "029 exact isolated paced mixed workload correctness and measured variation, no production SLA",
+      "date": "2027-01-01",
+      "commit": "0d6f57f8f4b1434071b8ecb8ca49c91c0693dbd0",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53124263323",
+      "packageRun": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53124263325",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53124263325/artifacts/18396200570",
+      "report": "docs/production/ADR-005-PACED-MIXED-WORKLOAD.md",
+      "result": "Exact clean local and all four CI success; both native/target actual26/0,2720 first/within all, no retry/503/drops/transport/late/no-send,912 durable/912 separate exact readbacks/zero unack/extra/role backends and1008 Ready samples each. Exact local2720 scheduled,2616 first/2658 within,2781 sent attempts,886 durable/readback, transient60-rate four arms437/467/475/479 within, no transport/no-send/drops/late. Runner variation no hosted capacity/SLO or wait/retry policy decision."
+    },
+    {
+      "status": "PASS",
+      "scope": "030 exact corrected original-only full isolated lab (not complete account export)",
+      "date": "2027-01-01",
+      "commit": "c32822ec79bba3a29e0ef047b8d4bf344beee207",
+      "result": "Actual clean-equivalent local source full exit0; 52/0 and28/0, schemas9, independent 50106 frozen/50107 fresh, 525 pages each, 7842779/7842805 raw bytes, max262144/350639 encoded, BC/astronomical year/upper PG µs exact, nonfinite refusal, old s1 unchanged. No public activation."
+    },
+    {
+      "status": "PASS",
+      "scope": "Actual private production candidate native HTTP runtime",
+      "date": "2027-01-01",
+      "commit": "a067ca0073583515bac57ca89b777a170d333c9d",
+      "result": "Equivalent final clean local 39a4f93: actual two listeners on fresh SCRAM with 20 exact migrations, 2 owners/4 committed grants, 29+/20− HTTP, independent originals/receipt/state/change and bearer hashes/revocation, resource cleanup. Target/full CI pending."
+    },
+    {
+      "status": "PASS",
+      "scope": "Actual private candidate local combined lifecycle and original-only exit integration",
+      "date": "2027-01-01",
+      "commit": "78e19b1fa964448d72cd75a0d79fb02ef3361748",
+      "result": "Native 21 exact migrations, 2 owners/5 grants, 61+/44− actual HTTP, second credential/new login, action-bound removal, last-key refusal, revoke-all, independent unchanged owner, 4 originals incl 300KiB UTF8 multi-page byte/chain/count/max, frozen append/fresh exit, live foreign and completion-token denial, independent SQL/role/cluster cleanup. Native staged migration/restore21 also PASS; actual WebAuthn lifecycle/BFF/host/target CI pending."
+    },
+    {
+      "status": "PASS",
+      "scope": "Exact isolated runnable stage package and independent restore (actual Docker)",
+      "date": "2027-01-01",
+      "commit": "a067ca0073583515bac57ca89b777a170d333c9d",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53131006887",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53131006887/artifacts/18397919987",
+      "result": "Actual pinned package build/test/start/restart, strict SCRAM roles/migration repeat, no published ports, original-verified independent restore. Artifact 47,206,323 bytes SHA256 90d02997d7dae243a45b6b75decc6e884580c587be569f24ea2934747b3ccaf5 expiry 2027-01-08 11:26:52Z. Native/adapter/Alpha regression green; locked target pending."
+    },
+    {
+      "status": "PASS",
+      "scope": "Actual local private stage credential selection, invitation and operational recovery",
+      "date": "2027-01-01",
+      "commit": "437e856eef2e5f703b5d1142129eaade8aed31ee",
+      "result": "67+/48− actual HTTP, 2 owners/5 grants, own active credential ID/time/current marker after add/new login/removal, no foreign selector, invalid bearer refusal, all prior lifecycle+archive+original exit and actual bearer-role loss/readiness503 redacted alert/recovery Ready, independent exact retained evidence. 22 migration native package stage invitation hash-only private0600, missing-enable/same filename denial and no duplicate owner."
+    },
+    {
+      "status": "PASS",
+      "scope": "Synthetic independent authenticated encrypted backup copy/decrypt/restore (native CMS proof)",
+      "date": "2027-01-01",
+      "commit": "0344f7d",
+      "result": "Actual 22-migration native stage backup, separate ephemeral CMS AES-256-GCM recipient key, independent encrypted copy, wrong key and modified cipher denied, all four decrypted files byte-exact and fresh independent PostgreSQL restore original SHA/role graph. GPG deployable helper CI pending; local gpg-agent Unix socket forbidden by environment, no GPG PASS/real offsite/host claim."
+    },
+    {
+      "status": "PASS",
+      "scope": "Exact a067ca runnable stage backend five CI jobs",
+      "date": "2027-01-01",
+      "commit": "a067ca0073583515bac57ca89b777a170d333c9d",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53131006856",
+      "packageRun": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53131006887",
+      "result": "All exact native164527290920, locked target GHC9.10.3/PG17.12 164527290763, adapter164527290611, Alpha packaged regression164527290441 and actual new private stage package164527290585 completed SUCCESS. Actual frontend Next startup/TLS still separate; no production deployment or global gate promotion."
+    },
+    {
+      "status": "PASS",
+      "scope": "Actual isolated browser→Next BFF→real private Haskell candidate→PostgreSQL vertical",
+      "date": "2027-01-01",
+      "commit": "a067ca0073583515bac57ca89b777a170d333c9d",
+      "frontendCommit": "1aa46a0",
+      "url": "https://github.com/ambrecht/minimalType/actions/jobs/164534095141",
+      "result": "Independent root verified actual official Chromium, real WebAuthn/Next app two owners, 5 grants,22 positive/10 negative, actual WRITE/save/Cloud, independent exact original/receipt, logout/reload/relogin, local originals/foreign denial, 2 originals and3 revoked/2 live, cleanup zero roles. Not physical/host/TLS ingress or public acceptance."
+    },
+    {
+      "status": "PASS",
+      "scope": "Coherent next private stage native full regression and exact runtime smoke",
+      "date": "2027-01-01",
+      "commit": "120c17ec20b5aa7da6db83393124f304de23aba6",
+      "result": "Existing full native regression after additive021/022 nonempty upgrade/repeat completed exit0, no test changes except applying the new exact capability migrations before completion. 52 legacy/28 production, property/schemas9/old MVP/restore/role/account isolation and >50k original exit. Exact final clean local120c17 runtime 22 migrations,67+/48−, 2 owners/5 grants, independent original/state/receipt/change/credential/proof and actual redacted fault/recovery cleanup. 22-migration package invitation/CMS encrypted-copy native independently passed. Target/new package CI next."
     }
   ],
   "blockers": [
-    "OPS-06 legitimate read-only actual host/deployment/owner device evidence absent",
-    "DR-11 external key/storage and operational design not approved/verified",
-    "ID-01 exact 013–019 isolated SQL and typed Haskell context tested; 100 production-provenance synthetic owners exact tested; independent verifier/BFF scope, self-service/recovery and actual production auth not accepted",
-    "TENANT-03 ordinary and production-provenance 100 distinct-owner scoped tests exact passed; actual cryptographic public identity, pool, new endpoints and complete product isolation unproved",
-    "EXIT-10 existing snapshot cap prevents complete large export",
-    "LIFE-12 lifecycle not implemented",
-    "POOL-07 bounded capacity absent",
-    "SEC-13 comprehensive security pipeline unproved",
-    "PERF-16 concurrency/soak/SLO measurements absent",
-    "NS-23 isolated SQL namespace gate exact 014 PASS; isolated exact typed Haskell context/owner-lock 019 PASS; actual production BFF/endpoint dispatch still NOT TESTED and mandatory before enablement"
+    "OPS-06 legitimate actual host/deployment/owner device evidence absent; runnable private candidate exists",
+    "DR-11 external key/storage and operational design not approved/verified; synthetic independent authenticated encrypted copy and fresh native restore passed; actual GPG package/offsite custody pending",
+    "ID-01 actual private entry runtime and independent virtual WebAuthn entry verifier tested; actual Next BFF integrated current CI retry and deployed BFF, physical device, public onboarding/recovery not accepted",
+    "TENANT-03 100 distinct production-provenance synthetic owners and actual private two-owner archive/lifecycle/exit scope; full product/host isolation and concurrent SLA remain unproved",
+    "EXIT-10 original-only bounded exit v2 actual >50k and private HTTP multi-page tested; full lifecycle/refine/account data export and actual BFF download remain incomplete",
+    "LIFE-12 isolated tested actual stepup/add/remove/revoke-all runtime; actual cryptographic BFF lifecycle and account recovery/deletion policy not complete",
+    "POOL-07 actual private role-separated bounded pools/readiness, isolated paced measurements; no hosted capacity acceptance",
+    "SEC-13 comprehensive actual production security pipeline and operations unproved",
+    "PERF-16 isolated concurrency/ramp/pace measured; production soak/SLO not accepted",
+    "NS-23 actual isolated typed production archive and logout verified; actual protected BFF/host acceptance pending"
   ],
   "nextActions": [
-    "029 exact clean repeat and native/target/adapter/package gates; record actual measured variation, no host/throughput/SLO",
-    "030 P0 complete large archive export >50k synthetic fixture with immutable indexed manifest/bounded page or streaming and independent exact bytes; preserve old contract and no public runtime",
-    "redacted observability aggregates/alarms and isolated encrypted-copy restore drill; actual host/offsite/key custody/physical devices/recovery approval separately"
+    "Finish exact a067ca runtime target/native/Alpha regression/stage package CI and real frontend cryptographic BFF vertical",
+    "Deliver next actual lifecycle and original-only exit candidate after current gates, actual BFF lifecycle/download/reassembly",
+    "Complete redacted monitoring, independent encrypted recovery, full account export, recovery and release authorization without touching real data"
   ],
   "phase0BaselineComplete": true,
-  "activeWork": "029 independently paced mixed 2720 planned, hardened actual local candidate PASS with899 exact durable/independent HTTP reads and no hidden retry, exact clean repeat/four CI pending",
+  "activeWork": "Deliver coherent actual private stage lifecycle/export/list/metrics/invitation/encrypted-copy after full native pass; actual initial Next/WebAuthn vertical green, next lifecycle/download UI pending; full account export separate worktree and global gates unchanged",
   "phase1HostStatus": "BLOCKED"
 }

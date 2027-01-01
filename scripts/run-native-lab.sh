@@ -397,8 +397,17 @@ apply_lab_migration mt_genesis_lab 020_production_entry_capability.sql
     echo 'Production entry capability changed retained prior state.' >&2; exit 1;
 }
 echo 'PASS nonempty production entry capability upgrade preserves old Alpha/ordinary state'
-assert_lab_migrations_complete mt_genesis_lab
 apply_lab_migration mt_genesis_lab 020_production_entry_capability.sql
+for capability in 021_production_lifecycle_capability.sql 022_production_credential_list.sql; do
+    apply_lab_migration mt_genesis_lab "$capability"
+    [[ "$(fingerprint_previous_identity)" == "$previous_identity_before" ]] || {
+        echo 'Production lifecycle/list capability changed retained prior state.' >&2; exit 1;
+    }
+    apply_lab_migration mt_genesis_lab "$capability"
+done
+assert_lab_migrations_complete mt_genesis_lab
+echo 'PASS nonempty lifecycle and credential-list upgrades preserve old Alpha/ordinary state'
+
 "${psql[@]}" -d mt_genesis_lab -f test/prod-identity-storage.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-identity-onboarding.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-identity-namespace.sql

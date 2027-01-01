@@ -17,6 +17,7 @@ module ProductionArchiveLoadSpec
     ResourcePeak (..),
     withResourceSamples,
     emitEnvironment,
+    rssKiB,
     workloadRowCounts,
   )
 where

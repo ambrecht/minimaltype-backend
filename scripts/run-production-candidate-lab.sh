@@ -53,6 +53,7 @@ server_pid=
 probe_state=
 db_port=
 fixture_ready=false
+fault_active=false
 cluster_started=false
 
 lab_psql() {
@@ -126,11 +127,12 @@ cleanup() {
     else
       if [[ "$fixture_ready" == true ]]; then
         if verify_fixture >/dev/null 2>&1; then
+          if [[ "$fault_active" == true ]]; then lab_psql "$DB" -c "ALTER ROLE prod_stage_bearer LOGIN" >/dev/null 2>&1 || result=1; fi
           lab_psql "$DB" >"$state/cleanup.log" 2>&1 <<'SQL'
 BEGIN;
 REVOKE SELECT ON public.prod_stage_marker FROM prod_stage_entry,prod_stage_bearer,prod_stage_app;
 REVOKE genesis_app,genesis_prod_context_api FROM prod_stage_app;
-REVOKE genesis_prod_entry_api FROM prod_stage_entry;
+REVOKE genesis_prod_entry_api,genesis_prod_lifecycle_api FROM prod_stage_entry;
 REVOKE genesis_prod_bearer_api FROM prod_stage_bearer;
 DROP ROLE prod_stage_entry,prod_stage_bearer,prod_stage_app;
 DO $$ BEGIN
@@ -218,13 +220,13 @@ fixture_ready=true
 rm -- "$state/fixture.sql"
 verify_fixture || fail
 # Exact four synthetic role memberships and freshly allocated loopback ports.
-[[ "$(lab_psql "$DB" -Atc "SELECT count(*) FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.roleid JOIN pg_roles u ON u.oid=m.member WHERE (r.rolname,u.rolname) IN (('genesis_prod_entry_api','prod_stage_entry'),('genesis_prod_bearer_api','prod_stage_bearer'),('genesis_app','prod_stage_app'),('genesis_prod_context_api','prod_stage_app')) AND m.inherit_option AND NOT m.set_option AND NOT m.admin_option")" == 4 ]] || fail
+[[ "$(lab_psql "$DB" -Atc "SELECT count(*) FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.roleid JOIN pg_roles u ON u.oid=m.member WHERE (r.rolname,u.rolname) IN (('genesis_prod_entry_api','prod_stage_entry'),('genesis_prod_lifecycle_api','prod_stage_entry'),('genesis_prod_bearer_api','prod_stage_bearer'),('genesis_app','prod_stage_app'),('genesis_prod_context_api','prod_stage_app')) AND m.inherit_option AND NOT m.set_option AND NOT m.admin_option")" == 5 ]] || fail
 entry_port=$(select_restore_port)
 archive_port=$(select_restore_port)
 [[ "$entry_port" != "$archive_port" && "$entry_port" != "$db_port" && "$archive_port" != "$db_port" ]] || fail
 printf '%s\n' "$entry_port" > "$state/http-port"
 printf '%s\n' "$archive_port" > "$state/archive-port"
-export MT_PROD_STAGE_ENABLE=1 MT_PROD_STAGE_SECRET_DIR="$state" MT_PROD_STAGE_DB_HOST=127.0.0.1
+export MT_PROD_STAGE_ENABLE=1 MT_PROD_STAGE_SECRET_DIR="$state" MT_PROD_STAGE_DB_HOST=127.0.0.1 MT_PROD_STAGE_METRICS_INTERVAL_MS=1000
 export MT_PROD_STAGE_DB_PORT="$db_port" MT_PROD_STAGE_ENTRY_PORT="$entry_port" MT_PROD_STAGE_ARCHIVE_PORT="$archive_port"
 export MT_PROD_STAGE_ENTRY_KEY_ID=stage-entry MT_PROD_STAGE_ARCHIVE_KEY_ID=stage-archive
 # Both actual listeners must prove their scoped keys/host. Port collisions fail
@@ -257,6 +259,33 @@ python3 scripts/production-candidate-fixtures.py report-sql "$state"
 lab_psql "$DB" -f "$state/admin-verify.sql" >"$state/admin-evidence.log" 2>&1
 # Independent actual narrow SCRAM bearer lookup from private report digests.
 PGPASSWORD="$(cat "$state/prod_bearer.password")" "$P/psql" -X -q -w -h 127.0.0.1 -p "$db_port" -U prod_stage_bearer -d "$DB" -v ON_ERROR_STOP=1 -f "$state/bearer-verify.sql" >"$state/bearer-evidence.log" 2>&1
+# Real synthetic role outage and recovery, after independent child evidence.
+# Never touch another database or process; verify owned cluster/nonce first.
+verify_fixture || fail
+fault_active=true
+lab_psql "$DB" >"$state/fault.log" 2>&1 <<'SQL'
+ALTER ROLE prod_stage_bearer NOLOGIN;
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+ WHERE datname=current_database() AND usename='prod_stage_bearer' AND pid<>pg_backend_pid();
+SQL
+for _ in {1..100}; do
+  if python3 scripts/production-candidate-fixtures.py readiness-unavailable "$state" >"$state/fault-probe.log" 2>&1 && python3 scripts/production-candidate-fixtures.py metrics "$state" unavailable >"$state/fault-metrics.log" 2>&1; then break; fi
+  sleep .1
+done
+python3 scripts/production-candidate-fixtures.py readiness-unavailable "$state" || fail
+python3 scripts/production-candidate-fixtures.py metrics "$state" unavailable || fail
+verify_fixture || fail
+lab_psql "$DB" -c 'ALTER ROLE prod_stage_bearer LOGIN' >>"$state/fault.log" 2>&1
+fault_active=false
+for _ in {1..100}; do
+  if python3 scripts/production-candidate-fixtures.py readiness "$state" >"$state/recovery-probe.log" 2>&1 && python3 scripts/production-candidate-fixtures.py metrics "$state" recovered >"$state/recovery-metrics.log" 2>&1; then break; fi
+  sleep .1
+done
+python3 scripts/production-candidate-fixtures.py readiness "$state" || fail
+python3 scripts/production-candidate-fixtures.py metrics "$state" recovered || fail
+verify_fixture || fail
+lab_psql "$DB" -f "$state/admin-verify.sql" >"$state/post-fault-evidence.log" 2>&1
+echo 'PASS actual reserved bearer-role outage: authenticated readiness 503, redacted alert, role recovery/ready alert and independent retained data'
 echo "PASS isolated verifier exact source $expected_commit contract $expected_schema; independent committed synthetic owner/credential/grant/marker/ticket and bearer digest evidence"
 # Summary contains only validated fixed kind and integer counts.
 cat "$state/summary.json"

@@ -12,6 +12,7 @@ import os
 import pathlib
 import re
 import stat
+import sys
 from urllib.parse import urlsplit
 
 
@@ -53,18 +54,20 @@ def main():
     originals = []
     revoked = []
 
-    def request(path, payload, expected, wrong_key=False):
+    def request(path, payload, expected, wrong_key=False, token=None):
         nonlocal positives, negatives
         headers = {"Host": fixture["entryHost"], "Content-Type": "application/json",
                    "X-MinimalType-Production-Entry-Key-Id": fixture["entryKeyId"],
                    "X-MinimalType-Production-Entry-Key": "f" * 64 if wrong_key else fixture["entryKey"]}
+        if token is not None: headers["Authorization"]="Bearer "+token
         # No redirect or arbitrary destination, no browser/forwarded headers.
         con = http.client.HTTPConnection("127.0.0.1", entry.port, timeout=7)
         try:
             con.request("POST", "/internal/v1/prod-entry" + path, json.dumps(payload,separators=(",",":")), headers)
             response = con.getresponse()
             require(response.status == expected and response.getheader("Cache-Control") == "no-store")
-            value = json.loads(response.read(16384))
+            raw = response.read(16384)
+            value = json.loads(raw) if raw else None
             require(not response.getheader("Set-Cookie") and not response.getheader("Access-Control-Allow-Origin"))
         finally:
             con.close()
@@ -157,7 +160,166 @@ def main():
         require(archive_request("GET",path,owner,fresh)["text"]==value["text"])
         originals.append({"ownerId":owner,"sessionId":value["sessionId"],"operationId":value["operationId"],"textSha256":digest})
         revoked.append(hashlib.sha256(initial.encode()).hexdigest())
-    report = {"kind":"production-transport-smoke","registeredOwners":2,"committedGrants":4,"positiveChecks":positives,"negativeChecks":negatives,"bearers":bearers,"revokedBearers":revoked,"originals":originals}
+    if "--exit" in sys.argv[1:]:
+        # Real archive HTTP pages; no service HMAC key is exposed to the child.
+        # Independently reassemble exact bytes and descriptor chain, verify
+        # frozen append and token purpose/foreign rejection.
+        owner,other=owners
+        live=tokens[owner][1]; foreign=tokens[other][1]
+        def save_extra(number,text):
+            value={"sessionId":f"00000000-0000-4000-8000-{number:012d}","operationId":f"11111111-1111-4111-8111-{number:012d}","schemaVersion":1,"text":text,"startedAt":None,"completedAt":"2026-12-29T13:24:00.000Z"}
+            receipt=archive_request("POST","/api/v1/sessions",owner,live,value,201)
+            digest=hashlib.sha256(text.encode()).hexdigest()
+            require(receipt["textSha256"]==digest)
+            originals.append({"ownerId":owner,"sessionId":value["sessionId"],"operationId":value["operationId"],"textSha256":digest})
+            return value["sessionId"],text.encode()
+        def get_page(page=None,who=owner,token=live,expected=200):
+            suffix="?page="+page if page is not None else ""
+            return archive_request("GET","/api/v2/export/originals"+suffix,who,token,expected=expected)
+        def framed(domain,fields):
+            return hashlib.sha256(domain.encode()+b"\0"+b"\0".join(str(x).encode("ascii") for x in fields)).digest()
+        def decode_bytes(value):
+            result=base64.urlsafe_b64decode(value+"="*((4-len(value)%4)%4))
+            require(encoded(result)==value)
+            return result
+        expected={originals[0]["sessionId"]:"Synthetic integrated stage 1 — é 文字 😀\r\n\x00".encode()}
+        session,raw=save_extra(9001,"Q"*262143+"😀é\r\n"+"Z"*40000)
+        expected[session]=raw
+        initial=get_page()
+        require(initial["nextPage"] and int(initial["totalOriginals"])==2 and initial["completion"] is None)
+        firstnext=initial["nextPage"]
+        donor=get_page(firstnext)
+        get_page(firstnext,other,foreign,410)
+        require(get_page(firstnext)==donor)
+        later_session,later_raw=save_extra(9002,"Appended after frozen exit — Grüße")
+        def verify(first,expected):
+            fields=["accountId","epoch","highWater","totalOriginals","maximumOriginalSequence"]
+            identity=[first[k] for k in fields]; require(identity[0]==owner and int(identity[3])==len(expected))
+            chain=framed("minimaltype.export.original-manifest.v2",identity)
+            complete={}; pending=None; last_seq=0; pages=0; page=first
+            while True:
+                pages+=1; require(pages<=20 and [page[k] for k in fields]==identity and page["schemaVersion"]==2)
+                total_raw=0; require(len(page["fragments"])<=100)
+                for fragment in page["fragments"]:
+                    raw=decode_bytes(fragment["bytesBase64Url"]); total_raw+=len(raw)
+                    require(hashlib.sha256(raw).hexdigest()==fragment["fragmentSha256"])
+                    descriptor=[fragment[k] for k in ("sessionId","archiveSequence","schemaVersion","byteLength","utf16Units","textSha256","startedAt","completedAt","archivedAt")]
+                    if descriptor[6] is None: descriptor[6]="-"
+                    sid=descriptor[0]; seq=int(descriptor[1]); offset=int(fragment["offset"]); length=int(descriptor[3])
+                    require(sid in expected and sid not in complete and seq>last_seq)
+                    if pending is None:
+                        require(offset==0)
+                        pending=(descriptor,bytearray())
+                    previous,body=pending
+                    require(previous==descriptor and offset==len(body) and len(body)+len(raw)<=length)
+                    body.extend(raw)
+                    if len(body)==length:
+                        require(bytes(body)==expected[sid] and hashlib.sha256(body).hexdigest()==descriptor[5])
+                        require(len(body.decode("utf8").encode("utf-16-le"))//2==int(descriptor[4]))
+                        leaf=framed("minimaltype.export.original-record.v2",descriptor)
+                        chain=hashlib.sha256(b"minimaltype.export.original-chain.v2\0"+chain+leaf).digest()
+                        complete[sid]=bytes(body); pending=None; last_seq=seq
+                require(total_raw<=262144 and int(page["completedOriginals"])==len(complete) and page["chainSha256"]==chain.hex())
+                if page["completion"] is not None:
+                    require(page["nextPage"] is None and pending is None and complete==expected and last_seq==int(identity[4]))
+                    token=page["completion"]; pieces=token.split(".")
+                    require(len(pieces)==3 and pieces[0]=="oc2" and len(decode_bytes(pieces[2]))==32)
+                    claims=decode_bytes(pieces[1]).decode("ascii").split("|")
+                    require(len(claims)==12 and claims[0]==owner and claims[1]==identity[1] and claims[2]==identity[2] and claims[3]==identity[4] and claims[4]==identity[3] and claims[5]==identity[3] and claims[6]==identity[4] and claims[7:10]==["-","-","-"] and decode_bytes(claims[10])==chain)
+                    get_page(token,expected=410)
+                    break
+                require(page["nextPage"] and page["completion"] is None)
+                page=get_page(page["nextPage"])
+            require(pages>=2)
+        verify(initial,expected)
+        expected[later_session]=later_raw
+        verify(get_page(),expected)
+        # Exact completion token cannot confer sync/s1 or upload authority;
+        # per-page owner scope already proved by a live foreign donor.
+    # Actual candidate lifecycle route composition, based on previously
+    # tested SQL transitions. The driver asserts trusted-result metadata;
+    # independent browser cryptographic verification is a separate gate.
+    if "--lifecycle" in sys.argv[1:]:
+        first=fixture["fixtures"][0]; owner=first["ownerId"]; current=tokens[owner][1]
+        other=tokens[owners[1]][1]
+        original_key=encoded(bytes([0x30,1]))
+        new_key=encoded(bytes([0x31,1]))
+        def prepare(action,target,credential,token):
+            binding=encoded(os.urandom(32))
+            intent={"binding":binding,"action":action,"targetCredentialId":target}
+            issue=request("/stepup/challenge",intent,201,token=token)
+            check={**intent,"challenge":issue["challenge"],"credentialId":credential,"userHandle":first["userHandle"]}
+            metadata=request("/stepup/credential",check,200,token=token)
+            request("/stepup/credential",check,401,token=other)
+            prev={"counter":metadata["signCount"],"backupEligible":metadata["backupEligible"],"backupState":metadata["backupState"]}
+            assertion={"credentialId":credential,"userHandle":first["userHandle"],"previous":prev,"next":{**prev,"counter":prev["counter"]+1},"verifiedUV":True}
+            payload={**intent,"challenge":issue["challenge"],"assertion":assertion}
+            request("/stepup/complete",{**payload,"action":"revoke-all","targetCredentialId":None},401,token=token) if action!="revoke-all" else None
+            proof=request("/stepup/complete",payload,201,token=token)
+            require(proof["accountId"]==owner and len(proof["proof"])==64)
+            request("/stepup/complete",payload,401,token=token)
+            return binding,proof["proof"]
+        def list_credentials(token,expected=200,path="/internal/v1/prod-entry/credentials"):
+            nonlocal positives,negatives
+            headers={"Host":fixture["entryHost"],"X-MinimalType-Production-Entry-Key-Id":fixture["entryKeyId"],"X-MinimalType-Production-Entry-Key":fixture["entryKey"]}
+            if token: headers["Authorization"]="Bearer "+token
+            with contextlib.closing(http.client.HTTPConnection("127.0.0.1",entry.port,timeout=7)) as connection:
+                connection.request("GET",path,headers=headers)
+                response=connection.getresponse(); value=json.loads(response.read())
+                require(response.status==expected and response.getheader("Cache-Control")=="no-store")
+            if expected<400:
+                positives+=1
+                require(set(value)=={"credentials"} and all(set(row)=={"credentialId","createdAt","current"} for row in value["credentials"]))
+                return {row["credentialId"]:row["current"] for row in value["credentials"]}
+            negatives+=1
+            require(set(value)=={"error","requestId","retryable"})
+        require(list_credentials(current)=={original_key:True})
+        require(list_credentials(other)=={encoded(bytes([0x30,2])):True})
+        list_credentials(None,401)
+        list_credentials(current,400,path="/internal/v1/prod-entry/credentials?owner=foreign")
+        request("/stepup/challenge",{"binding":encoded(os.urandom(32)),"action":"add-credential","targetCredentialId":None},401)
+        binding,proof=prepare("add-credential",None,original_key,current)
+        add={"binding":binding,"proof":proof}
+        started=request("/add/challenge",add,201,token=current)
+        require(started["userHandle"]==first["userHandle"])
+        request("/add/challenge",add,401,token=current)
+        request("/add/challenge",add,401,token=other)
+        credential={"userHandle":first["userHandle"],"id":new_key,"publicKey":"q80","algorithm":-7,"signCount":0,"backupEligible":False,"backupState":False,"verifiedUV":True}
+        complete={**add,"challenge":started["challenge"],"credential":credential}
+        request("/add/complete",complete,204,token=current)
+        request("/add/complete",complete,401,token=current)
+        require(list_credentials(current)=={original_key:True,new_key:False})
+        login_binding=encoded(os.urandom(32))
+        login=request("/auth/challenge",{"binding":login_binding},201)
+        lookup={"challenge":login["challenge"],"binding":login_binding,"credentialId":new_key,"userHandle":first["userHandle"]}
+        metadata=request("/auth/credential",lookup,200)
+        prev={"counter":metadata["signCount"],"backupEligible":False,"backupState":False}
+        auth={"challenge":login["challenge"],"binding":login_binding,"assertion":{"credentialId":new_key,"userHandle":first["userHandle"],"previous":prev,"next":{**prev,"counter":1},"verifiedUV":True}}
+        issued=request("/auth/complete",auth,201); remember(issued,owner)
+        survivor=issued["accessToken"]
+        require(list_credentials(survivor)=={original_key:False,new_key:True})
+        binding,proof=prepare("remove-credential",original_key,new_key,survivor)
+        removal={"binding":binding,"proof":proof,"targetCredentialId":original_key}
+        request("/remove",{**removal,"targetCredentialId":new_key},401,token=survivor)
+        require(request("/remove",removal,200,token=survivor)=={"revokedSessions":1})
+        revoked.append(hashlib.sha256(current.encode()).hexdigest())
+        require(list_credentials(survivor)=={new_key:True})
+        list_credentials(current,401)
+        request("/remove",removal,401,token=survivor)
+        archive_request("GET","/api/v1/account",owner,current,selector=False,expected=401)
+        binding,proof=prepare("remove-credential",new_key,new_key,survivor)
+        request("/remove",{"binding":binding,"proof":proof,"targetCredentialId":new_key},401,token=survivor)
+        archive_request("GET","/api/v1/sessions/"+originals[0]["sessionId"],owner,survivor)
+        binding,proof=prepare("revoke-all",None,new_key,survivor)
+        require(request("/revoke-all",{"binding":binding,"proof":proof},200,token=survivor)=={"revokedSessions":1})
+        revoked.append(hashlib.sha256(survivor.encode()).hexdigest())
+        request("/revoke-all",{"binding":binding,"proof":proof},401,token=survivor)
+        archive_request("GET","/api/v1/account",owner,survivor,selector=False,expected=401)
+        list_credentials(survivor,401)
+        require(list_credentials(other)=={encoded(bytes([0x30,2])):True})
+        archive_request("GET","/api/v1/sessions/"+originals[1]["sessionId"],owners[1],other)
+    kind="production-lifecycle-smoke" if len(bearers)==5 else "production-transport-smoke"
+    report = {"kind":kind,"registeredOwners":2,"committedGrants":len(bearers),"positiveChecks":positives,"negativeChecks":negatives,"bearers":bearers,"revokedBearers":revoked,"originals":originals}
     require(private_read(report_path) == b"")
     fd = os.open(report_path, os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW)
     with os.fdopen(fd, "wb") as file:

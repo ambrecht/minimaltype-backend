@@ -216,6 +216,12 @@ Base exact a7beb55. [ADR-005 independent pacing](ADR-005-PACED-MIXED-WORKLOAD.md
 
 Hardened full pinned local exit0: independent deadline-before-start/post-connect no-send deterministic self-test, separate terminal decision and response time, actual sent attempt counters, exact durable expected subset, queue-age same monotonic grant deadline observation; peer focused review no blocker. Source digest f5a778337464d63ba3874741d7c0ecdba4c30d122b95f3e5c10670c95d5e2c6f (sorted eight path-NUL-file bytes-NUL). 26 typed/0+52/0+400/schema9/ordinary/prod100/20repeat/35 restored/hosted/MVP. All 12 phases,2720 planned/launched/logical sends,2762 actual sent attempts,42 bounded extra retries, zero driver drops/late/no-send/transport/other/residual and all readiness samples Ready;912 send-attempted writes,899 exact durable/independent readbacks,zero unacknowledged,13 non-durable failed and no extra rows/role backends. At5/20 all arms40/40 and160/160. At60 fast no retry468 within (11 outer+1 bearer), FIFO462 (18 outer,1 grant8.05ms); fast jitter first458→478 within,28 extra attempts/30×503 (17 outer+13 bearer); FIFO jitter first467→480 within,14 extra/14×503 all outer,9 grants total41.84ms. Actual 60-phase duration ~8s and within-deadline rate58.493/57.734/59.535/59.995; per-op first/within N152–160 and separate actual quantiles in [ADR-005 and full aggregate files](ADR-005-PACED-MIXED-WORKLOAD.md). No host/cap/FIFO/production retry activation or SLO/soak. Exact clean repeat+four CI pending. Next root-prioritized P0 complete large independent byte-exact archive export, preserve safe >50k refusal in existing contract until bounded paged design actual gate; then observability and isolated encrypted-copy DR, actual separate host/key custody blocked.
 
+Exact 029 `0d6f57f8f4b1434071b8ecb8ca49c91c0693dbd0` clean local full exit0 and all four CI PASS native/target/adapter53124263323 jobs164506271759/164506271405/164506271638; packaged53124263325 job164506271533 artifact18396200570 expires Jan8 10:22 UTC. Both actual native+target26/0,2720/2720 first/within deadline, no retries/503/drops/no-send/transport/late,912 durable/912 independent reads, no unacknowledged/extra/role backends and1008 readiness snapshots Ready each. Exact local2616 first/2658 within of2720,2781 sent attempts,886 durable/readback and transient60-rate fast none437/FIFO none467/fast jitter475/FIFO jitter479 of480; no drops/no-send/transport/late, readiness all Ready. Actual runner variation no hosted SLA/cap/FIFO/production retry activation. [Exact measured phase files](ADR-005-PACED-MIXED-WORKLOAD.md). Before exact repeat, removed only50 old stopped marked synthetic generated build subdirs after marker/ownership/pg_ctl/no-process guard,2.10GB freed (free3.09→5.20GB), retained all PG data/logs and newest28; no real user data.
+
+## GENESIS-PRODUCTION-0021 — 2027-01-01 (030 disabled immutable ORIGINAL-EXIT v2)
+
+Base exact0d6f57f. Existing s1 freezes mutable lifecycle state, capped50k/64MiB, old safe refusal retained. Separate disabled immutable original-only keyset export using existing unique(owner_id,archive_seq), frozen owner/epoch/highWater/total count/max seq, shared per-page authorized ExportOwnArchive even expired paid entitlements, opaque purpose-distinct oe2/oc2 HMAC and partial descriptor leaf+offset/rolling canonical SHA chain. Header≤101, selected raw≤256KiB/fragments≤100/actual encoded≤512KiB, bounded substring and strict large first incremental SHA/UTF8/UTF16, no large materialized manifest or transaction across pages, final count/max/clock/credential recheck. Structural internal schema, independent local serialized Python exact byte/HMAC verifier, 50,106 originals including6MB legal, frozen/fresh append and security/corruption negatives; no public route, migration or full account export. Initial static draft peer no blocker; first full command stopped before DB on test-local Hspec `pending` shadow, renamed to pendingClaims, added structural schema validation. Hardened full candidate running. [Private contract](../../contracts/docs/internal-original-exit-v2.md). EXIT-10 complete lifecycle metadata/refine/account export remains FAIL, no global gate promotion.
+
 ## RC integration pivot — runnable stage candidate (owner directive 2027-01-01)
 
 The actual release path now takes priority over further isolated cases.
@@ -244,3 +250,138 @@ virtual-WebAuthn frontend e2c587ff8e1f3754f66126009c1db1dcb1708a22 and its prior
 entry-only harness are now being integrated by a separate frontend worker into
 the actual candidate. Human/host/TLS/physical passkey, recovery, full account
 export/lifecycle, operational recovery and release approval gates remain open.
+
+## Actual private credential lifecycle integration (next RC)
+
+Existing SQL 016–018 is now called by seven exact new private entry WAI routes
+using the current production bearer, distinct scope key and same bounded role
+pool. Migration 021 adds a separate seven-function NOLOGIN capability; only
+the explicit isolated stage entry login gets it, not old entry/API/Alpha roles.
+The actual native candidate local checkpoint f676e14c32760d0a2fbbb4f417af4748b6f9a497
+compiled and exercised 21 exact migrations, 2 owners/5 production grants,
+50 positive and 41 negative actual HTTP checks: add second key and use it to
+log in, action-/target-bound UV verified-result step-up, replay/foreign
+rejection, targeted prior-key session revocation, last-key refusal, revoke-all,
+independent other-owner read. Independent committed credentials/proof grant/
+ticket/consumption and original/receipt/change/state/bearer hashes matched;
+all stage resources cleaned. Explicit trusted-result smoke (not cryptographic
+WebAuthn). Source reviewed by independent security peer, no material blocker.
+Frontend BFF actual lifecycle signature verification and physical recovery
+remain required. Exact new package/CI pending; original runnable candidate
+a067ca0 stays pinned for first real BFF vertical. No live deployment.
+
+## Private original-only exit integration (same real candidate)
+
+Owner re-prioritized working release; verified original-exit WIP corrected
+full actual native exit0 (52/0,28/0,schemas9/9, native restore and MVP runtime).
+Actual 50,106 frozen/50,107 fresh originals independently reassembled over
+525 pages each with 7,842,779/7,842,805 exact raw bytes and extreme PG
+microsecond date handling; no old s1 logic change. Exact algorithm is now used
+by an actual private GET /api/v2/export/originals candidate endpoint, same
+bounded admission and two distinct bearer/archive role leases.
+
+Exact local 78e19b1fa964448d72cd75a0d79fb02ef3361748 PASS real native 21 migration
+SCRAM runtime, two owners/five committed grants, 61 positive/44 negative HTTP
+checks, including previous lifecycle checks and independent original-only
+export pages: 300KiB valid Unicode across binary chunks, whole byte hash,
+descriptor chain/count/max, freeze excludes subsequent append; fresh includes,
+foreign live continuation rejected before and after positive donor, completion
+not a page. SQL independently proved four stored originals/receipts/state/
+changes and credential/proof/revoked-bearer evidence; cleanup complete.
+No HMAC key exposed to BFF/driver. Native updated package 21 migration repeat/
+pending/drift failure and independent restored original+role graph also PASS.
+Remaining real BFF cryptographic lifecycle and download, full account data
+export, recovery, monitoring/offsite restore, actual host/TLS/physical and
+production acceptance. No public deployment.
+
+## Actual runtime observability
+
+Exact local c067709613fc6accc26ac58c3ef36016a2c15c89 native integrated candidate
+61+/44− wire flow passed, followed by actual guarded disposable bearer-role
+NOLOGIN and termination of only that DB/role's existing sessions. Authenticated
+readiness 503 with fixed-schema redacted readiness_unavailable alert, restored
+LOGIN then Ready/ready alert and independently unchanged committed evidence.
+Periodic aggregate status class, 503, abort, WAI callback-latency bins,
+admission and role pool health/occupancy; no raw request identifier, header,
+key, cursor, text, SQL or public metrics endpoint. Scope is isolated stage,
+not actual host/external notification or production monitoring acceptance.
+Machine lifecycle DTO schema added separately, old entry schema pin unchanged.
+Exact a067ca candidate stage Docker package verified CI53131006887, native
+and adapter passed, Alpha package regression passed; target at time of this
+note pending. Artifact18397919987 exact a067ca, expires 2027-01-08 11:26:52Z.
+Actual multiuser recovery policy, controlled invitation provisioning, safe own
+credential list, complete account export, user/host acceptance mapped in
+RC-RELEASE-BLOCKERS.md; none is silently promoted.
+
+## Own credential selector and explicit stage invitation
+
+Exact local 437e856eef2e5f703b5d1142129eaade8aed31ee actual native integrated
+67+/48− HTTP with 22 exact migrations passed: active own credential ID/time/
+current flag before/after add, exact new bearer marker, no foreign selector,
+removed/revoked current bearer denied, bounded read with no raw credential key,
+handle, owner selector or guessed label. Existing add/remove/last-key/revoke-all,
+archive+original-exit and actual redacted readiness fault/recovery retained.
+Controlled explicit isolated-stage operator invitation tool actual native
+22-migration package PASS: missing enable denied, private0600 one-use grant,
+hash-only DB owner/handle/grant and explicit synthetic cloud day, same filename
+refused/no duplicate mutation, independent fresh restore and exact original/
+role graph. No actual user/account, self-service, recovery or hosted deployment.
+New full native suite initial correctly stopped at prior migration-complete
+assert before new021; fixed legitimate nonempty021/022 apply/repeat+retained
+Alpha/ordinary fingerprint, full rerun pending. Stage exact package current
+a067ca four jobs green, target still pending; no conflicting push.
+
+## Stage encrypted-copy operational recovery evidence
+
+Actual exact a067ca stage Docker CI53131006887/package artifact18397919987
+completed success: runtime image/fresh SCRAM strict role graph, exact migration
+repeat, loopback key-only readiness/entry denial/restart, no ports, independently
+restored original. Native and adapter, Alpha package regression green; target
+stack still running at this note. Artifact SHA256
+90d02997d7dae243a45b6b75decc6e884580c587be569f24ea2934747b3ccaf5,
+47,206,323 bytes, expiry 2027-01-08 11:26:52Z.
+
+New actual isolated native encrypted-copy proof at local0344f7d: 22 migration
+repeat + explicit stage invitation, private backup, standard authenticated
+CMS AES-256-GCM synthetic independent recipient and public-only export,
+copied ciphertext, wrong recipient/modified cipher refusal, all four decrypted
+files byte-exact and fresh independent PostgreSQL original SHA/role graph
+restore PASS. Deployable existing GPG export now has strict authenticated
+decrypt/extract and actual package CI independent GPG encrypted-copy restore
+script; local GPG agent Unix socket forbidden by sandbox, no GPG PASS claimed.
+Real offsite storage/key custody and measured whole-host loss RPO/RTO still
+blocked. Stage package CI will also test controlled invitation; no real user,
+production data, host or public deployment.
+
+## Exact runnable private stage backend CI complete
+Exact a067ca0073583515bac57ca89b777a170d333c9d now all five backend jobs SUCCESS:
+native/locked GHC9.10.3/adapter53131006856 jobs164527290920/164527290763/
+164527290611, Alpha package regression53131006872 job164527290441 and actual
+new private stage Docker package53131006887 job164527290585. Actual Next
+integrated frontend first and diagnostic retry reach backend exact startup,
+but Next HTTPS startup before browser still fails (TLS diagnostic), separate
+frontend correction underway. No backend runtime/host/public acceptance
+implied by backend gates. Next coherent stage source contains tested actual
+lifecycle/credential selector, original-only paged exit, redacted ops and
+synthetic independent encrypted copy/restore, full local regression pending.
+
+## Coherent next stage local gates and actual initial browser vertical
+Root independently verified official Chromium/real Next BFF/Haskell/PostgreSQL
+integrated frontend exact 1aa46a0 job164534095141 against a067ca:
+2 synthetic owners,5 committed grants,22+/10−, actual WRITE/save/Cloud/
+independent exact read+receipt, logout/reload/relogin/local originals and
+foreign denial,2 originals and3 revoked/2 live, cleanup zero roles. Actual
+cryptographic browser integration, not physical devices or hosted activation.
+The prior two frontend attempts failed before browser at actual Next TLS
+startup; fixed frontend exact retry, no backend auth/TLS weakening.
+
+Merged next candidate full local existing regression completed exit0 after
+actual nonempty021/022 capability migration apply/repeat and retained
+Alpha/ordinary fingerprint. Exact final stage local120c17ec20b5aa7da6db83393124f304de23aba6
+native actual focused runtime 22 migrations,67+/48− same real archive/lifecycle/
+original-exit/credential-selector/bearers, exact independent committed state
+and actual redacted role-fault/503/recovery retained evidence, cleanup.
+Actual 22-migration package invitation and separately keyed CMS encrypted
+copy/decrypt/independent restore passed; GPG Docker-package gate next. No
+global production acceptance. Separate full account export worktree is not
+included in this coherent next stage push.

@@ -1,0 +1,794 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Private production candidate credential lifecycle V1",
+  "description": "Verified-result trusted server entry API, no public browser route or independent signature proof. Owner derived from current production bearer, action/target bound to recent UV proof.",
+  "transport": {
+    "host": "minimaltype-prod-entry.invalid",
+    "ipv4LoopbackOnly": true,
+    "contentType": "application/json",
+    "maxBodyBytes": 16384,
+    "bodyDeadlineMs": 4000,
+    "admissionLimit": 2,
+    "headers": {
+      "X-MinimalType-Production-Entry-Key-Id": {
+        "$ref": "#/$defs/KeyId"
+      },
+      "X-MinimalType-Production-Entry-Key": {
+        "$ref": "#/$defs/EntryKey"
+      },
+      "Authorization": {
+        "type": "string",
+        "pattern": "^Bearer [A-Za-z0-9_-]{64}(?![\\s\\S])$"
+      }
+    },
+    "previousKeyMaximumOverlapSeconds": 600,
+    "cacheControl": "no-store"
+  },
+  "routes": {
+    "/internal/v1/prod-entry/stepup/challenge": {
+      "method": "POST",
+      "request": {
+        "$ref": "#/$defs/StepupChallengeRequest"
+      },
+      "success": {
+        "status": 201,
+        "body": {
+          "$ref": "#/$defs/StepupChallengeResponse"
+        }
+      }
+    },
+    "/internal/v1/prod-entry/stepup/credential": {
+      "method": "POST",
+      "request": {
+        "$ref": "#/$defs/StepupCredentialRequest"
+      },
+      "success": {
+        "status": 200,
+        "body": {
+          "$ref": "#/$defs/AuthCredentialResponse"
+        }
+      }
+    },
+    "/internal/v1/prod-entry/stepup/complete": {
+      "method": "POST",
+      "request": {
+        "$ref": "#/$defs/StepupCompleteRequest"
+      },
+      "success": {
+        "status": 201,
+        "body": {
+          "$ref": "#/$defs/StepupProofResponse"
+        }
+      }
+    },
+    "/internal/v1/prod-entry/add/challenge": {
+      "method": "POST",
+      "request": {
+        "$ref": "#/$defs/AddChallengeRequest"
+      },
+      "success": {
+        "status": 201,
+        "body": {
+          "$ref": "#/$defs/AddChallengeResponse"
+        }
+      }
+    },
+    "/internal/v1/prod-entry/add/complete": {
+      "method": "POST",
+      "request": {
+        "$ref": "#/$defs/AddCompleteRequest"
+      },
+      "success": {
+        "status": 204,
+        "body": null
+      }
+    },
+    "/internal/v1/prod-entry/remove": {
+      "method": "POST",
+      "request": {
+        "$ref": "#/$defs/RemoveRequest"
+      },
+      "success": {
+        "status": 200,
+        "body": {
+          "$ref": "#/$defs/RevocationResponse"
+        }
+      }
+    },
+    "/internal/v1/prod-entry/revoke-all": {
+      "method": "POST",
+      "request": {
+        "$ref": "#/$defs/RevokeAllRequest"
+      },
+      "success": {
+        "status": 200,
+        "body": {
+          "$ref": "#/$defs/RevocationResponse"
+        }
+      }
+    },
+    "/internal/v1/prod-entry/credentials": {
+      "method": "GET",
+      "request": null,
+      "success": {
+        "status": 200,
+        "body": {
+          "$ref": "#/$defs/CredentialListResponse"
+        }
+      }
+    }
+  },
+  "errors": {
+    "400": "validation_error",
+    "401": "unauthenticated",
+    "403": "forbidden",
+    "404": "not_found",
+    "405": "validation_error",
+    "413": "text_too_large",
+    "503": "temporarily_unavailable",
+    "body": {
+      "$ref": "#/$defs/ErrorResponse"
+    }
+  },
+  "$defs": {
+    "Canonical32": {
+      "type": "string",
+      "minLength": 43,
+      "maxLength": 43,
+      "pattern": "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048](?![\\s\\S])"
+    },
+    "CanonicalBearerOrGrant": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_-]{64}(?![\\s\\S])"
+    },
+    "CredentialId": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 1364,
+      "pattern": "^(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-][AQgw]|[A-Za-z0-9_-]{2}[AEIMQUYcgkosw048])?(?![\\s\\S])"
+    },
+    "PublicKeyCose": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 5462,
+      "pattern": "^(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-][AQgw]|[A-Za-z0-9_-]{2}[AEIMQUYcgkosw048])?(?![\\s\\S])"
+    },
+    "Algorithm": {
+      "type": "integer",
+      "enum": [
+        -7,
+        -257
+      ]
+    },
+    "Counter": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "VerifiedUV": {
+      "type": "boolean",
+      "const": true
+    },
+    "Bool": {
+      "type": "boolean"
+    },
+    "AccountId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+      "minLength": 36,
+      "maxLength": 36
+    },
+    "Expiry": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z(?![\\s\\S])",
+      "minLength": 24,
+      "maxLength": 24
+    },
+    "KeyId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "pattern": "^[a-z0-9-]+(?![\\s\\S])"
+    },
+    "EntryKey": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64,
+      "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+    },
+    "RegistrationCredential": {
+      "type": "object",
+      "properties": {
+        "userHandle": {
+          "$ref": "#/$defs/Canonical32"
+        },
+        "id": {
+          "$ref": "#/$defs/CredentialId"
+        },
+        "publicKey": {
+          "$ref": "#/$defs/PublicKeyCose"
+        },
+        "algorithm": {
+          "$ref": "#/$defs/Algorithm"
+        },
+        "signCount": {
+          "$ref": "#/$defs/Counter"
+        },
+        "backupEligible": {
+          "$ref": "#/$defs/Bool"
+        },
+        "backupState": {
+          "$ref": "#/$defs/Bool"
+        },
+        "verifiedUV": {
+          "$ref": "#/$defs/VerifiedUV"
+        }
+      },
+      "required": [
+        "userHandle",
+        "id",
+        "publicKey",
+        "algorithm",
+        "signCount",
+        "backupEligible",
+        "backupState",
+        "verifiedUV"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "backupState": {
+            "const": true
+          }
+        },
+        "required": [
+          "backupState"
+        ]
+      },
+      "then": {
+        "properties": {
+          "backupEligible": {
+            "const": true
+          }
+        }
+      }
+    },
+    "AssertionState": {
+      "type": "object",
+      "properties": {
+        "counter": {
+          "$ref": "#/$defs/Counter"
+        },
+        "backupEligible": {
+          "$ref": "#/$defs/Bool"
+        },
+        "backupState": {
+          "$ref": "#/$defs/Bool"
+        }
+      },
+      "required": [
+        "counter",
+        "backupEligible",
+        "backupState"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "backupState": {
+            "const": true
+          }
+        },
+        "required": [
+          "backupState"
+        ]
+      },
+      "then": {
+        "properties": {
+          "backupEligible": {
+            "const": true
+          }
+        }
+      }
+    },
+    "TrustedAssertion": {
+      "type": "object",
+      "properties": {
+        "credentialId": {
+          "$ref": "#/$defs/CredentialId"
+        },
+        "userHandle": {
+          "$ref": "#/$defs/Canonical32"
+        },
+        "previous": {
+          "$ref": "#/$defs/AssertionState"
+        },
+        "next": {
+          "$ref": "#/$defs/AssertionState"
+        },
+        "verifiedUV": {
+          "$ref": "#/$defs/VerifiedUV"
+        }
+      },
+      "required": [
+        "credentialId",
+        "userHandle",
+        "previous",
+        "next",
+        "verifiedUV"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "previous": {
+                "properties": {
+                  "backupEligible": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "next": {
+                "properties": {
+                  "backupEligible": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "next": {
+                "properties": {
+                  "backupEligible": {
+                    "const": false
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AuthCredentialResponse": {
+      "type": "object",
+      "properties": {
+        "publicKey": {
+          "$ref": "#/$defs/PublicKeyCose"
+        },
+        "algorithm": {
+          "$ref": "#/$defs/Algorithm"
+        },
+        "signCount": {
+          "$ref": "#/$defs/Counter"
+        },
+        "backupEligible": {
+          "$ref": "#/$defs/Bool"
+        },
+        "backupState": {
+          "$ref": "#/$defs/Bool"
+        }
+      },
+      "required": [
+        "publicKey",
+        "algorithm",
+        "signCount",
+        "backupEligible",
+        "backupState"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "backupState": {
+            "const": true
+          }
+        },
+        "required": [
+          "backupState"
+        ]
+      },
+      "then": {
+        "properties": {
+          "backupEligible": {
+            "const": true
+          }
+        }
+      }
+    },
+    "ErrorResponse": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "string",
+          "enum": [
+            "forbidden",
+            "validation_error",
+            "unauthenticated",
+            "not_found",
+            "text_too_large",
+            "temporarily_unavailable"
+          ]
+        },
+        "requestId": {
+          "$ref": "#/$defs/AccountId"
+        },
+        "retryable": {
+          "$ref": "#/$defs/Bool"
+        }
+      },
+      "required": [
+        "error",
+        "requestId",
+        "retryable"
+      ],
+      "additionalProperties": false
+    },
+    "StepupChallengeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "binding",
+        "action",
+        "targetCredentialId"
+      ],
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/Canonical32"
+        },
+        "action": {
+          "enum": [
+            "add-credential",
+            "remove-credential",
+            "revoke-all"
+          ]
+        },
+        "targetCredentialId": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CredentialId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "remove-credential"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "targetCredentialId": {
+                "$ref": "#/$defs/CredentialId"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "targetCredentialId": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "StepupCredentialRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "binding",
+        "action",
+        "targetCredentialId",
+        "challenge",
+        "credentialId",
+        "userHandle"
+      ],
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/Canonical32"
+        },
+        "action": {
+          "enum": [
+            "add-credential",
+            "remove-credential",
+            "revoke-all"
+          ]
+        },
+        "targetCredentialId": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CredentialId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "challenge": {
+          "$ref": "#/$defs/Canonical32"
+        },
+        "credentialId": {
+          "$ref": "#/$defs/CredentialId"
+        },
+        "userHandle": {
+          "$ref": "#/$defs/Canonical32"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "remove-credential"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "targetCredentialId": {
+                "$ref": "#/$defs/CredentialId"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "targetCredentialId": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "StepupCompleteRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "binding",
+        "action",
+        "targetCredentialId",
+        "challenge",
+        "assertion"
+      ],
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/Canonical32"
+        },
+        "action": {
+          "enum": [
+            "add-credential",
+            "remove-credential",
+            "revoke-all"
+          ]
+        },
+        "targetCredentialId": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CredentialId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "challenge": {
+          "$ref": "#/$defs/Canonical32"
+        },
+        "assertion": {
+          "$ref": "#/$defs/TrustedAssertion"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "remove-credential"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "targetCredentialId": {
+                "$ref": "#/$defs/CredentialId"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "targetCredentialId": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AddChallengeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "binding",
+        "proof"
+      ],
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/Canonical32"
+        },
+        "proof": {
+          "$ref": "#/$defs/CanonicalBearerOrGrant"
+        }
+      }
+    },
+    "AddCompleteRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "binding",
+        "proof",
+        "challenge",
+        "credential"
+      ],
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/Canonical32"
+        },
+        "proof": {
+          "$ref": "#/$defs/CanonicalBearerOrGrant"
+        },
+        "challenge": {
+          "$ref": "#/$defs/Canonical32"
+        },
+        "credential": {
+          "$ref": "#/$defs/RegistrationCredential"
+        }
+      }
+    },
+    "RemoveRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "binding",
+        "proof",
+        "targetCredentialId"
+      ],
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/Canonical32"
+        },
+        "proof": {
+          "$ref": "#/$defs/CanonicalBearerOrGrant"
+        },
+        "targetCredentialId": {
+          "$ref": "#/$defs/CredentialId"
+        }
+      }
+    },
+    "RevokeAllRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "binding",
+        "proof"
+      ],
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/Canonical32"
+        },
+        "proof": {
+          "$ref": "#/$defs/CanonicalBearerOrGrant"
+        }
+      }
+    },
+    "StepupChallengeResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "challenge"
+      ],
+      "properties": {
+        "challenge": {
+          "$ref": "#/$defs/Canonical32"
+        }
+      }
+    },
+    "StepupProofResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accountId",
+        "proof",
+        "expiresAt"
+      ],
+      "properties": {
+        "accountId": {
+          "$ref": "#/$defs/AccountId"
+        },
+        "proof": {
+          "$ref": "#/$defs/CanonicalBearerOrGrant"
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Expiry"
+        }
+      }
+    },
+    "AddChallengeResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "challenge",
+        "userHandle"
+      ],
+      "properties": {
+        "challenge": {
+          "$ref": "#/$defs/Canonical32"
+        },
+        "userHandle": {
+          "$ref": "#/$defs/Canonical32"
+        }
+      }
+    },
+    "RevocationResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revokedSessions"
+      ],
+      "properties": {
+        "revokedSessions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9223372036854775807
+        }
+      }
+    },
+    "CredentialListResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "credentials"
+      ],
+      "properties": {
+        "credentials": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "credentialId",
+              "createdAt",
+              "current"
+            ],
+            "properties": {
+              "credentialId": {
+                "$ref": "#/$defs/CredentialId"
+              },
+              "createdAt": {
+                "$ref": "#/$defs/Expiry"
+              },
+              "current": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

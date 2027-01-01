@@ -11,7 +11,7 @@ while read -r digest filename; do
     [[ $digest =~ ^[0-9a-f]{64}$ && $filename =~ ^[0-9]{3}_[a-z0-9_.]+\.sql$ &&
        ${filename:0:3} == "$(printf '%03d' "$migration_count")" ]] || exit 1
 done < manifest.sha256
-(( migration_count >= 20 )) || { echo 'Production entry migration absent.' >&2; exit 1; }
+(( migration_count >= 22 )) || { echo 'Production entry migration absent.' >&2; exit 1; }
 export STAGE_APP_PASSWORD STAGE_BEARER_PASSWORD STAGE_ENTRY_PASSWORD
 STAGE_APP_PASSWORD=$(read_secret prod_app.password)
 STAGE_BEARER_PASSWORD=$(read_secret prod_bearer.password)
@@ -121,7 +121,7 @@ SELECT NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='prod_stage_entry') AS cr
 \endif
 \if :create_entry
     CREATE ROLE prod_stage_entry LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'entry_password';
-    GRANT genesis_prod_entry_api TO prod_stage_entry WITH INHERIT TRUE, SET FALSE;
+    GRANT genesis_prod_entry_api,genesis_prod_lifecycle_api TO prod_stage_entry WITH INHERIT TRUE, SET FALSE;
 \endif
 \i /release/bin/verify-roles.sql
 GRANT CONNECT ON DATABASE mt_genesis_production_stage TO prod_stage_app, prod_stage_bearer, prod_stage_entry;

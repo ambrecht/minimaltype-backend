@@ -18,7 +18,7 @@ import qualified Data.Text as T
 import Infrastructure.DB.ConnectionUse
 import Infrastructure.DB.RoleComposition
 import Infrastructure.DB.RolePool (PoolResult (..), PoolWaitPolicy)
-import Infrastructure.HTTP.Archive (archiveApplicationWithConnections)
+import Infrastructure.HTTP.Archive (archiveApplicationWithConnections, originalExitApplication)
 import Infrastructure.HTTP.ProductionArchiveKey
 import Infrastructure.HTTP.Transport
 import Modules.Identity.Context (accountId, authenticateProduction, revokeProductionContext)
@@ -64,11 +64,13 @@ archiveWithAdmission admission key (ArchiveLimits bodyLimit snapshotLimit) beare
         withResponseAdmission admission $
           archiveApplicationWithConnections accepted authenticateProduction bodyLimit snapshotLimit bearerAccess archiveAccess cursorSecret
       logout = withResponseAdmission admission (productionLogout bearerAccess)
+      originalExit = withResponseAdmission admission (originalExitApplication bearerAccess archiveAccess cursorSecret)
       dispatch request respond
         | not (accepted request) = reply request respond (\requestId -> failureResponse requestId status403 "forbidden" False)
         | not (unambiguousFraming request) || not (singleSensitiveHeaders request) = reply request respond invalidRequest
         | rawPathInfo request == "/internal/v1/prod-archive/ready" = readiness monitor request respond
         | rawPathInfo request == "/api/v1/auth/logout" = logout request respond
+        | rawPathInfo request == "/api/v2/export/originals" = originalExit request respond
         | not (archivePath (rawPathInfo request)) = reply request respond (\requestId -> failureResponse requestId status404 "not_found" False)
         -- Account-summary authority derives solely from the bearer, never
         -- an ignored caller-supplied expected-owner selector.

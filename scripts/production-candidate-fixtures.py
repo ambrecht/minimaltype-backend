@@ -71,7 +71,7 @@ INSERT INTO public.prod_stage_marker VALUES('{MARKER}','{nonce}');
 REVOKE ALL ON public.prod_stage_marker FROM PUBLIC;
 CREATE ROLE prod_stage_entry LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '{entry_password}';
 CREATE ROLE prod_stage_bearer LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '{bearer_password}';
-GRANT genesis_prod_entry_api TO prod_stage_entry WITH INHERIT TRUE,SET FALSE;
+GRANT genesis_prod_entry_api,genesis_prod_lifecycle_api TO prod_stage_entry WITH INHERIT TRUE,SET FALSE;
 GRANT genesis_prod_bearer_api TO prod_stage_bearer WITH INHERIT TRUE,SET FALSE;
 CREATE ROLE prod_stage_app LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '{app_password}';
 GRANT genesis_app,genesis_prod_context_api TO prod_stage_app WITH INHERIT TRUE,SET FALSE;
@@ -122,7 +122,7 @@ def descriptor(root, commit, schema_sha, schema_path):
 def report_sql(root):
     report = json.loads(private_read(root, "report.json"))
     require(set(report) == {"kind", "registeredOwners", "committedGrants", "positiveChecks", "negativeChecks", "bearers", "revokedBearers", "originals"})
-    require(report["kind"] in ("production-transport-smoke", "production-candidate-virtual", "production-webauthn-virtual", "webauthn-virtual"))
+    require(report["kind"] in ("production-transport-smoke", "production-lifecycle-smoke", "production-candidate-lifecycle-virtual", "production-candidate-virtual", "production-webauthn-virtual", "webauthn-virtual"))
     for name in ("registeredOwners", "committedGrants", "positiveChecks", "negativeChecks"):
         require(type(report[name]) is int and 0 <= report[name] <= 10000)
     require(report["registeredOwners"] == 2 and 4 <= report["committedGrants"] <= 50)
@@ -152,14 +152,18 @@ def report_sql(root):
     values = ",".join(f"('{owner}'::uuid,decode('{digest}','hex'))" for owner,digest in evidence)
     fixtures = json.loads(private_read(root, "fixtures.json"))
     owner_list = ",".join("'" + owner + "'::uuid" for owner in OWNERS)
+    lifecycle = report["kind"] in ("production-lifecycle-smoke", "production-candidate-lifecycle-virtual")
     expected = report["registeredOwners"]
+    credential_total = 3 if lifecycle else expected
+    stepup_success = 4 if lifecycle else 0
+    add_success = 1 if lifecycle else 0
     count = report["committedGrants"]
     admin = f"""DO $$ BEGIN
 IF (SELECT count(*) FROM genesis.accounts)<>2 OR EXISTS(SELECT 1 FROM genesis.accounts WHERE owner_id NOT IN ({owner_list}))
    OR (SELECT count(*) FROM genesis.prod_user_handles)<>2
-   OR (SELECT count(*) FROM genesis.prod_credentials)<>{expected}
+   OR (SELECT count(*) FROM genesis.prod_credentials)<>{credential_total}
    OR (SELECT count(DISTINCT owner_id) FROM genesis.prod_credentials)<>{expected}
-   OR (SELECT count(DISTINCT credential_id) FROM genesis.prod_credentials)<>{expected}
+   OR (SELECT count(DISTINCT credential_id) FROM genesis.prod_credentials)<>{credential_total}
    OR (SELECT count(*) FROM genesis.prod_onboarding_grants)<>2
    OR (SELECT count(*) FROM genesis.auth_sessions)<>{count}
    OR (SELECT count(*) FROM genesis.prod_session_grants)<>{count}
@@ -174,23 +178,34 @@ IF (SELECT count(*) FROM genesis.accounts)<>2 OR EXISTS(SELECT 1 FROM genesis.ac
             EXCEPT SELECT * FROM (VALUES {values}) expected(owner_id,token_hash))
    OR (SELECT count(*) FROM genesis.prod_ceremonies WHERE purpose='register-onboard' AND used_at IS NOT NULL AND attempt_count=1)<>{expected}
    OR (SELECT count(*) FROM genesis.prod_ceremonies WHERE purpose='authenticate' AND used_at IS NOT NULL AND attempt_count=1)<>{count-expected}
-   OR (SELECT count(*) FROM genesis.prod_ceremonies WHERE used_at IS NOT NULL)<>{count}
+   OR (SELECT count(*) FROM genesis.prod_ceremonies WHERE used_at IS NOT NULL)<>{count+stepup_success+add_success}
 THEN RAISE EXCEPTION 'synthetic verifier committed-state mismatch'; END IF;
 """
     for row in fixtures:
         owner = row["ownerId"]
+        expected_credentials = 2 if lifecycle and owner==OWNERS[0] else 1
         handle_hex = decode(row["userHandle"]).hex()
         digest = hashlib.sha256(row["onboardingGrant"].encode()).hexdigest()
         consumed = "true" if owner in registered else "false"
         admin += f"""IF NOT EXISTS(SELECT 1 FROM genesis.prod_user_handles WHERE owner_id='{owner}' AND user_handle=decode('{handle_hex}','hex'))
   OR NOT EXISTS(SELECT 1 FROM genesis.prod_onboarding_grants WHERE owner_id='{owner}' AND grant_hash=decode('{digest}','hex') AND (consumed_at IS NOT NULL)={consumed})
 THEN RAISE EXCEPTION 'synthetic verifier fixture binding mismatch'; END IF;
-IF (SELECT count(*) FROM genesis.prod_credentials WHERE owner_id='{owner}')<>1
+IF (SELECT count(*) FROM genesis.prod_credentials WHERE owner_id='{owner}')<>{expected_credentials}
    OR (SELECT count(*) FROM genesis.auth_sessions WHERE owner_id='{owner}')<>{owner_counts[owner]}
    OR (SELECT count(*) FROM genesis.prod_session_grants g JOIN genesis.prod_credentials c USING(owner_id,credential_id)
        WHERE g.owner_id='{owner}')<>{owner_counts[owner]}
    OR (SELECT count(*) FROM genesis.prod_ceremonies WHERE owner_id='{owner}' AND purpose='register-onboard' AND used_at IS NOT NULL AND attempt_count=1)<>1
 THEN RAISE EXCEPTION 'synthetic verifier per-owner committed-state mismatch'; END IF;
+"""
+    if lifecycle:
+        require(count==5 and len(revoked)==4 and owner_counts[OWNERS[0]]==3 and owner_counts[OWNERS[1]]==2)
+        admin += f"""IF (SELECT count(*) FROM genesis.prod_credentials WHERE owner_id='{OWNERS[0]}' AND revoked_at IS NOT NULL)<>1
+        OR (SELECT count(*) FROM genesis.prod_credentials WHERE owner_id='{OWNERS[0]}' AND revoked_at IS NULL)<>1
+        OR (SELECT count(*) FROM genesis.prod_credentials WHERE owner_id='{OWNERS[1]}' AND revoked_at IS NULL)<>1
+        OR (SELECT count(*) FROM genesis.prod_stepup_grants)<>4
+        OR (SELECT count(*) FROM genesis.prod_stepup_grants WHERE consumed_at IS NOT NULL)<>3
+        OR (SELECT count(*) FROM genesis.prod_add_intents)<>1
+        THEN RAISE EXCEPTION 'synthetic lifecycle proof, credential and consumption mismatch'; END IF;
 """
     for row in originals:
         owner,session,operation,digest = (row[k] for k in ("ownerId","sessionId","operationId","textSha256"))
@@ -236,12 +251,14 @@ def main():
         fixture_sql(root)
     elif operation == "descriptor" and len(args) == 3:
         descriptor(root, *args)
-    elif operation == "readiness" and not args:
+    elif operation in ("readiness","readiness-unavailable") and not args:
         import http.client
-        for scope, port, path, method, payload, expected in (
+        probes = (
             ("entry",int(text(root,"http-port")),"/internal/v1/prod-entry/auth/challenge","POST","{}",400),
             ("archive",int(text(root,"archive-port")),"/internal/v1/prod-archive/ready","GET",None,200),
-        ):
+        )
+        if operation=="readiness-unavailable": probes=(("archive",int(text(root,"archive-port")),"/internal/v1/prod-archive/ready","GET",None,503),)
+        for scope, port, path, method, payload, expected in probes:
             connection=http.client.HTTPConnection("127.0.0.1",port,timeout=1)
             prefix=f"X-MinimalType-Production-{scope.title()}-Key"
             headers={"Host":f"minimaltype-prod-{scope}.invalid",prefix+"-Id":f"stage-{scope}",prefix:text(root,f"prod_{scope}.key")}
@@ -252,6 +269,34 @@ def main():
                 require(response.status==expected)
                 response.read(4096)
             finally: connection.close()
+    elif operation == "metrics" and len(args)==1:
+        records=[]
+        for line in private_read(root,"server.log",2*1024*1024).splitlines():
+            value=json.loads(line)
+            require(set(value)=={"event","observedAt","readiness","alert","entry","archive","entryAdmission","archiveAdmission","lanes"} and value["event"]=="production_stage_metrics_v1")
+            require(value["readiness"] in ("Ready","NotReadyUnavailable","NotReadyUnknown"))
+            require(value["alert"] in ("none","ready","readiness_unknown","readiness_unavailable"))
+            require(len(value["lanes"])==3 and {lane["lane"] for lane in value["lanes"]}=={"ArchiveLane","BearerLane","EntryLane"})
+            for lane in value["lanes"]:
+                require(set(lane)=={"lane","health","ageMs","workAvailable","workLeased","workQuarantined","probeLeased","probeQuarantined"})
+                require(lane["health"] in ("FreshHealthy","FreshUnhealthy","UnknownHealth"))
+                require(sum(lane[k] for k in ("workAvailable","workLeased","workQuarantined")) <= (2 if lane["lane"]=="ArchiveLane" else 1))
+            for name in ("entry","archive"):
+                counts=value[name]; admission=value[name+"Admission"]
+                require(set(counts)=={"started","completed","active","2xx","4xx","503","other5xx","other","aborted","latencyBinsMs","latencyCounts"})
+                require(counts["started"]==counts["completed"]+counts["active"]+counts["aborted"])
+                require(counts["completed"]==sum(counts[k] for k in ("2xx","4xx","503","other5xx","other")))
+                require(counts["latencyBinsMs"]==[10,50,100,500,1000] and len(counts["latencyCounts"])==6 and sum(counts["latencyCounts"])==counts["completed"]+counts["aborted"])
+                require(set(admission)=={"configured","active","peak","admitted","refused"} and admission["configured"]==2 and admission["peak"]<=2)
+            records.append(value)
+        require(records)
+        if args[0]=="unavailable":
+            require(any(r["alert"]=="readiness_unavailable" and r["readiness"]=="NotReadyUnavailable" for r in records))
+        elif args[0]=="recovered":
+            failure=next((i for i,r in enumerate(records) if r["alert"]=="readiness_unavailable"),None)
+            require(failure is not None and any(r["alert"]=="ready" and r["readiness"]=="Ready" and r["archive"]["503"]>0 for r in records[failure+1:]))
+        else:
+            require(False)
     elif operation == "report-sql" and not args:
         report_sql(root)
     else:

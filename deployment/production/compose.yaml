@@ -93,6 +93,12 @@ services:
     <<: *db-client
     entrypoint: [/bin/bash, /release/bin/migrate.sh]
     secrets: [prod_stage_admin.password, prod_app.password, prod_bearer.password, prod_entry.password]
+  provision:
+    <<: *db-client
+    entrypoint: [/bin/bash, /release/bin/provision-owner.sh]
+    volumes:
+      - ./bin:/release/bin:ro
+      - ${PROD_STAGE_INVITATION_DIR:-./stage-invitations}:/invitations
   backup:
     <<: *db-client
     entrypoint: [/bin/bash, /release/bin/backup.sh]

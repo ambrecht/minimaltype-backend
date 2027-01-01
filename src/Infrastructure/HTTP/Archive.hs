@@ -1,6 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Infrastructure.HTTP.Archive (archiveApplication, archiveApplicationWithBoundary, archiveApplicationWithConnections) where
+module Infrastructure.HTTP.Archive (archiveApplication, archiveApplicationWithBoundary, archiveApplicationWithConnections, originalExitApplication) where
 
 import Core.Error
 import Core.Types
@@ -22,6 +22,8 @@ import Modules.Identity.Account
 import Modules.Identity.Context
 import Modules.Sync.Contract.V1 (snapshotPageValue, syncPageValue)
 import Modules.Sync.Cursor (CursorSecret)
+import Modules.Sync.OriginalExit (defaultOriginalExitLimits, originalExitPageValue)
+import Modules.Sync.OriginalExitPostgreSQL (readOriginalExitPage)
 import Modules.Sync.PostgreSQL (pullChangesPage)
 import Modules.Sync.Snapshot (SnapshotPage, maximumPageBytes)
 import Modules.Sync.SnapshotPostgreSQL (exportSnapshotPageWithLimit, recoverSnapshotPageWithLimit)
@@ -303,3 +305,21 @@ domainErrorResponse requestId domainError =
     UnexpectedStorage -> temporaryFailure requestId
   where
     clientFailure status reason = failureResponse requestId status reason False
+
+-- Only the explicitly selected production archive scope calls this new path.
+-- Historical Alpha/ordinary route dispatch and mutable s1 are unchanged.
+originalExitApplication :: ConnectionUse -> ConnectionUse -> CursorSecret -> Application
+originalExitApplication bearerAccess archiveAccess secret request respond =
+  withRequestId route >>= respond . closeRejectedBody request
+  where
+    route requestId
+      | rawPathInfo request /= "/api/v2/export/originals" = pure (failureResponse requestId status404 "not_found" False)
+      | requestMethod request /= methodGet = pure (methodNotAllowed "GET" requestId)
+      | not (noRequestBody request) || any (not . null . (`headerValues` request)) [hContentType, "Idempotency-Key"] = pure (invalidRequest requestId)
+      | otherwise = withVerifiedExpectedAccount authenticateProduction bearerAccess request requestId $ \context expected ->
+          withArchiveLease archiveAccess requestId $ \connection ->
+            case snapshotQuery request of
+              Nothing -> pure (invalidRequest requestId)
+              Just page -> do
+                result <- readOriginalExitPage defaultOriginalExitLimits connection context expected secret page
+                pure (either (domainErrorResponse requestId) (jsonResponse status200 . originalExitPageValue) result)

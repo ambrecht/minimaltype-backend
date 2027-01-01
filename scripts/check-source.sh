@@ -131,3 +131,21 @@ for constructor in ConnectionUse ArchiveServiceKey ArchiveLimits; do
 done
 grep -Eqi 'not in scope|Illegal term-level use' "$probe/archive.log"
 echo 'PASS: cannot forge archive raw connection/key/limits constructors'
+
+
+cat > "$probe/ForgeOriginalExit.hs" <<'HS'
+module ForgeOriginalExit where
+import Modules.Sync.Cursor
+import Modules.Sync.OriginalExit
+forgePartial = OriginalExitPartial
+forgeClaims = OriginalExitClaims
+forgeLimits = OriginalExitLimits
+HS
+if "$GHC" "${args[@]}" "$probe/ForgeOriginalExit.hs" > "$probe/original-exit.log" 2>&1; then
+  echo 'FAIL: original exit raw position/claims/limits constructors exposed' >&2; exit 1
+fi
+for constructor in OriginalExitPartial OriginalExitClaims OriginalExitLimits; do
+  grep -q "$constructor" "$probe/original-exit.log"
+done
+grep -Eqi 'not in scope|Illegal term-level use' "$probe/original-exit.log"
+echo 'PASS: cannot forge original exit raw position/claims/limits constructors'
