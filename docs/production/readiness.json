@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "91017f7867bb4f340dd06a1901f4de3fbd7381ea",
-  "commitMeaning": "Latest exact coherent private stage runtime91017 all five actual backend CI GREEN including GPG independent encrypted restore; next full account artifact separate native verified",
+  "commit": "59fd6f6c14da20904e8881002e3e3e03fc8482fc",
+  "commitMeaning": "Latest exact coherent private stage runtime with full account archive, all five actual backend CI GREEN after pinned JIT dependency correction; next session management local tested, remote gates pending.",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -649,6 +649,29 @@
       "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53133644108",
       "packageRun": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53133644058",
       "result": "All exact native164535521031, locked GHC9.10.3/PG17.12 target164535520986, adapter164535520621, Alpha package regression164535520749 and actual private stage GPG encrypted-copy restore package164535520427 completed SUCCESS. Actual frontend lifecycle/original-exit/browser optimized whole-web still separate; no global release acceptance."
+    },
+    {
+      "status": "PASS",
+      "scope": "Exact full account export private candidate all five backend CI jobs",
+      "date": "2027-01-01",
+      "commit": "59fd6f6c14da20904e8881002e3e3e03fc8482fc",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53137160753",
+      "packageRun": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53137160758",
+      "result": "Native164546516836, target GHC9.10.3/PG17.12 164546516733, adapter164546516544, Alpha164546516710 and stage package164546516690 SUCCESS. Prior034b native+target failed missing transitive libz3; pinned exact dependency corrected, no runtime or test weakening. Full account archive native and actual HTTP schema/byte evidence verified; private package artifact18400978869."
+    },
+    {
+      "status": "PASS",
+      "scope": "Actual independent Next browser ordinary and lifecycle V1 with original exit against exact91017",
+      "date": "2027-01-01",
+      "commit": "91017f7867bb4f340dd06a1901f4de3fbd7381ea",
+      "result": "Frontend1eabb actual integrated job164551009427 ordinary22+/10− and lifecycle24+/11−, separate real two-owner WebAuthn second passkey, targeted credential removal/remaining key, last-key401, revoke-all200, two owner v2 original downloads, independent backend persisted-state and fault/recovery/cleanup. Whole optimized packaged web stage and physical/host acceptance separate."
+    },
+    {
+      "status": "PASS",
+      "scope": "Local actual private session management HTTP and native regression",
+      "date": "2027-01-01",
+      "commit": "b587cbf8e21161ce35f094e720505cc3d1e916bd",
+      "result": "Final exact actual stage 86+/70−, two owners/six committed sessions, exact V2 wire schema, opaque session ref, one other-session revoke and independent owner/target proof, donor and original/receipt/change preservation. Prior48c626fe actual full native52/0 and28/0, exact scoped ACL, expired/foreign/current/dual denial, existing paced/export/restore. Remote target/package/browser checks separate."
     }
   ],
   "blockers": [
@@ -664,11 +687,11 @@
     "NS-23 actual isolated typed production archive and logout verified; actual protected BFF/host acceptance pending"
   ],
   "nextActions": [
-    "Finish exact 91017 target and actual frontend lifecycle/original-only exit download; optimize actual private BFF stage ingress topology",
-    "Deliver separately tested full account artifact, actual BFF independent NDJSON download and retention/large account policy",
-    "Obtain owner-approved recovery policy, actual physical device, real host/private TLS stage, independent external key/storage/RPO/RTO, final release authorization"
+    "Verify exact new session-management branch full CI and actual browser account/session controls; preserve existing tested pins.",
+    "Complete actual optimized private whole-web stage and full account independent browser NDJSON download; retention and large archive policy open.",
+    "Obtain owner-approved recovery policy, physical devices, actual host/private TLS stage, external key storage/RPO/RTO, reviewed abuse controls and final release authorization."
   ],
   "phase0BaselineComplete": true,
-  "activeWork": "Exact91017 all five backend CI GREEN; next full account artifact native full+exact HTTP/schema parity green, next remote CI and actual BFF download pending; approved optimized private whole-web stage package preparation underway, no host/public activation",
+  "activeWork": "Exact59fd all five backend CI green, actual frontend lifecycle/original-exit native browser green on pinned91017; next session-management local actual runtime and full native regression green, remote CI pending; optimized whole-web package and full account browser export separate.",
   "phase1HostStatus": "BLOCKED"
 }

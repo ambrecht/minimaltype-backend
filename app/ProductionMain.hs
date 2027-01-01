@@ -157,11 +157,11 @@ connectStage (Config _ host port _ _ _ _) role groups password =
 stageProbe :: T.Text -> Connection -> IO Bool
 stageProbe role connection = do
   rows <- query_ connection "SELECT current_database()::text, current_user::text, session_user::text, NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls), current_setting('max_connections')::integer>=12, (SELECT array_agg(marker) FROM public.prod_stage_marker)=ARRAY['MINIMALTYPE_PRODUCTION_STAGE_ONLY']::text[] FROM pg_roles WHERE rolname=current_user" :: IO [(T.Text, T.Text, T.Text, Bool, Bool, Maybe Bool)]
-  privileges <- query_ connection "SELECT has_function_privilege(current_user,'genesis.prod_context_token_valid(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_authenticate_session(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_issue_authentication_challenge(bytea,bytea,integer)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_issue_stepup_challenge(bytea,bytea,bytea,integer,text,bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_list_active_credentials(bytea)','EXECUTE')" :: IO [(Bool, Bool, Bool, Bool, Bool)]
+  privileges <- query_ connection "SELECT has_function_privilege(current_user,'genesis.prod_context_token_valid(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_authenticate_session(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_issue_authentication_challenge(bytea,bytea,integer)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_issue_stepup_challenge(bytea,bytea,bytea,integer,text,bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_list_active_credentials(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_list_active_sessions(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_revoke_other_session(bytea,bytea,bytea,bytea)','EXECUTE')" :: IO [(Bool, Bool, Bool, Bool, Bool, Bool, Bool)]
   let expected = case role of
-        "prod_stage_app" -> [(True, False, False, False, False)]
-        "prod_stage_bearer" -> [(False, True, False, False, False)]
-        "prod_stage_entry" -> [(False, False, True, True, True)]
+        "prod_stage_app" -> [(True, False, False, False, False, False, False)]
+        "prod_stage_bearer" -> [(False, True, False, False, False, False, False)]
+        "prod_stage_entry" -> [(False, False, True, True, True, True, True)]
         _ -> []
   pure (rows == [(database, role, role, True, True, Just True)] && privileges == expected)
 

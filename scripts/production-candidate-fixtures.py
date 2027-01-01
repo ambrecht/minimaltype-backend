@@ -122,7 +122,7 @@ def descriptor(root, commit, schema_sha, schema_path):
 def report_sql(root):
     report = json.loads(private_read(root, "report.json"))
     require(set(report) == {"kind", "registeredOwners", "committedGrants", "positiveChecks", "negativeChecks", "bearers", "revokedBearers", "originals"})
-    require(report["kind"] in ("production-transport-smoke", "production-lifecycle-smoke", "production-candidate-lifecycle-virtual", "production-candidate-virtual", "production-webauthn-virtual", "webauthn-virtual"))
+    require(report["kind"] in ("production-transport-smoke", "production-session-management-smoke", "production-lifecycle-smoke", "production-candidate-lifecycle-virtual", "production-candidate-virtual", "production-webauthn-virtual", "webauthn-virtual"))
     for name in ("registeredOwners", "committedGrants", "positiveChecks", "negativeChecks"):
         require(type(report[name]) is int and 0 <= report[name] <= 10000)
     require(report["registeredOwners"] == 2 and 4 <= report["committedGrants"] <= 50)
@@ -152,10 +152,11 @@ def report_sql(root):
     values = ",".join(f"('{owner}'::uuid,decode('{digest}','hex'))" for owner,digest in evidence)
     fixtures = json.loads(private_read(root, "fixtures.json"))
     owner_list = ",".join("'" + owner + "'::uuid" for owner in OWNERS)
-    lifecycle = report["kind"] in ("production-lifecycle-smoke", "production-candidate-lifecycle-virtual")
+    session_management = report["kind"] == "production-session-management-smoke"
+    lifecycle = session_management or report["kind"] in ("production-lifecycle-smoke", "production-candidate-lifecycle-virtual")
     expected = report["registeredOwners"]
     credential_total = 3 if lifecycle else expected
-    stepup_success = 4 if lifecycle else 0
+    stepup_success = 5 if session_management else 4 if lifecycle else 0
     add_success = 1 if lifecycle else 0
     count = report["committedGrants"]
     admin = f"""DO $$ BEGIN
@@ -198,14 +199,25 @@ IF (SELECT count(*) FROM genesis.prod_credentials WHERE owner_id='{owner}')<>{ex
 THEN RAISE EXCEPTION 'synthetic verifier per-owner committed-state mismatch'; END IF;
 """
     if lifecycle:
-        require(count==5 and len(revoked)==4 and owner_counts[OWNERS[0]]==3 and owner_counts[OWNERS[1]]==2)
+        require(count==(6 if session_management else 5) and len(revoked)==(5 if session_management else 4) and owner_counts[OWNERS[0]]==(4 if session_management else 3) and owner_counts[OWNERS[1]]==2)
         admin += f"""IF (SELECT count(*) FROM genesis.prod_credentials WHERE owner_id='{OWNERS[0]}' AND revoked_at IS NOT NULL)<>1
         OR (SELECT count(*) FROM genesis.prod_credentials WHERE owner_id='{OWNERS[0]}' AND revoked_at IS NULL)<>1
         OR (SELECT count(*) FROM genesis.prod_credentials WHERE owner_id='{OWNERS[1]}' AND revoked_at IS NULL)<>1
-        OR (SELECT count(*) FROM genesis.prod_stepup_grants)<>4
-        OR (SELECT count(*) FROM genesis.prod_stepup_grants WHERE consumed_at IS NOT NULL)<>3
+        OR (SELECT count(*) FROM genesis.prod_stepup_grants)<>{stepup_success}
+        OR (SELECT count(*) FROM genesis.prod_stepup_grants WHERE consumed_at IS NOT NULL)<>{stepup_success-1}
         OR (SELECT count(*) FROM genesis.prod_add_intents)<>1
         THEN RAISE EXCEPTION 'synthetic lifecycle proof, credential and consumption mismatch'; END IF;
+"""
+    if session_management:
+        admin += """IF (SELECT count(*) FROM genesis.prod_session_grants WHERE octet_length(session_ref)=16)<>6
+ OR (SELECT count(DISTINCT session_ref) FROM genesis.prod_session_grants)<>6
+ OR (SELECT count(*) FROM genesis.prod_stepup_intents i
+ JOIN genesis.prod_stepup_grants g ON g.challenge_hash=i.challenge_hash
+ JOIN genesis.prod_session_grants m ON m.owner_id=i.owner_id AND m.session_ref=i.target_session_ref
+ JOIN genesis.auth_sessions a ON a.owner_id=m.owner_id AND a.token_hash=m.token_hash
+ WHERE i.action='revoke-session' AND g.consumed_at IS NOT NULL
+ AND m.token_hash<>i.session_token_hash AND a.revoked_at IS NOT NULL)<>1
+ THEN RAISE EXCEPTION 'synthetic exact target session proof mismatch'; END IF;
 """
     for row in originals:
         owner,session,operation,digest = (row[k] for k in ("ownerId","sessionId","operationId","textSha256"))

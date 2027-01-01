@@ -403,14 +403,14 @@ BEGIN
         THEN RAISE EXCEPTION 'stepup storage owner/PUBLIC ACL unsafe'; END IF;
         FOREACH role_name IN ARRAY roles LOOP
             allowed_select:=CASE WHEN relation_name='prod_stepup_intents' AND role_name IN ('genesis_prod_lookup','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker','genesis_prod_add_issuer')
-                THEN ARRAY['challenge_hash','owner_id','session_token_hash','purpose','action','browser_binding_hash','target_credential_id']
+                THEN ARRAY['challenge_hash','owner_id','session_token_hash','purpose','action','browser_binding_hash','target_credential_id'] || CASE WHEN role_name IN ('genesis_prod_lookup','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker') THEN ARRAY['target_session_ref'] ELSE ARRAY[]::text[] END
                 WHEN relation_name='prod_stepup_grants' AND role_name IN ('genesis_prod_lifecycle_revoker','genesis_prod_add_issuer')
                 THEN ARRAY['grant_hash','challenge_hash','owner_id','session_token_hash','verified_credential_id','issued_at','expires_at','consumed_at']
                 ELSE ARRAY[]::text[] END;
             allowed_update:=CASE WHEN relation_name='prod_stepup_grants' AND role_name IN ('genesis_prod_lifecycle_revoker','genesis_prod_add_issuer')
                 THEN ARRAY['consumed_at'] ELSE ARRAY[]::text[] END;
             allowed_insert:=CASE WHEN relation_name='prod_stepup_intents' AND role_name='genesis_prod_stepup_issuer'
-                THEN ARRAY['challenge_hash','owner_id','session_token_hash','purpose','action','browser_binding_hash','target_credential_id']
+                THEN ARRAY['challenge_hash','owner_id','session_token_hash','purpose','action','browser_binding_hash','target_credential_id','target_session_ref']
                 WHEN relation_name='prod_stepup_grants' AND role_name='genesis_prod_stepup_issuer'
                 THEN ARRAY['grant_hash','challenge_hash','owner_id','session_token_hash','verified_credential_id','issued_at','expires_at']
                 ELSE ARRAY[]::text[] END;

@@ -47,6 +47,10 @@ def main():
     require(entry.scheme == "http" and entry.hostname == "127.0.0.1" and entry.port is not None and not entry.path and not entry.query and not entry.fragment and not entry.username)
     require(len(fixture["fixtures"]) == 2 and len({f["ownerId"] for f in fixture["fixtures"]}) == 2)
 
+    import jsonschema
+    lifecycle_schema=json.loads((pathlib.Path(fixture["contractPath"]).parent/"internal-production-lifecycle-v2.schema.json").read_text())
+    jsonschema.Draft202012Validator.check_schema(lifecycle_schema)
+    lifecycle_validator=jsonschema.Draft202012Validator(lifecycle_schema)
     positives = 0
     negatives = 0
     bearers = []
@@ -73,6 +77,12 @@ def main():
         finally:
             con.close()
         if expected < 400:
+            spec=lifecycle_schema["routes"].get("/internal/v1/prod-entry"+path)
+            if spec is not None:
+                lifecycle_validator.evolve(schema=spec["request"]).validate(payload)
+                require(spec["success"]["status"]==expected)
+                if spec["success"]["body"] is not None:
+                    lifecycle_validator.evolve(schema=spec["success"]["body"]).validate(value)
             positives += 1
         else:
             negatives += 1
@@ -332,7 +342,8 @@ def main():
         new_key=encoded(bytes([0x31,1]))
         def prepare(action,target,credential,token):
             binding=encoded(os.urandom(32))
-            intent={"binding":binding,"action":action,"targetCredentialId":target}
+            target_field="targetSessionId" if action=="revoke-session" else "targetCredentialId"
+            intent={"binding":binding,"action":action,target_field:target}
             issue=request("/stepup/challenge",intent,201,token=token)
             check={**intent,"challenge":issue["challenge"],"credentialId":credential,"userHandle":first["userHandle"]}
             metadata=request("/stepup/credential",check,200,token=token)
@@ -340,7 +351,9 @@ def main():
             prev={"counter":metadata["signCount"],"backupEligible":metadata["backupEligible"],"backupState":metadata["backupState"]}
             assertion={"credentialId":credential,"userHandle":first["userHandle"],"previous":prev,"next":{**prev,"counter":prev["counter"]+1},"verifiedUV":True}
             payload={**intent,"challenge":issue["challenge"],"assertion":assertion}
-            request("/stepup/complete",{**payload,"action":"revoke-all","targetCredentialId":None},401,token=token) if action!="revoke-all" else None
+            if action!="revoke-all":
+                substituted={k:v for k,v in payload.items() if k!=target_field}
+                request("/stepup/complete",{**substituted,"action":"revoke-all","targetCredentialId":None},401,token=token)
             proof=request("/stepup/complete",payload,201,token=token)
             require(proof["accountId"]==owner and len(proof["proof"])==64)
             request("/stepup/complete",payload,401,token=token)
@@ -359,6 +372,64 @@ def main():
                 return {row["credentialId"]:row["current"] for row in value["credentials"]}
             negatives+=1
             require(set(value)=={"error","requestId","retryable"})
+        # A separate actual signed-result login gives the first owner two
+        # active sessions backed by the same credential. Revoke only one.
+        login_binding=encoded(os.urandom(32))
+        login=request("/auth/challenge",{"binding":login_binding},201)
+        metadata=request("/auth/credential",{"challenge":login["challenge"],"binding":login_binding,
+            "credentialId":original_key,"userHandle":first["userHandle"]},200)
+        prev={"counter":metadata["signCount"],"backupEligible":False,"backupState":False}
+        issued=request("/auth/complete",{"binding":login_binding,"challenge":login["challenge"],"assertion":{
+            "credentialId":original_key,"userHandle":first["userHandle"],"previous":prev,
+            "next":{**prev,"counter":prev["counter"]+1},"verifiedUV":True}},201)
+        remember(issued,owner)
+        target_token=issued["accessToken"]
+        def list_sessions(token,expected=200,path="/internal/v1/prod-entry/sessions"):
+            nonlocal positives,negatives
+            headers={"Host":fixture["entryHost"],"X-MinimalType-Production-Entry-Key-Id":fixture["entryKeyId"],"X-MinimalType-Production-Entry-Key":fixture["entryKey"]}
+            if token: headers["Authorization"]="Bearer "+token
+            with contextlib.closing(http.client.HTTPConnection("127.0.0.1",entry.port,timeout=7)) as connection:
+                connection.request("GET",path,headers=headers)
+                response=connection.getresponse(); value=json.loads(response.read())
+                require(response.status==expected and response.getheader("Cache-Control")=="no-store")
+            if expected<400:
+                positives+=1
+                lifecycle_validator.evolve(schema=lifecycle_schema["$defs"]["SessionListResponse"]).validate(value)
+                require(set(value)=={"sessions"} and 1<=len(value["sessions"])<=100)
+                require(sum(row["current"] is True for row in value["sessions"])==1)
+                require(all(set(row)=={"sessionId","credentialId","createdAt","expiresAt","current"} and
+                    re.fullmatch(r"[A-Za-z0-9_-]{21}[AQgw]",row["sessionId"]) and
+                    len(base64.urlsafe_b64decode(row["sessionId"]+"=="))==16 and
+                    row["createdAt"]<row["expiresAt"] for row in value["sessions"]))
+                return {row["sessionId"]:row for row in value["sessions"]}
+            negatives+=1
+            require(set(value)=={"error","requestId","retryable"})
+        own=list_sessions(current); target_own=list_sessions(target_token); foreign=list_sessions(other)
+        require(len(own)==len(target_own)==2 and len(foreign)==1 and set(own)==set(target_own) and not set(own)&set(foreign))
+        reference=next(key for key,row in own.items() if not row["current"])
+        current_ref=next(key for key,row in own.items() if row["current"])
+        foreign_ref=next(iter(foreign))
+        require(target_own[reference]["current"] and not target_own[current_ref]["current"])
+        require(all(row["credentialId"]==original_key for row in own.values()))
+        list_sessions(None,401)
+        list_sessions(current,400,path="/internal/v1/prod-entry/sessions?owner=foreign")
+        for wrong in (current_ref,foreign_ref):
+            request("/stepup/challenge",{"binding":encoded(os.urandom(32)),"action":"revoke-session","targetSessionId":wrong},401,token=current)
+        require(list_sessions(other)==foreign)
+        session_binding,session_proof=prepare("revoke-session",reference,original_key,current)
+        session_revoke={"binding":session_binding,"proof":session_proof,"targetSessionId":reference}
+        request("/revoke-session",{**session_revoke,"targetSessionId":current_ref},401,token=current)
+        request("/revoke-session",{**session_revoke,"targetSessionId":foreign_ref},401,token=current)
+        request("/revoke-session",session_revoke,401,token=other)
+        request("/revoke-all",{"binding":session_binding,"proof":session_proof},401,token=current)
+        require(list_sessions(target_token)==target_own and list_sessions(other)==foreign)
+        require(request("/revoke-session",session_revoke,200,token=current)=={"revokedSessions":1})
+        revoked.append(hashlib.sha256(target_token.encode()).hexdigest())
+        request("/revoke-session",session_revoke,401,token=current)
+        list_sessions(target_token,401)
+        require(list_sessions(current)=={current_ref:own[current_ref]} and list_sessions(other)==foreign)
+        archive_request("GET","/api/v1/account",owner,target_token,selector=False,expected=401)
+        archive_request("GET","/api/v1/sessions/"+originals[0]["sessionId"],owner,current)
         require(list_credentials(current)=={original_key:True})
         require(list_credentials(other)=={encoded(bytes([0x30,2])):True})
         list_credentials(None,401)
@@ -404,7 +475,7 @@ def main():
         list_credentials(survivor,401)
         require(list_credentials(other)=={encoded(bytes([0x30,2])):True})
         archive_request("GET","/api/v1/sessions/"+originals[1]["sessionId"],owners[1],other)
-    kind="production-lifecycle-smoke" if len(bearers)==5 else "production-transport-smoke"
+    kind="production-session-management-smoke" if len(bearers)==6 else "production-lifecycle-smoke" if len(bearers)==5 else "production-transport-smoke"
     report = {"kind":kind,"registeredOwners":2,"committedGrants":len(bearers),"positiveChecks":positives,"negativeChecks":negatives,"bearers":bearers,"revokedBearers":revoked,"originals":originals}
     require(private_read(report_path) == b"")
     fd = os.open(report_path, os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW)

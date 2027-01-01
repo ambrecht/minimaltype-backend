@@ -467,3 +467,68 @@ Add this transitive JIT runtime dependency to the existing lock and verify
 all dynamic dependencies resolve, with libz3 loaded explicitly from the
 extracted toolchain. Do not disable JIT, alter application/export behavior or
 weaken the test. Fresh exact CI required; no release or host change.
+
+## 023 actual private own-session overview and targeted revoke
+
+Additive migration023 creates independent immutable non-auth random16-byte
+session references and exact owner/target FK for recent-UV revoke-session
+intent. Existing V1 routes/contracts preserved; V2 exact schema
+604bc852303f1d914a690c53824648ac96d10349606c8a358220b827813e8dd9.
+New GET sessions and POST revoke-session inside existing trusted entry scope:
+owner from live production bearer only; no raw bearer/hash or guessed device
+metadata. Exact own active session reference/credentialId/created/effective
+expiry/current marker (cap100 failclosed), fresh action/target and current
+session proof, owner-first lock and target row, one-use revoke exactly one
+other production session, current/foreign/dual/expired denied; current logout
+unchanged. No real data, public route, recovery authority or cleanup job.
+
+Actual native candidate6a3ec4f2644d3230462226c37d910f75d4204ac1:
+dual listener role-bound stage SQL and HTTP, 86+/70−, two independent owners,
+six committed bearer grants (five revoked, one live), exact one other-session
+target proof and preserved current/donor account, action/target/owner and
+current target denials, positive donor before/after, independent DB exact
+marker/proof/bearer hashes and original/receipt/change evidence, all existing
+lifecycle and original/full account export routes + readiness outage/recovery,
+strict private cleanup. Native first full run reproduced exact historical ACL
+expected column mismatch (intent target_session_ref newly allowed only on
+existing scoped lookup/stepup/lifecycle definer roles, not add issuer), then
+corrected exact expectation; no permission/test weakening. Exact local
+48c626fe0b164ab6c00a17d37025f7d3e7d87fbf second native full exit0:
+52/0 and28/0, explicit stale proof (live donor unchanged), expired/current/
+foreign/dual/ordinary/Alpha negative scope, raw target helper denied,
+concurrency SQL and native restore/legacy/hosted tests, paced2720/906 exact
+durable writes/no extra rows or role backends, 50,106 frozen +50,107 fresh
+originals via525 pages exact hashes/UTF8/UTF16, full account artifact prep
+5782ms/verify1534ms. Independent security focused review no material blocker.
+Exact V2 structural schema + six old/new canonical request probes PASS.
+Final combined clean source, target stack and actual browser session
+management/whole-web stages remain to verify; no global release acceptance.
+Bounded expired challenge/session cleanup, retention and distributed abuse
+limits design only, documented alongside exact V2 contract. Recovery lost-all
+keys policy still blocked pending owner decision ADR007.
+
+## Previous exact full account corrected candidate and next session gate
+
+Exact 59fd6f6c14da20904e8881002e3e3e03fc8482fc all five real CI jobs SUCCESS:
+native164546516836, target GHC9.10.3/PG17.12 164546516733 and adapter
+164546516544, run53137160753; Alpha package164546516710 run53137160762;
+actual stage package164546516690 run53137160758. Prior034b native and target
+same single SQLSTATE58P01 missing libz3.so.4; corrected exact locked dependency.
+Actual native 52/0 and28/0 incl >50,105 originals, existing full account and
+stage70+/56−. Artifact18400978869, ZIP47,423,893 bytes, SHA256
+85314002f61c13f8da31521b3886e7ba58c927c1667f98f3e513c48938926ca1,
+expires2027-01-08 12:25:57Z. Frontend1eabb actual integrated job164551009427
+against exact91017 ordinary22+/10− and lifecycle24+/11−, second real
+USB virtual authenticator, targeted credential removal, remaining key,
+last-key401 and revoke-all200, two owner exact original-v2 downloads and
+independent backend state verification/fault recovery/cleanup. No physical
+or hosted acceptance, current optimized packaged web stage separate.
+
+Final exact local b587cbf8e21161ce35f094e720505cc3d1e916bd actual private
+session-management combined stage exit0 86+/70− including V2 wire schema,
+two owners/six sessions, independent owner/target proof, revocations and
+retained originals; exact full native separately48c626fe exit0. Publish
+development branch only. Full exact new CI, actual browser own-session UI,
+full account NDJSON browser, reviewed network/identity abuse controls,
+retention/owner recovery/physical/host/offsite approval remain mandatory.
+No global readiness status promoted.

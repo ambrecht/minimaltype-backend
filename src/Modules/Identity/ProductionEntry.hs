@@ -66,6 +66,10 @@ module Modules.Identity.ProductionEntry
     removeCredential,
     revokeAllSessions,
     listActiveCredentials,
+    SessionReference,
+    mkSessionReference,
+    revokeOtherSession,
+    listActiveSessions,
   )
 where
 
@@ -364,7 +368,13 @@ completeTrustedAuthentication connection challenge (BrowserBinding binding) (Tru
 -- must verify actual WebAuthn RP/origin/challenge/UV/signature before finalizing.
 newtype LifecycleToken = LifecycleToken B.ByteString
 
-data LifecycleAction = AddCredential | RemoveCredential EntryCredentialId | RevokeAll
+data LifecycleAction = AddCredential | RemoveCredential EntryCredentialId | RevokeAll | RevokeSession SessionReference
+
+-- Independent random identifier, never an authentication token or digest.
+newtype SessionReference = SessionReference B.ByteString
+
+mkSessionReference :: T.Text -> Maybe SessionReference
+mkSessionReference = fmap SessionReference . canonicalBytes 16 16
 
 newtype StepupChallenge = StepupChallenge B.ByteString
 
@@ -412,6 +422,7 @@ actionFields action = case action of
   AddCredential -> ("add-credential", Nothing)
   RemoveCredential (EntryCredentialId credential) -> ("remove-credential", Just (Binary credential))
   RevokeAll -> ("revoke-all", Nothing)
+  RevokeSession (SessionReference reference) -> ("revoke-session", Just (Binary reference))
 
 boolResult :: [Only Bool] -> IO Bool
 boolResult [Only value] = pure value
@@ -500,3 +511,35 @@ listActiveCredentials connection (LifecycleToken token) = inEntryTransaction con
       | otherwise -> inconsistentStorage
   where
     valid (Binary credential, _, _) = B.length credential >= 1 && B.length credential <= 1023
+
+revokeOtherSession :: Connection -> LifecycleToken -> StepupProof -> BrowserBinding -> SessionReference -> IO (Maybe Int64)
+revokeOtherSession connection (LifecycleToken token) (StepupProof proof) (BrowserBinding binding) (SessionReference reference) =
+  inEntryTransaction connection $
+    query
+      connection
+      "SELECT revoked_sessions FROM genesis.prod_revoke_other_session(?,?,?,?)"
+      (Binary token, Binary proof, Binary binding, Binary reference)
+      >>= revocationResult
+
+listActiveSessions :: Connection -> LifecycleToken -> IO (Maybe [(T.Text, T.Text, UTCTime, UTCTime, Bool)])
+listActiveSessions connection (LifecycleToken token) = inEntryTransaction connection $ do
+  rows <-
+    query
+      connection
+      "SELECT session_ref,credential_id,created_at,expires_at,current_session FROM genesis.prod_list_active_sessions(?)"
+      (Only (Binary token)) ::
+      IO [(Binary B.ByteString, Binary B.ByteString, UTCTime, UTCTime, Bool)]
+  case rows of
+    [] -> pure Nothing
+    _
+      | length rows <= 100 && length (filter (\(_, _, _, _, current) -> current) rows) == 1 && all valid rows ->
+          pure
+            ( Just
+                [ (encodeBytes reference, encodeBytes credential, created, expiry, current)
+                  | (Binary reference, Binary credential, created, expiry, current) <- rows
+                ]
+            )
+      | otherwise -> inconsistentStorage
+  where
+    valid (Binary reference, Binary credential, created, expiry, _) =
+      B.length reference == 16 && B.length credential >= 1 && B.length credential <= 1023 && created < expiry

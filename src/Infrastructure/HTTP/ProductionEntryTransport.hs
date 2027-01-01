@@ -60,13 +60,13 @@ productionEntryApplicationWithAccess lifecycleEnabled ring access = do
   (admission, snapshot) <- newObservedAdmission 2
   let admitted = withResponseAdmission admission (entryApplication ring access)
       lifecycle = withResponseAdmission admission (lifecycleApplication ring access)
-      credentials = withResponseAdmission admission (credentialListApplication ring access)
+      ownLists = withResponseAdmission admission (ownListApplication ring access)
       dispatch request respond = do
         observed <- getCurrentTime
-        let isLifecycle = lifecycleEnabled && (rawPathInfo request == "/internal/v1/prod-entry/credentials" || maybe False (const True) (lifecycleRoute (rawPathInfo request)))
+        let isLifecycle = lifecycleEnabled && (isOwnList request || maybe False (const True) (lifecycleRoute (rawPathInfo request)))
             accepted = if isLifecycle then authorizedLifecycleAt else authorizedEntryAt
         if accepted observed ring request
-          then (if isLifecycle && rawPathInfo request == "/internal/v1/prod-entry/credentials" then credentials else if isLifecycle then lifecycle else admitted) request respond
+          then (if isLifecycle && isOwnList request then ownLists else if isLifecycle then lifecycle else admitted) request respond
           else withRequestId (pure . forbidden) >>= respond . closeRejectedBody request
   pure (dispatch, snapshot)
 
@@ -227,7 +227,7 @@ grantResponse grant =
         "expiresAt" JSON..= formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%S%3QZ" (grantExpiresAt grant)
       ]
 
-data LifecycleRoute = StepupIssue | StepupCredential | StepupComplete | AddIssue | AddComplete | Remove | Revoke
+data LifecycleRoute = StepupIssue | StepupCredential | StepupComplete | AddIssue | AddComplete | Remove | Revoke | RevokeOther
 
 data LifecycleCommand
   = IssueStepup BrowserBinding LifecycleAction
@@ -237,6 +237,7 @@ data LifecycleCommand
   | CompleteAdd BrowserBinding StepupProof AddChallenge TrustedRegistration
   | ApplyRemoval BrowserBinding StepupProof EntryCredentialId
   | ApplyRevokeAll BrowserBinding StepupProof
+  | ApplyRevokeOther BrowserBinding StepupProof SessionReference
 
 lifecycleRoute :: B.ByteString -> Maybe LifecycleRoute
 lifecycleRoute path = case path of
@@ -247,31 +248,36 @@ lifecycleRoute path = case path of
   "/internal/v1/prod-entry/add/complete" -> Just AddComplete
   "/internal/v1/prod-entry/remove" -> Just Remove
   "/internal/v1/prod-entry/revoke-all" -> Just Revoke
+  "/internal/v1/prod-entry/revoke-session" -> Just RevokeOther
   _ -> Nothing
 
-parseLifecycleAction :: Object -> Parser LifecycleAction
-parseLifecycleAction fields = do
+parseLifecycleAction :: [JSON.Key] -> Object -> Parser LifecycleAction
+parseLifecycleAction common fields = do
   action <- fields JSON..: "action" :: Parser T.Text
-  target <- fields JSON..: "targetCredentialId" :: Parser (Maybe T.Text)
-  case (action, target) of
-    ("add-credential", Nothing) -> pure AddCredential
-    ("revoke-all", Nothing) -> pure RevokeAll
-    ("remove-credential", Just credential) -> maybe (fail "invalid target") (pure . RemoveCredential) (mkEntryCredentialId credential)
-    _ -> fail "invalid action target"
+  if action == "revoke-session"
+    then do
+      expectKeys ("targetSessionId" : common) fields
+      RevokeSession <$> validated mkSessionReference fields "targetSessionId"
+    else do
+      expectKeys ("targetCredentialId" : common) fields
+      target <- fields JSON..: "targetCredentialId" :: Parser (Maybe T.Text)
+      case (action, target) of
+        ("add-credential", Nothing) -> pure AddCredential
+        ("revoke-all", Nothing) -> pure RevokeAll
+        ("remove-credential", Just credential) ->
+          maybe (fail "invalid target") (pure . RemoveCredential) (mkEntryCredentialId credential)
+        _ -> fail "invalid action target"
 
 parseLifecycleCommand :: LifecycleRoute -> JSON.Value -> Parser LifecycleCommand
 parseLifecycleCommand selected = JSON.withObject "ProductionLifecycleCommand" $ \fields -> do
   binding <- validated mkBrowserBinding fields "binding"
   case selected of
     StepupIssue -> do
-      expectKeys ["binding", "action", "targetCredentialId"] fields
-      IssueStepup binding <$> parseLifecycleAction fields
+      IssueStepup binding <$> parseLifecycleAction ["binding", "action"] fields
     StepupCredential -> do
-      expectKeys ["binding", "challenge", "action", "targetCredentialId", "credentialId", "userHandle"] fields
-      LookupStepup binding <$> validated mkStepupChallenge fields "challenge" <*> parseLifecycleAction fields <*> validated mkEntryCredentialId fields "credentialId" <*> validated mkUserHandle fields "userHandle"
+      LookupStepup binding <$> validated mkStepupChallenge fields "challenge" <*> parseLifecycleAction ["binding", "challenge", "action", "credentialId", "userHandle"] fields <*> validated mkEntryCredentialId fields "credentialId" <*> validated mkUserHandle fields "userHandle"
     StepupComplete -> do
-      expectKeys ["binding", "challenge", "action", "targetCredentialId", "assertion"] fields
-      CompleteStepup binding <$> validated mkStepupChallenge fields "challenge" <*> parseLifecycleAction fields <*> (fields JSON..: "assertion" >>= parseTrustedAssertion)
+      CompleteStepup binding <$> validated mkStepupChallenge fields "challenge" <*> parseLifecycleAction ["binding", "challenge", "action", "assertion"] fields <*> (fields JSON..: "assertion" >>= parseTrustedAssertion)
     AddIssue -> do
       expectKeys ["binding", "proof"] fields
       IssueAdd binding <$> validated mkStepupProof fields "proof"
@@ -284,6 +290,9 @@ parseLifecycleCommand selected = JSON.withObject "ProductionLifecycleCommand" $ 
     Revoke -> do
       expectKeys ["binding", "proof"] fields
       ApplyRevokeAll binding <$> validated mkStepupProof fields "proof"
+    RevokeOther -> do
+      expectKeys ["binding", "proof", "targetSessionId"] fields
+      ApplyRevokeOther binding <$> validated mkStepupProof fields "proof" <*> validated mkSessionReference fields "targetSessionId"
 
 lifecycleApplication :: EntryKeyRing -> ConnectionUse -> Application
 lifecycleApplication ring access request respond = withRequestId route >>= respond . closeRejectedBody request
@@ -329,6 +338,8 @@ executeLifecycle requestId command token connection = case command of
     maybe denied revokedResponse <$> removeCredential connection token proof binding credential
   ApplyRevokeAll binding proof ->
     maybe denied revokedResponse <$> revokeAllSessions connection token proof binding
+  ApplyRevokeOther binding proof reference ->
+    maybe denied revokedResponse <$> revokeOtherSession connection token proof binding reference
   where
     denied = unauthenticated requestId
     revokedResponse count = jsonResponse status200 (JSON.object ["revokedSessions" JSON..= count])
@@ -344,8 +355,11 @@ stepupResponse grant =
         ]
     )
 
-credentialListApplication :: EntryKeyRing -> ConnectionUse -> Application
-credentialListApplication ring access request respond = withRequestId route >>= respond . closeRejectedBody request
+isOwnList :: Request -> Bool
+isOwnList request = rawPathInfo request `elem` ["/internal/v1/prod-entry/credentials", "/internal/v1/prod-entry/sessions"]
+
+ownListApplication :: EntryKeyRing -> ConnectionUse -> Application
+ownListApplication ring access request respond = withRequestId route >>= respond . closeRejectedBody request
   where
     route requestId
       | requestMethod request /= methodGet = pure (methodNotAllowed "GET" requestId)
@@ -358,8 +372,9 @@ credentialListApplication ring access request respond = withRequestId route >>= 
               if not (authorizedLifecycleAt observed ring request)
                 then pure (forbidden requestId)
                 else do
-                  listed <- listActiveCredentials connection token
-                  pure $ maybe (unauthenticated requestId) listResponse listed
+                  if rawPathInfo request == "/internal/v1/prod-entry/sessions"
+                    then maybe (unauthenticated requestId) sessionsResponse <$> listActiveSessions connection token
+                    else maybe (unauthenticated requestId) listResponse <$> listActiveCredentials connection token
             pure $ case result of
               PoolUsed response -> response
               _ -> temporaryFailure requestId
@@ -374,6 +389,23 @@ credentialListApplication ring access request respond = withRequestId route >>= 
                               "current" JSON..= current
                             ]
                           | (credential, created, current) <- rows
+                        ]
+            ]
+        )
+
+    sessionsResponse rows =
+      jsonResponse
+        status200
+        ( JSON.object
+            [ "sessions"
+                JSON..= [ JSON.object
+                            [ "sessionId" JSON..= reference,
+                              "credentialId" JSON..= credential,
+                              "createdAt" JSON..= formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%S%3QZ" created,
+                              "expiresAt" JSON..= formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%S%3QZ" expiry,
+                              "current" JSON..= current
+                            ]
+                          | (reference, credential, created, expiry, current) <- rows
                         ]
             ]
         )

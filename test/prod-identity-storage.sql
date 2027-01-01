@@ -198,6 +198,15 @@ BEGIN
         RAISE EXCEPTION 'existing production token provenance changed';
     EXCEPTION WHEN check_violation THEN NULL;
     END;
+    IF (SELECT count(DISTINCT session_ref) FROM genesis.prod_session_grants
+        WHERE owner_id IN (owner_a,owner_b) AND octet_length(session_ref)=16)<>2 THEN
+        RAISE EXCEPTION 'production session reference not independently allocated';
+    END IF;
+    BEGIN
+        UPDATE genesis.prod_session_grants SET session_ref=uuid_send(gen_random_uuid()) WHERE token_hash=token_a;
+        RAISE EXCEPTION 'existing production session reference changed';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
     IF EXISTS (SELECT 1 FROM genesis.prod_session_grants WHERE token_hash=ordinary_token) THEN
         RAISE EXCEPTION 'ordinary synthetic session automatically acquired production provenance';
     END IF;
@@ -328,8 +337,8 @@ DECLARE
     allowed_select text[];
     allowed_insert text[];
     allowed_update text[];
-    roles text[] := ARRAY['genesis_prod_storage_owner','genesis_prod_identity_api','genesis_prod_lookup','genesis_prod_issuer','genesis_prod_context_api','genesis_prod_revoker','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker','genesis_prod_add_issuer','genesis_prod_bearer_api','genesis_prod_entry_api'];
-    denied_roles text[] := ARRAY['genesis_app','genesis_auth','genesis_alpha_auth','genesis_identity_maintenance','genesis_prod_identity_api','genesis_prod_context_api','genesis_prod_bearer_api','genesis_prod_entry_api'];
+    roles text[] := ARRAY['genesis_prod_storage_owner','genesis_prod_identity_api','genesis_prod_lookup','genesis_prod_issuer','genesis_prod_context_api','genesis_prod_revoker','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker','genesis_prod_add_issuer','genesis_prod_bearer_api','genesis_prod_entry_api','genesis_prod_session_list_reader'];
+    denied_roles text[] := ARRAY['genesis_app','genesis_auth','genesis_alpha_auth','genesis_identity_maintenance','genesis_prod_identity_api','genesis_prod_context_api','genesis_prod_bearer_api','genesis_prod_entry_api','genesis_prod_lifecycle_api'];
     relations text[] := ARRAY['prod_user_handles','prod_credentials','prod_onboarding_grants','prod_session_grants','prod_ceremonies'];
     procedures text[] := ARRAY['prod_preserve_handle_binding','prod_preserve_credential_binding','prod_preserve_onboarding_grant','prod_preserve_session_provenance','prod_preserve_ceremony_binding'];
 BEGIN
@@ -367,7 +376,7 @@ BEGIN
         FOREACH role_name IN ARRAY ARRAY['genesis_prod_lookup','genesis_prod_revoker','genesis_token_check','genesis_token_revoke'] LOOP
             allowed_select := CASE
                 WHEN relation_name='prod_session_grants' AND role_name='genesis_prod_lookup'
-                    THEN ARRAY['token_hash','owner_id','credential_id']
+                    THEN ARRAY['token_hash','owner_id','credential_id','session_ref']
                 WHEN relation_name='prod_session_grants' AND role_name='genesis_prod_revoker'
                     THEN ARRAY['token_hash','owner_id']
                 WHEN relation_name='prod_session_grants' AND role_name IN ('genesis_token_check','genesis_token_revoke')
@@ -420,7 +429,7 @@ BEGIN
         END LOOP;
         allowed_select := CASE relation_name
             WHEN 'prod_credentials' THEN ARRAY['owner_id','credential_id','revoked_at']
-            WHEN 'prod_session_grants' THEN ARRAY['token_hash','owner_id','credential_id']
+            WHEN 'prod_session_grants' THEN ARRAY['token_hash','owner_id','credential_id','session_ref']
             WHEN 'prod_ceremonies' THEN ARRAY['challenge_hash','purpose','policy_version','issued_at','expires_at','used_at','attempt_count']
             ELSE ARRAY[]::text[] END;
         allowed_update := CASE relation_name WHEN 'prod_credentials' THEN ARRAY['revoked_at'] ELSE ARRAY[]::text[] END;

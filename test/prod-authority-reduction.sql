@@ -77,6 +77,72 @@ FROM genesis.auth_sessions s WHERE token_hash IN (
     sha256(convert_to('lifecycle-token-foreign','UTF8')),sha256(convert_to('lifecycle-token-ordinary','UTF8')),
     sha256(convert_to('lifecycle-token-alpha','UTF8')),sha256(convert_to('lifecycle-token-dual','UTF8')));
 
+-- Isolated session management evidence: exact historical expired proof with
+-- a still-live donor target, expired target, namespace and other-owner denial.
+SAVEPOINT session_management;
+CREATE TEMP TABLE lifecycle_session_target_refs AS
+SELECT CASE token_hash
+    WHEN sha256(convert_to('lifecycle-token-current-a1','UTF8')) THEN 'current'
+    WHEN sha256(convert_to('lifecycle-token-current-a2','UTF8')) THEN 'target'
+    WHEN sha256(convert_to('lifecycle-token-expired-a2','UTF8')) THEN 'expired'
+    WHEN sha256(convert_to('lifecycle-token-foreign','UTF8')) THEN 'foreign'
+    WHEN sha256(convert_to('lifecycle-token-dual','UTF8')) THEN 'dual' END AS label,session_ref
+FROM genesis.prod_session_grants
+WHERE token_hash IN (sha256(convert_to('lifecycle-token-current-a1','UTF8')),
+    sha256(convert_to('lifecycle-token-current-a2','UTF8')),sha256(convert_to('lifecycle-token-expired-a2','UTF8')),
+    sha256(convert_to('lifecycle-token-foreign','UTF8')),sha256(convert_to('lifecycle-token-dual','UTF8')));
+GRANT SELECT ON lifecycle_session_target_refs TO genesis_prod_lifecycle_api;
+INSERT INTO genesis.prod_ceremonies(challenge_hash,browser_binding_hash,purpose,policy_version,owner_id,session_token_hash,
+    stepup_action,issued_at,expires_at,used_at,attempt_count)
+VALUES(sha256(convert_to('session-management-stale-ticket','UTF8')),sha256(convert_to('session-management-binding','UTF8')),
+    'stepup',1,'00000000-0000-4000-8000-000000000e01',sha256(convert_to('lifecycle-token-current-a1','UTF8')),
+    'revoke-session',statement_timestamp()-interval '10 minutes',statement_timestamp()-interval '5 minutes',
+    statement_timestamp()-interval '9 minutes',1);
+INSERT INTO genesis.prod_stepup_intents(challenge_hash,owner_id,session_token_hash,action,browser_binding_hash,target_session_ref)
+SELECT challenge_hash,owner_id,session_token_hash,stepup_action,browser_binding_hash,session_ref
+FROM genesis.prod_ceremonies CROSS JOIN lifecycle_session_target_refs
+WHERE challenge_hash=sha256(convert_to('session-management-stale-ticket','UTF8')) AND label='target';
+INSERT INTO genesis.prod_stepup_grants(grant_hash,challenge_hash,owner_id,session_token_hash,verified_credential_id,issued_at,expires_at)
+SELECT sha256(convert_to('session-management-stale-proof','UTF8')),challenge_hash,owner_id,session_token_hash,decode('ee01','hex'),
+    issued_at+interval '30 seconds',used_at+interval '1 minute'
+FROM genesis.prod_ceremonies WHERE challenge_hash=sha256(convert_to('session-management-stale-ticket','UTF8'));
+SET LOCAL ROLE genesis_prod_lifecycle_api;
+DO $$
+DECLARE
+    bearer bytea:=sha256(convert_to('lifecycle-token-current-a1','UTF8'));
+    proof bytea:=sha256(convert_to('session-management-stale-proof','UTF8'));
+    binding bytea:=sha256(convert_to('session-management-binding','UTF8'));
+    target bytea; item record;
+BEGIN
+    SELECT session_ref INTO STRICT target FROM lifecycle_session_target_refs WHERE label='target';
+    IF (SELECT count(*) FROM genesis.prod_list_active_sessions(bearer))<>2
+       OR (SELECT count(*) FROM genesis.prod_list_active_sessions(bearer) WHERE session_ref=target AND NOT current_session)<>1
+       OR EXISTS(SELECT 1 FROM genesis.prod_revoke_other_session(bearer,proof,binding,target))
+    THEN RAISE EXCEPTION 'stale session proof accepted or live donor missing'; END IF;
+    FOR item IN SELECT * FROM lifecycle_session_target_refs WHERE label IN ('current','expired','foreign','dual') LOOP
+        IF genesis.prod_issue_stepup_challenge(bearer,sha256(convert_to('session-denied-'||item.label,'UTF8')),
+            binding,1,'revoke-session',item.session_ref)
+        THEN RAISE EXCEPTION 'invalid session target accepted'; END IF;
+    END LOOP;
+    IF EXISTS(SELECT 1 FROM genesis.prod_list_active_sessions(sha256(convert_to('lifecycle-token-ordinary','UTF8'))))
+       OR EXISTS(SELECT 1 FROM genesis.prod_list_active_sessions(sha256(convert_to('lifecycle-token-alpha','UTF8'))))
+       OR EXISTS(SELECT 1 FROM genesis.prod_list_active_sessions(sha256(convert_to('lifecycle-token-dual','UTF8'))))
+       OR has_function_privilege(current_user,'genesis.prod_stepup_target_valid(uuid,bytea,text,bytea)','EXECUTE')
+       OR has_column_privilege(current_user,'genesis.prod_session_grants','session_ref','SELECT')
+    THEN RAISE EXCEPTION 'session-management namespace/raw predicate authority'; END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+    IF NOT EXISTS(SELECT 1 FROM genesis.prod_stepup_grants WHERE grant_hash=sha256(convert_to('session-management-stale-proof','UTF8'))
+                  AND consumed_at IS NULL AND expires_at<clock_timestamp())
+       OR NOT EXISTS(SELECT 1 FROM genesis.prod_authenticate_session(sha256(convert_to('lifecycle-token-current-a2','UTF8'))))
+       OR EXISTS(SELECT 1 FROM genesis.prod_ceremonies WHERE challenge_hash IN(
+            SELECT sha256(convert_to('session-denied-'||label,'UTF8')) FROM lifecycle_session_target_refs))
+    THEN RAISE EXCEPTION 'session-management denial mutated target or evidence'; END IF;
+END $$;
+ROLLBACK TO SAVEPOINT session_management;
+\echo PASS stale proof and expired/current/foreign/dual target negative, legitimate donor remains live
+
 -- Structurally exact but expired historical proof, only synthetic admin fixture.
 INSERT INTO genesis.prod_ceremonies(challenge_hash,browser_binding_hash,purpose,policy_version,owner_id,session_token_hash,
     stepup_action,issued_at,expires_at,used_at,attempt_count)

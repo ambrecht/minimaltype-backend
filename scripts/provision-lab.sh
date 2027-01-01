@@ -42,6 +42,8 @@ export LD_LIBRARY_PATH="$T/usr/lib/x86_64-linux-gnu"
 # libLLVM is loaded lazily by PostgreSQL's JIT plugin, so --version
 # alone did not catch a missing transitive dependency on a clean runner.
 jit_dependencies=$(ldd "$T/usr/lib/postgresql/17/lib/llvmjit.so")
-! grep -q 'not found' <<< "$jit_dependencies"
+if grep -q 'not found' <<< "$jit_dependencies"; then
+  echo 'Missing native PostgreSQL LLVM JIT dependency.' >&2; exit 1
+fi
 grep -Fq "libz3.so.4 => $T/usr/lib/x86_64-linux-gnu/libz3.so.4" <<< "$jit_dependencies"
 echo 'Verified native PostgreSQL LLVM JIT transitive dependency closure.'
