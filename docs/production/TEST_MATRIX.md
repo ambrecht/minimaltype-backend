@@ -198,3 +198,20 @@ Base f2ef501fbdadf9339eaf506afce98fdb5ed668bf; final source/test patch SHA256 db
 | Transaction rollback | PASS | Actual injected marker fault after token insertion for onboarding and auth; exact credential/counter/BS/ticket/token state rollback, same fresh ticket succeeds after guarded fault removal. Existing SQL deterministic token collision tests still pass. |
 | Regression | PASS | 20 migration ledger/repeat and previous state, exact role ACL three DB modes, 35 canonical restored tables, typed4/0+52/0+400+9, production-provenance100/200/300+500+500+100, ordinary100/398/900+300, hosted Alpha. |
 | Full production gates | NOT TESTED | No HTTP/internal transport, actual WebAuthn/independent verifier keys, host/recovery/physical acceptance, concurrent capacity. Exact local clean repeat and four remote CI jobs required. |
+
+### ID-01 / TRUST-02 021 exact typed entry adapter PASS (migration020)
+
+Commit eedd55e95742a0ed81f7282ea70b0774d96bd0cc, exact clean local exit0, [CI53094200275](https://github.com/ambrecht/minimaltype-backend/actions/runs/53094200275) native164412403514,target164412403737,adapter164412403878 all success; [package53094200312/164412403562](https://github.com/ambrecht/minimaltype-backend/actions/runs/53094200312/job/164412403562) actual no synthetic context roles/production members and verified independent restore PASS, artifact18383991812 7d. Actual typed4/0, scoped role five exact functions and no raw rights all three DB modes, CSPRNG challenge/6 distinct bearer/commit hash-only independent proof, canonical scope/UV flags/prior CAS/BS, actual credential revoke after live metadata, marker fault rollback/retry both paths, previous production100/200/300+500+500+100,ordinary100/398/900+300,52/0+400+9,20 migration repeat,35 restored tables,hosted Alpha/MVP. No actual WebAuthn, public runtime, scoped transport, recovery or production acceptance.
+
+### TRUST-02 / ID-01 022 local candidate isolated internal entry WAI transport
+
+Base eedd55e95742a0ed81f7282ea70b0774d96bd0cc; final source/test/contract patch SHA256 fe4431aa7f78bbe95cc76042e397b8dd354c5db0f31605bc8ccac061947de946; machine-readable internal DTO SHA256 db4d0b01111f7042eab50cc54b9abe061ab514e2317d01368b63e8b6e7659791.
+
+| Scope | Status (isolated candidate) | Actual evidence |
+| --- | --- | --- |
+| Scoped service key authority and rotation | PASS | Real IPv4 loopback, exact host/key ID/secret, wrong/unknown/other-scope/previous removed/expired denied; both actual pre-expiry body-read witnesses, third malformed probe503, finish after expiry403, reserved binding zero. Two prior observation-fixture FAILs documented, final test-only handle closure and witness pass. |
+| Strict bounded internal DTO and independent machine contract | PASS | All five actual POST paths, exact closed nested objects and duplicates at root/credential/prior/next, canonical size/UV/counter/flags, unknown owner/digest/token fields denied, no browser/forwarded/other scope, valid-body ambiguous/duplicate framing denied and reserved binding zero. Exact hashed schema positive actual request/response and error status reason parity, trailing-newline rejection. |
+| Committed grant and error privacy | PASS | Independent actual narrow role marker guard first, digest-only SQL read exact owner/UTC expiry, separate grant and metadata, marker fault actual sanitized503 and exact no credential/token/grant/ticket consumption, no Set-Cookie/CORS, shared no-store/nosniff/no-referrer and requestId/error/retryability. |
+| Resource bounds | PASS | 16KiB known/chunked body limit actual413, two incomplete real body deadlines503, third admission refused and capacity restored; no claim public SLA/rate/load. |
+| Production end-to-end | NOT TESTED | Isolated internal composition, no runtime route, no actual WebAuthn/independent verifier/real server and key operational rotation/clock, TLS, physical or recovery acceptance. |
+| Exact remote CI | NOT TESTED | Exact clean local repetition and native/target/adapter/package required. |

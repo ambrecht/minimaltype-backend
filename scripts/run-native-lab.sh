@@ -43,7 +43,7 @@ else
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -itest -outputdir /tmp/mt-genesis-build/app -Wall -threaded -package servant-server -package warp -package aeson -L"$T/usr/lib/x86_64-linux-gnu" app/Main.hs -o /tmp/mt-genesis-build/health
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -itest -outputdir /tmp/mt-genesis-build/identity-http -Wall -Werror -threaded "${packages[@]}" -package wai -package warp -package http-types -package network -package process -package servant-server -package tagged -L"$T/usr/lib/x86_64-linux-gnu" test/IdentityHttpLab.hs -o /tmp/mt-genesis-build/identity-http-tests
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -outputdir /tmp/mt-genesis-build/hosted -Wall -Werror -threaded -rtsopts "${packages[@]}" -package wai -package warp -package http-types -package network -package unix -package servant-server -package tagged -L"$T/usr/lib/x86_64-linux-gnu" app/AlphaMain.hs -o /tmp/mt-genesis-build/minimaltype-alpha
-  "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -itest -outputdir /tmp/mt-genesis-build/prod-context -Wall -Werror -threaded "${packages[@]}" -L"$T/usr/lib/x86_64-linux-gnu" test/ProductionContextLab.hs -o /tmp/mt-genesis-build/production-context-tests
+  "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -itest -outputdir /tmp/mt-genesis-build/prod-context -Wall -Werror -threaded "${packages[@]}" -package wai -package warp -package http-types -package network -package process -package case-insensitive -L"$T/usr/lib/x86_64-linux-gnu" test/ProductionContextLab.hs -o /tmp/mt-genesis-build/production-context-tests
   production_context_command=(/tmp/mt-genesis-build/production-context-tests)
   hosted_command=(/tmp/mt-genesis-build/minimaltype-alpha +RTS -N1 -M256m -RTS)
   identity_http_command=(/tmp/mt-genesis-build/identity-http-tests)
@@ -423,7 +423,7 @@ apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql
 "${identity_http_command[@]}"
 # Test-only disposable login memberships: always clean before restore seed.
 "${psql[@]}" -d mt_genesis_lab -f test/prod-context-lab-setup.sql
-if "${psql[@]}" -d mt_genesis_lab -f test/prod-tenant-lab-setup.sql && "${psql[@]}" -d mt_genesis_lab -f test/prod-entry-lab-setup.sql && MT_CONTEXT_LAB_ADMIN="$(id -un)" "${production_context_command[@]}"; then
+if "${psql[@]}" -d mt_genesis_lab -f test/prod-tenant-lab-setup.sql && "${psql[@]}" -d mt_genesis_lab -f test/prod-entry-lab-setup.sql && "${psql[@]}" -d mt_genesis_lab -f test/prod-entry-http-lab-setup.sql && MT_CONTEXT_LAB_ADMIN="$(id -un)" "${production_context_command[@]}"; then
     "${psql[@]}" -d mt_genesis_lab -f test/prod-context-lab-cleanup.sql
 else
     context_status=$?

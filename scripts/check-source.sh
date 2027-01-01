@@ -7,7 +7,7 @@ export LD_LIBRARY_PATH="$T/usr/lib/x86_64-linux-gnu"
 GHC="$T/usr/lib/ghc/bin/ghc"
 args=(-B"$T/usr/lib/ghc/lib" -isrc -itest -fno-code -fforce-recomp -Wall -Wcompat -Wincomplete-patterns -Werror -package aeson -package crypton -package memory -package uuid -package postgresql-simple -package hspec -package async -package QuickCheck)
 "$GHC" "${args[@]}" test/Main.hs
-"$GHC" "${args[@]}" test/ProductionContextLab.hs
+"$GHC" "${args[@]}" -package wai -package warp -package http-types -package network -package process -package case-insensitive test/ProductionContextLab.hs
 "$GHC" "${args[@]}" -package wai -package warp -package http-types -package network -package process -package servant-server -package tagged test/IdentityHttpLab.hs
 "$GHC" "${args[@]}" -package wai -package warp -package http-types -package network -package unix -package servant-server -package tagged dev/MvpMain.hs
 "$GHC" "${args[@]}" -package wai -package warp -package http-types -package network -package unix -package servant-server -package tagged app/AlphaMain.hs

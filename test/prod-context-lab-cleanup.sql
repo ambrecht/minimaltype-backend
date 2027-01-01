@@ -7,6 +7,8 @@ DO $$ BEGIN
        OR (SELECT count(*) FROM public.genesis_migration_lab_marker WHERE marker='GENESIS_SYNTHETIC_MIGRATION_LAB_ONLY')<>1
     THEN RAISE EXCEPTION 'not disposable typed context cleanup'; END IF;
 END $$;
+DROP TRIGGER IF EXISTS lab_prod_entry_http_fail_marker ON genesis.prod_session_grants;
+DROP FUNCTION IF EXISTS public.prod_entry_http_lab_fail_marker();
 DROP TRIGGER IF EXISTS lab_prod_entry_fail_marker ON genesis.prod_session_grants;
 DROP FUNCTION IF EXISTS public.prod_entry_lab_fail_marker();
 SELECT public.lab_reset();

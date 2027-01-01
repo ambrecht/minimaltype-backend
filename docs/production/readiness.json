@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "f2ef501fbdadf9339eaf506afce98fdb5ed668bf",
-  "commitMeaning": "Last exact fully tested 020 isolated production-provenance tenant matrix; 021 typed entry adapter local PASS, exact CI pending",
+  "commit": "eedd55e95742a0ed81f7282ea70b0774d96bd0cc",
+  "commitMeaning": "Last exact fully tested 021 internal entry adapter; 022 isolated internal WAI transport corrected local PASS, exact CI pending",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -360,6 +360,27 @@
       "migrationSha256": "55ff0cc842c9692c5a27915d53c996b2afd29557c4ebeefd7236548dfc703578",
       "environment": "pinned GHC9.6.6/PG17.12 isolated local",
       "result": "First and final strengthened full local exit0. Typed4/0: CSPRNG challenge/6 distinct bearer grants across 3 synthetic owners, exact canonical/domain digests, independently recomputed hash-only marker SQL evidence and genuine separate bearer context/old namespace denial, exact second-grant archive read, role five entrypoints/no raw/lifecycle/bearer/context, explicit RC despite RR default, purpose/binding/handle/UV/BE/prior counter/BS CAS and replay/global credential collision, committed synthetic credential revoke denies still-live ticket, actual marker fault onboarding/auth rollback+retry. 20 migration repeat previous state,35 restored tables,zero temporary production memberships, production100/200/300+500+500+100,ordinary100/398/900+300,52/0+400+9,hosted Alpha/MVP. Trusted-result structure only, no actual WebAuthn/transport/runtime/host/deployment."
+    },
+    {
+      "status": "PASS",
+      "scope": "021 exact isolated typed production entry adapter and migration020 role",
+      "date": "2027-01-01",
+      "commit": "eedd55e95742a0ed81f7282ea70b0774d96bd0cc",
+      "environment": "pinned GHC9.6.6 PG17.12 local + CI native/GHC9.10.3 target/adapter/packaged",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53094200275",
+      "packageRun": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53094200312",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53094200312/artifacts/18383991812",
+      "result": "All four exact CI jobs + exact clean local full exit0. Typed4/0, CSPRNG server challenge/6 distinct committed bearer grants hash-only independent proof, exact scope/UV/BE/prior counter/BS CAS and replay/global collision denial, actual marker fault rollback+retry, exact five-function role in three DB modes and zero temporary prod members,20 migration repeat old state,35 restored tables,production100/200/300+500+500+100,ordinary100/398/900+300,52/0+400+9,hosted Alpha/MVP. Package actual no production members, verified independent restore. No actual WebAuthn/transport/public/runtime/deployment."
+    },
+    {
+      "status": "PASS",
+      "scope": "local candidate 022 isolated internal WAI server-only entry transport with exact hashed machine DTO, exact CI pending",
+      "date": "2027-01-01",
+      "baseCommit": "eedd55e95742a0ed81f7282ea70b0774d96bd0cc",
+      "codePatchSha256": "fe4431aa7f78bbe95cc76042e397b8dd354c5db0f31605bc8ccac061947de946",
+      "contractSha256": "db4d0b01111f7042eab50cc54b9abe061ab514e2317d01368b63e8b6e7659791",
+      "environment": "pinned GHC9.6.6/PG17.12 isolated local real loopback",
+      "result": "Initial and strengthened full local exit0; subsequent two expiry observation-fixture FAILs (unobserved pre-expiry admission, open witness file handle locking independently reproduced) documented and corrected only test; final corrected full exit0 typed6/0. Actual pre-expiry two body-read timestamps, third503, active released, prior admitted body completed after absolute expiry403/no binding mutation; exact closed five routes/header/key/DTO, valid-body duplicate/ambiguous framing zero reserved binding, independent digest owner/expiry, fault sanitized503 and unused ticket, no-store/user/browser/other-scope denial, exact schema actual positive/error/status parity, known/chunked413, actual slow/overload/recovery. 20 migrations repeat,35 restored tables/zero production members, prior typed/production100/200/300+500+500+100,ordinary100/398/900+300,52/0+400+9,hosted Alpha/MVP. No actual WebAuthn/public runtime/hot rotation/production TLS/host/deployment/concurrent capacity."
     }
   ],
   "blockers": [
@@ -375,11 +396,11 @@
     "NS-23 isolated SQL namespace gate exact 014 PASS; isolated exact typed Haskell context/owner-lock 019 PASS; actual production BFF/endpoint dispatch still NOT TESTED and mandatory before enablement"
   ],
   "nextActions": [
-    "021 narrow internal typed entry adapter and disabled exact 5-function role with CSPRNG challenge/bearer/rollback",
-    "scoped server-only transport and actual independently verified WebAuthn pipeline, privacy/device and recovery gates before runtime activation",
+    "023 reusable guarded dynamic loopback verifier harness with private mode0600 descriptor/startup/teardown and exact source/schema pins",
+    "independent actual WebAuthn BFF verifier integration on fresh isolated frontend branch, never deployed; operational/physical/recovery gates",
     "bounded concurrency/capacity and other P0 gates"
   ],
   "phase0BaselineComplete": true,
-  "activeWork": "021 internal typed entry adapter and narrow migration020 role local PASS, exact clean repeat and four CI jobs pending",
+  "activeWork": "022 isolated WAI entry transport local PASS with exact machine DTO SHA; exact clean repeat and four CI jobs pending",
   "phase1HostStatus": "BLOCKED"
 }

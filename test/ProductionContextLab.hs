@@ -17,6 +17,7 @@ import Infrastructure.DB.Transaction
 import Modules.Entitlements.Policy (Capability (ReadOwnArchive))
 import Modules.Identity.Context
 import Modules.Writing.Domain
+import ProductionEntryHttpSpec (productionEntryHttpSpec)
 import ProductionEntrySpec (productionEntrySpec)
 import ProductionLabHarness
 import ProductionTenantSpec (productionTenantSpec)
@@ -152,3 +153,4 @@ main = hspec $ describe "isolated typed namespace and owner transaction capabili
 
   productionTenantSpec
   productionEntrySpec
+  productionEntryHttpSpec

@@ -6,6 +6,7 @@ module ProductionLabHarness
     expectContext,
     expectRight,
     checkMarker,
+    openRole,
     withRole,
     withSyntheticAdmin,
     expectSqlState,
@@ -13,7 +14,7 @@ module ProductionLabHarness
   )
 where
 
-import Control.Exception (bracket, try)
+import Control.Exception (bracket, bracketOnError, try)
 import Control.Monad (unless, void)
 import Core.Types
 import qualified Data.ByteString.Char8 as BC
@@ -56,14 +57,17 @@ checkMarker expectedRole connection = do
   unless (marker == [("mt_genesis_lab", expectedRole, "127.0.0.1", "GENESIS_SYNTHETIC_TYPED_CONTEXT_ONLY")]) $
     fail "not disposable restricted typed-context lab"
 
-withRole :: T.Text -> (Connection -> IO a) -> IO a
-withRole role action = do
+openRole :: T.Text -> IO Connection
+openRole role = do
   unless (role `elem` ["mt_context_prod_bearer", "mt_context_prod_app", "mt_context_alpha_auth", "mt_context_prod_entry", "mt_app", "mt_auth"]) $
     fail "unexpected synthetic role"
-  bracket
+  bracketOnError
     (connectPostgreSQL ("host=127.0.0.1 port=58717 dbname=mt_genesis_lab sslmode=disable connect_timeout=3 user=" <> TE.encodeUtf8 role))
     close
-    $ \connection -> checkMarker role connection >> action connection
+    $ \connection -> checkMarker role connection >> pure connection
+
+withRole :: T.Text -> (Connection -> IO a) -> IO a
+withRole role = bracket (openRole role) close
 
 -- Privileged fixture state transitions only after the actual guarded
 -- disposable database/role marker; never read DATABASE_URL or real credentials.
