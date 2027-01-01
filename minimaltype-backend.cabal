@@ -12,8 +12,8 @@ common warnings
 library
   import: warnings
   hs-source-dirs: src
-  build-depends: wai, http-types, network, servant-server, tagged, case-insensitive, stm, postgresql-libpq
-  exposed-modules: Core.Types, Core.Error, Modules.Writing.Domain, Modules.Writing.ReadModel, Modules.Writing.ReadPostgreSQL, Modules.Writing.StoredSession, Modules.Sync.Domain, Infrastructure.DB.Archive, Infrastructure.HTTP.Json, Infrastructure.HTTP.Identity, Infrastructure.HTTP.Transport, Infrastructure.HTTP.Archive, Infrastructure.HTTP.PrivateAPI, Infrastructure.HTTP.HostedAPI, Infrastructure.HTTP.HostedIdentity, Infrastructure.HTTP.ProductionEntryKey, Infrastructure.HTTP.ProductionEntryTransport, Modules.Identity.Hosted, Modules.Search.PostgreSQL, Modules.Identity.Context, Modules.Identity.ProductionEntry, Modules.Identity.Account, Modules.Identity.Token, Modules.Identity.Login, Modules.Entitlements.Policy, Infrastructure.DB.Transaction, Infrastructure.DB.ConnectionSlot, Infrastructure.DB.RolePool, Modules.Writing.PostgreSQL, Modules.Writing.Contract.V1, Modules.Sync.PostgreSQL, Modules.Sync.Cursor, Modules.Sync.Contract.V1, Modules.Sync.Snapshot, Modules.Sync.SnapshotPostgreSQL
+  build-depends: wai, http-types, network, servant-server, tagged, case-insensitive, stm, postgresql-libpq, async
+  exposed-modules: Core.Types, Core.Error, Modules.Writing.Domain, Modules.Writing.ReadModel, Modules.Writing.ReadPostgreSQL, Modules.Writing.StoredSession, Modules.Sync.Domain, Infrastructure.DB.Archive, Infrastructure.HTTP.Json, Infrastructure.HTTP.Identity, Infrastructure.HTTP.Transport, Infrastructure.HTTP.Archive, Infrastructure.HTTP.PrivateAPI, Infrastructure.HTTP.HostedAPI, Infrastructure.HTTP.HostedIdentity, Infrastructure.HTTP.ProductionEntryKey, Infrastructure.HTTP.ProductionEntryTransport, Modules.Identity.Hosted, Modules.Search.PostgreSQL, Modules.Identity.Context, Modules.Identity.ProductionEntry, Modules.Identity.Account, Modules.Identity.Token, Modules.Identity.Login, Modules.Entitlements.Policy, Infrastructure.DB.Transaction, Infrastructure.DB.ConnectionSlot, Infrastructure.DB.RolePool, Infrastructure.DB.RoleComposition, Modules.Writing.PostgreSQL, Modules.Writing.Contract.V1, Modules.Sync.PostgreSQL, Modules.Sync.Cursor, Modules.Sync.Contract.V1, Modules.Sync.Snapshot, Modules.Sync.SnapshotPostgreSQL
 
 executable minimaltype-backend
   import: warnings
@@ -36,7 +36,7 @@ test-suite production-context-tests
   type: exitcode-stdio-1.0
   hs-source-dirs: test
   main-is: ProductionContextLab.hs
-  other-modules: ProductionLabHarness, ProductionTenantSpec, ProductionEntrySpec, ProductionEntryHttpSpec, RolePoolSpec
+  other-modules: ProductionLabHarness, ProductionTenantSpec, ProductionEntrySpec, ProductionEntryHttpSpec, RolePoolSpec, RoleReadinessSpec
   build-depends: minimaltype-backend, hspec, async, network, wai, warp, process, directory
   ghc-options: -threaded
 

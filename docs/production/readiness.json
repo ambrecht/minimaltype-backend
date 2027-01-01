@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "309dd2a13f657fc3889606131cccfab7ecb8afef",
-  "commitMeaning": "Last exact fully tested 023 guarded verifier harness; 024 isolated role-pool primitive candidate under test",
+  "commit": "bfaa4b5f8608febde5c3289eefcc76b7163a0e31",
+  "commitMeaning": "Last exact fully tested 024 isolated RolePool primitive; 025 composition/supervised freshness candidate under test",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -424,6 +424,26 @@
       "codePatchSha256": "16229cc5f23ad6de08324c8e824cf2f02419487274f169f00fe2cb19e5d3d48c",
       "environment": "pinned local GHC9.6.6/PG17.12 actual restricted synthetic roles",
       "result": "Hardened full local exit0, five actual pool cases (11 typed/0); exact observed local work2+separate reserved probe1 PIDs during saturation, immediate Busy no action, independent bearer permissions/probe unknown vs actual unhealthy. Exact role/DB/idle/GUC/policy, typed owner rollback/reuse and dirty connection rejection, clean DISCARD ALL reset, actual statement/lock limits, cached backend termination and probe recovery, no replay, actual callback and connector cancellation/permit restore, closed scope no recache. Full prior regression 52/0+400/9 schema/100 ordinary and 100 production owners,20 repeat/35 restored/hosted Alpha/MVP. Exact remote test gates pending. No actual concurrency benchmark, production readiness, runtime/host or schema change."
+    },
+    {
+      "status": "PASS",
+      "scope": "024 exact isolated RolePool primitive",
+      "date": "2027-01-01",
+      "commit": "bfaa4b5f8608febde5c3289eefcc76b7163a0e31",
+      "environment": "pinned local GHC9.6.6/PG17.12 + exact CI native/target GHC9.10.3/adapter/package",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53105751473",
+      "packageRun": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53105751454",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53105751454/artifacts/18387999262",
+      "result": "Exact full clean local exit0 and 4 CI success. Five actual pool cases,11 typed/0; exact role local handles and independent reserve, dirty context/role/policy/txn, statement/lock deadlines, backend failure/reconnect and callback/setup cancellation, no replay/late recache. Previous complete regression and exact safe verifier harness retained, zero production members/35 canonical tables/independent package restore. Disabled primitive only, not throughput, actual runtime/host/production readiness."
+    },
+    {
+      "status": "PASS",
+      "scope": "025 local candidate fixed-role budget and supervised monotonic readiness (disabled, no runtime/SLO/host capacity acceptance)",
+      "date": "2027-01-01",
+      "baseCommit": "bfaa4b5f8608febde5c3289eefcc76b7163a0e31",
+      "codePatchSha256": "3124c2a2113f2972207c9a156f8020594d8ba97c5781ea3a1203b3b1691104fd",
+      "environment": "pinned local GHC9.6.6/PG17.12 guarded synthetic roles",
+      "result": "Hardened full local exit0 (5 new actual cases16 typed/0), strict opaque constructor negative compile PASS. Valid distinct3 role budget, exact UTF8 IDs/no NUL, overflow-safe reserve/work/probe cap before connection. Four held work+three reserved actual PIDs, saturated Busy with no callback, guarded exact reserved kill + temporary synthetic NOLOGIN and actual subsequent connection failure, restored login/new probe PID with work unaffected. Single scoped monotonic supervisor, actual fresh completed failure vs missing/stale unknown, blocked observations age≥TTL, 100 snapshots no fanout, cancel/join/stopped/restart and linked exception closes roles. Prior full regression 52/0+400/schema9/ordinary and production100/20repeat/35 restored/hosted/MVP. Exact remote test gates pending; no physical host/SLO/throughput/runtime/deploy change."
     }
   ],
   "blockers": [
@@ -439,11 +459,11 @@
     "NS-23 isolated SQL namespace gate exact 014 PASS; isolated exact typed Haskell context/owner-lock 019 PASS; actual production BFF/endpoint dispatch still NOT TESTED and mandatory before enablement"
   ],
   "nextActions": [
-    "024 exact isolated bounded role-pool primitive tests and full native/target/adapter/package gates; no runtime integration yet",
-    "independent frontend actual WebAuthn virtual verification uses exact detached 023 harness, scoped server keys/cookies/CSRF; actual hosted/device/recovery acceptance separately",
-    "runtime composition, bounded probe freshness and representative measured isolated concurrency/backpressure/loss/recovery; no live host change"
+    "025 exact fixed-role budget and actual supervised monotonic freshness/fault tests; full native/target/adapter/package gates",
+    "independent frontend exact 023 verifier harness and real virtual WebAuthn proof (physical/host/recovery separately)",
+    "isolated HTTP role composition and representative measured concurrency/backpressure/loss/recovery; no live host change"
   ],
   "phase0BaselineComplete": true,
-  "activeWork": "024 disabled role pool and separate readiness reservation, hardened complete local candidate PASS (5 new cases; 11 typed/0), exact clean repeat and four CI pending",
+  "activeWork": "025 disabled role composition and supervised monotonic readiness, hardened full isolated local PASS (5 new cases16 typed/0), exact clean repeat and four CI pending",
   "phase1HostStatus": "BLOCKED"
 }

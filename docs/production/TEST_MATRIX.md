@@ -249,3 +249,21 @@ Base 3e095c9faab079a9aa306df47d6575e2bcb55884, final source/test/CI patch SHA256
 | Connector pre-return failure/cancel + restricted role-switch + privilege flags | PASS | Hardened complete candidate exit0, real connector PID before cancellation, no action and permit recovered, direct actual role-switch denials 42501, exact role attributes on every lease. Five added actual cases, 11/0 total typed. No close-failure injection/remote network partition proof; code quarantine reviewed. |
 | Exact clean remote CI/regression | PARTIAL | Hardened full local candidate exit0 (52/0+400+typed11/0+schema9, prior 100 distinct production tenants,20 migrations,35 restored tables, hosted/MVP); exact full repeat and four CI still required. |
 | Throughput, runtime readiness and production | NOT TESTED | No runtime hook or changed Alpha; no measured workload/SLA/concurrent-user/host acceptance. |
+
+### 024 exact final CI (isolated)
+
+| Evidence | Status | Scope |
+|---|---|---|
+| Exact clean local + native and target Stack | PASS | bfaa4b5 full actual role-pool5 cases, typed11/0, prior complete regression and exact 023 harness; run53105751473 jobs164448426670 / 164448426872 / 164448426823. |
+| Exact packaged candidate | PASS | 53105751454/164448426832, isolated runtime no synthetic/production role membership and original-verified independent restore; not deployed. |
+| Runtime readiness/throughput/production | NOT TESTED | RolePool remains disabled library primitive. |
+
+### 025 disabled composition and freshness supervisor (candidate)
+
+| Evidence | Status | Scope |
+|---|---|---|
+| Total role budget, distinct expected roles and single supervisor | PASS | Hardened actual invalid/duplicate role, UTF8 byte/NUL, reserve/overflow checks before opens; one supervisor claim, strict compile-negative constructors unavailable. |
+| Fresh independent role probes during work saturation and actual failure/recovery | PASS | Hardened actual four held work PIDs + three separate reserved role probes; immediate Busy no callback. Marked exact idle reserved PID terminated + synthetic login NOLOGIN, zero prior connector failures, observed actual new failed connection then LOGIN restored and fresh reserved PID with unaffected work PIDs. ACL probe scope only. |
+| Monotonic stale unknown, read-only snapshot fanout and supervisor scope | PASS | Actual completed observation only, blocked first unknown, age≥700ms stale unknown, 100 snapshots no callback/PID growth, deliberate negative probe fresh failure dominates missing then expires; cancel/join/restart, linked worker failure closes roles. Test policy only, not SLO. |
+| Exact clean remote regression and CI | PARTIAL | Hardened full local exit0, five new actual cases16 typed/0;52/0+400/schema9/prior ordinary and production100,20 repeat/35 restored/hosted/MVP. Exact remote full repeat/four CI required. |
+| Runtime/host/throughput | NOT TESTED | No runtime hook or production thresholds. |

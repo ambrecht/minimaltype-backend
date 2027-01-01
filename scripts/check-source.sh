@@ -91,3 +91,23 @@ if "$GHC" "${args[@]}" "$probe/ShowEntryGrant.hs" > "$probe/show-entry.log" 2>&1
 fi
 grep -qi 'No instance for.*Show' "$probe/show-entry.log"
 echo 'PASS: production entry raw constructors and grant Show are unavailable'
+
+cat > "$probe/ForgePool.hs" <<'HS'
+module ForgePool where
+import Infrastructure.DB.RolePool
+import Infrastructure.DB.RoleComposition
+forgeCapacity = PoolCapacity
+forgePool = RolePool
+forgeRole = RolePlan
+forgeComposition = PoolComposition
+forgePolicy = ReadinessPolicy
+forgeMonitor = ReadinessMonitor
+HS
+if "$GHC" "${args[@]}" "$probe/ForgePool.hs" > "$probe/pool.log" 2>&1; then
+  echo 'FAIL: role pool/budget/monitor policy constructors exposed' >&2; exit 1
+fi
+for constructor in PoolCapacity RolePool RolePlan PoolComposition ReadinessPolicy ReadinessMonitor; do
+  grep -q "$constructor" "$probe/pool.log"
+done
+grep -Eqi 'not in scope|Illegal term-level use' "$probe/pool.log"
+echo 'PASS: cannot forge role pool, budget/composition or readiness policy/monitor constructors'
