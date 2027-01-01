@@ -7,6 +7,7 @@ module Infrastructure.HTTP.ProductionArchiveTransport
     mkArchiveLimits,
     productionArchiveApplication,
     productionArchiveApplicationObserved,
+    productionArchiveApplicationObservedWithPrivateLive,
     productionArchiveApplicationComparison,
   )
 where
@@ -18,7 +19,7 @@ import qualified Data.Text as T
 import Infrastructure.DB.ConnectionUse
 import Infrastructure.DB.RoleComposition
 import Infrastructure.DB.RolePool (PoolResult (..), PoolWaitPolicy)
-import Infrastructure.HTTP.Archive (accountExportApplication, archiveApplicationWithConnections, originalExitApplication, productionSearchApplication)
+import Infrastructure.HTTP.Archive (accountExportApplication, archiveApplicationWithConnections, originalExitApplication, privateLiveApplication, productionSearchApplication)
 import Infrastructure.HTTP.ProductionArchiveKey
 import Infrastructure.HTTP.Transport
 import Modules.Identity.Context (accountId, authenticateProduction, revokeProductionContext)
@@ -39,15 +40,19 @@ productionArchiveApplication :: ArchiveServiceKey -> ArchiveLimits -> RolePools 
 productionArchiveApplication key limits pools monitor cursorSecret = do
   admission <- newAdmission 2
   exportAdmission <- newAdmission 1
-  pure (archiveWithAdmission admission exportAdmission key limits (laneConnectionUse pools BearerLane) (laneConnectionUse pools ArchiveLane) monitor cursorSecret)
+  pure (archiveWithAdmission False admission exportAdmission key limits (laneConnectionUse pools BearerLane) (laneConnectionUse pools ArchiveLane) monitor cursorSecret)
 
 -- Same fixed composition/permit boundary, aggregate-only in-process observer
 -- for the isolated workload harness. No metrics endpoint or runtime config.
 productionArchiveApplicationObserved :: ArchiveServiceKey -> ArchiveLimits -> RolePools -> ReadinessMonitor -> CursorSecret -> IO (Application, IO AdmissionStats)
-productionArchiveApplicationObserved key limits pools monitor cursorSecret = do
+productionArchiveApplicationObserved = productionArchiveApplicationObservedWithPrivateLive False
+
+-- Deliberate private-test runtime selection only, not public BFF.
+productionArchiveApplicationObservedWithPrivateLive :: Bool -> ArchiveServiceKey -> ArchiveLimits -> RolePools -> ReadinessMonitor -> CursorSecret -> IO (Application, IO AdmissionStats)
+productionArchiveApplicationObservedWithPrivateLive enabled key limits pools monitor cursorSecret = do
   (admission, snapshot) <- newObservedAdmission 2
   exportAdmission <- newAdmission 1
-  pure (archiveWithAdmission admission exportAdmission key limits (laneConnectionUse pools BearerLane) (laneConnectionUse pools ArchiveLane) monitor cursorSecret, snapshot)
+  pure (archiveWithAdmission enabled admission exportAdmission key limits (laneConnectionUse pools BearerLane) (laneConnectionUse pools ArchiveLane) monitor cursorSecret, snapshot)
 
 -- Explicit isolated A/B comparison. Both variants retain admission2 and
 -- the same RolePools; only BearerLane may wait. No public metrics endpoint,
@@ -58,16 +63,17 @@ productionArchiveApplicationComparison policy key limits pools monitor cursorSec
   exportAdmission <- newAdmission 1
   (bearer, bearerSnapshot) <- observeConnectionUse $ maybe (laneConnectionUse pools BearerLane) (waitingBearerConnectionUse pools) policy
   (archive, archiveSnapshot) <- observeConnectionUse (laneConnectionUse pools ArchiveLane)
-  pure (archiveWithAdmission admission exportAdmission key limits bearer archive monitor cursorSecret, admissionSnapshot, bearerSnapshot, archiveSnapshot)
+  pure (archiveWithAdmission False admission exportAdmission key limits bearer archive monitor cursorSecret, admissionSnapshot, bearerSnapshot, archiveSnapshot)
 
-archiveWithAdmission :: Admission -> Admission -> ArchiveServiceKey -> ArchiveLimits -> ConnectionUse -> ConnectionUse -> ReadinessMonitor -> CursorSecret -> Application
-archiveWithAdmission admission exportAdmission key (ArchiveLimits bodyLimit snapshotLimit) bearerAccess archiveAccess monitor cursorSecret =
+archiveWithAdmission :: Bool -> Admission -> Admission -> ArchiveServiceKey -> ArchiveLimits -> ConnectionUse -> ConnectionUse -> ReadinessMonitor -> CursorSecret -> Application
+archiveWithAdmission liveEnabled admission exportAdmission key (ArchiveLimits bodyLimit snapshotLimit) bearerAccess archiveAccess monitor cursorSecret =
   let accepted = authorizedArchive key
       archive =
         withResponseAdmission admission $
           archiveApplicationWithConnections accepted authenticateProduction bodyLimit snapshotLimit bearerAccess archiveAccess cursorSecret
       logout = withResponseAdmission admission (productionLogout bearerAccess)
       originalExit = withResponseAdmission admission (originalExitApplication bearerAccess archiveAccess cursorSecret)
+      live = withResponseAdmission admission (privateLiveApplication bearerAccess archiveAccess)
       search = withResponseAdmission admission (productionSearchApplication bearerAccess archiveAccess)
       completeExport = withResponseAdmission admission (withResponseAdmission exportAdmission (accountExportApplication bearerAccess archiveAccess))
       dispatch request respond
@@ -78,6 +84,7 @@ archiveWithAdmission admission exportAdmission key (ArchiveLimits bodyLimit snap
         | rawPathInfo request == "/api/v2/export/originals" = originalExit request respond
         | rawPathInfo request == "/api/v2/export/account" = completeExport request respond
         | rawPathInfo request `elem` ["/api/v2/search", "/api/v2/search/rebuild"] = search request respond
+        | liveEnabled && rawPathInfo request `elem` ["/api/v2/live/private-test/start", "/api/v2/live/private-test/append", "/api/v2/live/private-test/stop"] = live request respond
         | not (archivePath (rawPathInfo request)) = reply request respond (\requestId -> failureResponse requestId status404 "not_found" False)
         -- Account-summary authority derives solely from the bearer, never
         -- an ignored caller-supplied expected-owner selector.

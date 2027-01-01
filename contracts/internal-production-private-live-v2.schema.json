@@ -1,0 +1,28 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "title":"Nonpublic private-test publication mutations",
+  "description":"Default disabled stage test only. No reader, SSE, visibility beyond private-test, or automatic archive replay.",
+  "routes":{
+    "/api/v2/live/private-test/start":{"method":"POST","request":{"$ref":"#/$defs/Start"}},
+    "/api/v2/live/private-test/append":{"method":"POST","request":{"$ref":"#/$defs/Append"}},
+    "/api/v2/live/private-test/stop":{"method":"POST","request":{"$ref":"#/$defs/Stop"}}
+  },
+  "$defs":{
+    "Id":{"type":"string","maxLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "Start":{"type":"object","additionalProperties":false,"required":["operationId","broadcastId","visibility","confirmed"],"properties":{
+      "operationId":{"$ref":"#/$defs/Id"},"broadcastId":{"$ref":"#/$defs/Id"},"visibility":{"const":"private-test"},"confirmed":{"const":true}
+    }},
+    "Append":{"type":"object","additionalProperties":false,"required":["operationId","broadcastId","eventId","text","confirmed"],"properties":{
+      "operationId":{"$ref":"#/$defs/Id"},"broadcastId":{"$ref":"#/$defs/Id"},"eventId":{"$ref":"#/$defs/Id"},"text":{"type":"string","minLength":1,"maxLength":5000,"description":"Exact Unicode; runtime <=20000 UTF-8 bytes."},"confirmed":{"const":true}
+    }},
+    "Stop":{"type":"object","additionalProperties":false,"required":["operationId","broadcastId"],"properties":{
+      "operationId":{"$ref":"#/$defs/Id"},"broadcastId":{"$ref":"#/$defs/Id"}
+    }},
+    "Receipt":{"type":"object","additionalProperties":false,"required":["broadcastId","eventId","sequence","state","visibility","textSha256"],"properties":{
+      "broadcastId":{"$ref":"#/$defs/Id"},"eventId":{"anyOf":[{"$ref":"#/$defs/Id"},{"type":"null"}]},
+      "sequence":{"type":"string","pattern":"^(0|[1-9][0-9]{0,2}|1000)$","maxLength":4},
+      "state":{"enum":["active","ended"]},"visibility":{"const":"private-test"},
+      "textSha256":{"anyOf":[{"type":"string","pattern":"^[0-9a-f]{64}$","maxLength":64},{"type":"null"}]}
+    }}
+  }
+}

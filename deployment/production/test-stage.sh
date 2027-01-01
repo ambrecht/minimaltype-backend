@@ -57,6 +57,12 @@ status=$(curl --noproxy '*' -s --max-time 5 -o /dev/null -w '%{http_code}' -H 'H
 key=$(cat /run/secrets/prod_entry.key)
 status=$({ printf 'header = "Host: minimaltype-prod-entry.invalid"\n'; printf 'header = "X-MinimalType-Production-Entry-Key-Id: %s"\n' "$MT_PROD_STAGE_ENTRY_KEY_ID"; printf 'header = "X-MinimalType-Production-Entry-Key: %s"\n' "$key"; } | curl --config - --noproxy '*' -s --max-time 5 -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data '{}' http://127.0.0.1:8790/internal/v1/prod-entry/auth/challenge)
 [[ $status == 400 ]] || exit 1
+# Exact authenticated archive service boundary but no LIVE test flag in
+# package. It must not expose even a private mutation route by default.
+archive_key=$(cat /run/secrets/prod_archive.key)
+status=$({ printf 'header = "Host: minimaltype-prod-archive.invalid"\n'; printf 'header = "X-MinimalType-Production-Archive-Key-Id: %s"\n' "$MT_PROD_STAGE_ARCHIVE_KEY_ID"; printf 'header = "X-MinimalType-Production-Archive-Key: %s"\n' "$archive_key"; } | curl --config - --noproxy '*' -s --max-time 5 -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data '{}' http://127.0.0.1:8791/api/v2/live/private-test/start)
+[[ $status == 404 ]] || exit 1
+echo 'PASS private LIVE test mutation route unavailable by default'
 BASH
 # Runtime restart must recover independent readiness, no data changed.
 "${compose[@]}" restart backend

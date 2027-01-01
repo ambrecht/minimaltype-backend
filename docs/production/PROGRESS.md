@@ -737,3 +737,50 @@ six fixture IDs 220f214c,3b11df40,8652fa3a,d0822777,ec7ca8a0,ffa6d7eb,
 Skipped unverified failed-cluster b2c7b2bd. Latest search fixtures,
 markers, logs, remote evidence and all actual user/archive data retained.
 Fresh exact remote CI required, no public activation.
+
+### Private-test LIVE foundation (not actual live publication)
+
+Additive migration028, strict default-off private stage mutation namespace
+with explicit owner consent, confirmed independent segment, stop, exact
+operation idempotency, hard bounded owner/broadcast storage, entitlement
+and owner/current bearer. No reader/SSE/public visibility or archive replay.
+See [contract and remaining public policy](../../contracts/docs/internal-production-private-live-v2.md).
+Initial exact7644fa9 actual stage exit0 582 positive/538 negative,
+2 independent owners/6 sessions and exact 3 private broadcasts/2 explicit
+segment bytes/8 receipts, peer independently no material blocker. Final
+exact0dfdb6869c9f85606224345f4216ce152178c9f5 actual full stage exit0
+619 positive/627 negative, 11 retained broadcasts (A10+B1), 2 confirmed
+segment bytes/24 exact receipts, 11th owner-A start denied. Explicit
+consent and confirmed bytes, same operation/event/broadcast IDs valid
+independently per owner, foreign/unknown/revoked/duplicate/mismatch and
+post-stop/expiry denial; synthetic actual two-second broadcast expiry,
+five-second paid expiry and stop remains allowed after paid expiry.
+Exact original/receipt/change/state and prior worker/rebuild/restart,
+closure/rate/preverify/account export retained. Separate actual default-off
+stage29 positive/21 negative demonstrates even valid scoped key+bearer
+cannot access private mutation route (404); actual Docker default-off
+guard included, remote package pending. Native stage package adapter
+28 migration repeat/pending/drift, four SCRAM restricted logins and
+independent restored exact original/role checks PASS. Initial full local
+regression after52/0 and identity/concurrency tests interrupted by cloud
+transport reset (no full PASS). Exact same clean commit persisted;
+pinned signed lab re-provisioned and full format/source/native/restore/
+schema/MVP rerun exit0: paced2720/898 durable exact independent originals,
+100 foreign/200 donors, frozen50,106/fresh50,107 exact original exit and
+full account artifact prep6647ms/verify1487ms, Alpha ordinary preserved.
+No production public LIVE, reader, SSE, visibility or policy.
+
+Prior exact f45868448ee1fcd0942f6923408b6e43b44d80ea five CI green:
+native164585347344, target164585347391, adapter164585347132
+(run53149534840), Alpha164585347544 (53149534877),
+stage164585346980 (53149534769), artifact18406875463, 47,508,002
+bytes SHA256 219016c33ec102de4b060895bc3f02b1929904983654041328fabe9ad40b3608.
+Verified prior optimized whole-web exact backend06b987/frontend141c package
+artifact18405400361, actual browser/NGINX/Next/Haskell/PG, real virtual
+auth/full account download/target session/rate proof; separate frontend
+full correction verified 903 unit,48 cross-engine,209 release,89 A/B.
+See exact frontend handover d27ca4888c9165293bd51655bd41e037bda730c0.
+Latest closure/search/LIVE backend slices not a new whole-web acceptance.
+Remaining real host, protected physical devices, recovery/retention policy,
+offsite key custody/RPO/RTO, commercial billing, true LIVE, and authorized
+24h soak/launch remain gated. No production or real data change.

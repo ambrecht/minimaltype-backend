@@ -216,8 +216,12 @@ for migration in "${migration_names[@]}"; do
 done
 echo 'PASS exact fresh migration manifest applied'
 search_fixture=()
-for arg in "${driver[@]}"; do if [[ "$arg" == --search ]]; then search_fixture=(--search); fi; done
-python3 scripts/production-candidate-fixtures.py fixture-sql "$state" "${search_fixture[@]}"
+live_fixture=()
+for arg in "${driver[@]}"; do
+  if [[ "$arg" == --search ]]; then search_fixture=(--search); fi
+  if [[ "$arg" == --live ]]; then live_fixture=(--live); fi
+done
+python3 scripts/production-candidate-fixtures.py fixture-sql "$state" "${search_fixture[@]}" "${live_fixture[@]}"
 verify_datadir || fail
 lab_psql "$DB" -f "$state/fixture.sql" >>"$state/migrate.log" 2>&1
 fixture_ready=true
@@ -233,6 +237,7 @@ printf '%s\n' "$archive_port" > "$state/archive-port"
 export MT_PROD_STAGE_ENABLE=1 MT_PROD_STAGE_SECRET_DIR="$state" MT_PROD_STAGE_DB_HOST=127.0.0.1 MT_PROD_STAGE_METRICS_INTERVAL_MS=1000
 export MT_PROD_STAGE_DB_PORT="$db_port" MT_PROD_STAGE_ENTRY_PORT="$entry_port" MT_PROD_STAGE_ARCHIVE_PORT="$archive_port"
 export MT_PROD_STAGE_ENTRY_KEY_ID=stage-entry MT_PROD_STAGE_ARCHIVE_KEY_ID=stage-archive
+if [[ ${#live_fixture[@]} == 1 ]]; then export MT_PROD_STAGE_LIVE_TEST_ENABLE=1; fi
 # Both actual listeners must prove their scoped keys/host. Port collisions fail
 # closed; the trusted child is never given an unverified endpoint.
 "${server_command[@]}" >"$state/server.log" 2>&1 &

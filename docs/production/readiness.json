@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "8948c69366ff439973a3cc7bc10f96d573137751",
-  "commitMeaning": "Latest exact backend private stage, request-only closure; all five actual backend CI GREEN. Private derived search candidate local-tested, exact remote CI pending; prior coherent frontend 06b987 package actual browser accepted, newer closure/search UI not accepted.",
+  "commit": "f45868448ee1fcd0942f6923408b6e43b44d80ea",
+  "commitMeaning": "Latest exact backend private stage derived search, all five actual CI GREEN; default-off private-test LIVE foundation locally tested and remote CI pending. Actual coherent optimized frontend/backend06b987 package verified; no real LIVE/public/host acceptance.",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -732,6 +732,24 @@
       "commit": "71144094685e8d64fa4b743c52d3976de1549641",
       "environment": "Cloud disposable PostgreSQL17.12 SCRAM and actual integrated native Haskell stage",
       "result": "560 positive/575 negative; two independent owners, six sessions, first projection retry and seeded fifth-failure/rebuild, exact derived chunks/NUL and retained originals, actual restricted SCRAM role/owner isolation and denied original write, runtime stop zero worker connections/restart durable job. Native stage migrations27/four logins/repeat/drift/restore and full format/source/native/schema/MVP exit0, paced2720/890 durable exact independent originals, >50k full account export."
+    },
+    {
+      "status": "PASS",
+      "scope": "exact private derived search backend package, not public search or full hosted capacity",
+      "date": "2027-01-01",
+      "commit": "f45868448ee1fcd0942f6923408b6e43b44d80ea",
+      "environment": "Actual native and locked GHC9.10.3 PostgreSQL17.12 lab + Docker stage + Alpha + adapter",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53149534840",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53149534769/artifacts/18406875463",
+      "result": "All five CI jobs SUCCESS, Docker artifact 47,508,002 bytes SHA256 219016c33ec102de4b060895bc3f02b1929904983654041328fabe9ad40b3608; exact worker SCRAM/rebuild/restart and retained originals. No deployment."
+    },
+    {
+      "status": "PASS",
+      "scope": "local default-off private-test LIVE foundation, not real live stream/publication",
+      "date": "2027-01-01",
+      "commit": "0dfdb6869c9f85606224345f4216ce152178c9f5",
+      "environment": "Cloud disposable PostgreSQL17.12 SCRAM and actual integrated native Haskell stage",
+      "result": "619 positive/627 negative; 2 owners/6 sessions, independently exact 11 private test broadcasts (10+1), 2 confirmed segment bytes, 24 durable receipts, consent/owner/revoke/duplicate/mismatch/real expiry and paid expiry stop; A 11th start denied; default-off actual 29+/21− valid key+bearer route404. Native package 28 migrations/four SCRAM roles/restore and exact full rerun after cloud reset exit0, paced2720/898 exact durable originals and full >50k export retained."
     }
   ],
   "blockers": [

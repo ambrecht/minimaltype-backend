@@ -345,7 +345,7 @@ def main():
             require(set(footer)=={"type","schemaVersion","accountId","epoch","highWater","recordCount","precedingBytes","counts","sha256"} and footer["type"]=="completion" and all(footer[k]==header[k] for k in ("accountId","epoch","highWater","schemaVersion")))
             require(int(footer["recordCount"])==len(rows)-1 and int(footer["precedingBytes"])==len(b"".join(lines[:-1])) and hashlib.sha256(b"".join(lines[:-1])).hexdigest()==footer["sha256"])
             counts=collections.Counter(row["type"] for row in rows[:-1])
-            require(dict(counts)==footer["counts"] and counts["header"]==1 and counts["account"]==1 and counts["entitlement"]==1)
+            require(dict(counts)==footer["counts"] and counts["header"]==1 and counts["account"]==1 and counts["entitlement"]==(2 if "--live" in sys.argv[1:] else 1))
             actual={}
             for row in rows[1:-1]:
                 category=row["type"]
@@ -361,7 +361,7 @@ def main():
                 elif category=="account":
                     require(set(row)=={"type","accountId","state","createdAt","epoch","highWater"} and row["accountId"]==owner and row["epoch"]==header["epoch"])
                 elif category=="entitlement":
-                    require(set(row)=={"type","entitlement","validUntil"} and row["entitlement"]=="cloud_sync")
+                    require(set(row)=={"type","entitlement","validUntil"} and row["entitlement"] in (("cloud_sync","live_publish") if "--live" in sys.argv[1:] else ("cloud_sync",)))
                 elif category=="sessionState":
                     require(set(row)=={"type","sessionId","revision","trashedAt","title","tags","status","metadataVersion","extensions"} and (owner,row["sessionId"]) in expected_texts)
                 elif category=="receipt":
@@ -392,6 +392,89 @@ def main():
             time.sleep(.02)
         require(not (set(pathlib.Path("/tmp").glob("mt-account-export.*"))-before))
         positives+=1
+    private_path="/api/v2/live/private-test"
+    live_a,live_b=tokens[owners[0]][1],tokens[owners[1]][1]
+    first="00000000-0000-4000-8000-000000009001"
+    second="00000000-0000-4000-8000-000000009002"
+    event="00000000-0000-4000-8000-000000009101"
+    def live_op(number): return f"00000000-0000-4000-8000-{number:012d}"
+    start={"operationId":live_op(9201),"broadcastId":first,"visibility":"private-test","confirmed":True}
+    if "--live" not in sys.argv[1:]:
+        archive_request("POST",private_path+"/start",owners[0],live_a,start,404)
+    else:
+        live_schema=json.loads((pathlib.Path(fixture["contractPath"]).parent/"internal-production-private-live-v2.schema.json").read_text())
+        jsonschema.Draft202012Validator.check_schema(live_schema)
+        live_validator=jsonschema.Draft202012Validator(live_schema)
+        def live_request(path,who,token,payload,expected=201):
+            value=archive_request("POST",private_path+path,who,token,payload,expected)
+            if expected<400:
+                live_validator.evolve(schema=live_schema["routes"][private_path+path]["request"]).validate(payload)
+                live_validator.evolve(schema=live_schema["$defs"]["Receipt"]).validate(value)
+                require(set(value)=={"broadcastId","eventId","sequence","state","visibility","textSha256"} and value["visibility"]=="private-test")
+            return value
+        a,b=owners
+        live_request("/start",a,live_a,{**start,"confirmed":False},400)
+        live_request("/start",a,live_a,{**start,"visibility":"public"},400)
+        live_request("/start",a,live_b,start,403)
+        live_request("/start",a,tokens[a][0],start,401)
+        first_receipt=live_request("/start",a,live_a,start)
+        require(first_receipt["sequence"]=="0" and first_receipt["state"]=="active")
+        require(live_request("/start",a,live_a,start,200)==first_receipt)
+        live_request("/start",a,live_a,{**start,"operationId":live_op(9299),"broadcastId":second},409)
+        text_a="Confirmed private test A — é 文字 😀\r\n\x00"
+        text_b="Confirmed private test B — é 文字 😀\r\n\x00"
+        append={"operationId":live_op(9202),"broadcastId":first,"eventId":event,"text":text_a,"confirmed":True}
+        live_request("/append",a,live_b,append,403)
+        live_request("/append",b,live_b,append,409) # owner B has no broadcast yet
+        live_request("/append",a,live_a,{**append,"confirmed":False},400)
+        live_request("/append",a,live_a,{**append,"text":"x"*5001},400)
+        first_event=live_request("/append",a,live_a,append)
+        require(first_event["sequence"]=="1" and first_event["eventId"]==event and first_event["textSha256"]==hashlib.sha256(text_a.encode()).hexdigest())
+        require(live_request("/append",a,live_a,append,200)==first_event)
+        live_request("/append",a,live_a,{**append,"text":"different"},409)
+        live_request("/append",a,live_a,{**append,"operationId":live_op(9298)},409)
+        # Same broadcast/event/op IDs legitimately separate by owner.
+        second_receipt=live_request("/start",b,live_b,start)
+        require(second_receipt==first_receipt)
+        second_event=live_request("/append",b,live_b,{**append,"text":text_b})
+        require(second_event["sequence"]=="1" and second_event["textSha256"]==hashlib.sha256(text_b.encode()).hexdigest())
+        stop={"operationId":live_op(9203),"broadcastId":first}
+        stop_a=live_request("/stop",a,live_a,stop)
+        require(stop_a["state"]=="ended" and stop_a["sequence"]=="1")
+        require(live_request("/stop",a,live_a,stop,200)==stop_a)
+        live_request("/append",a,live_a,append,409)
+        live_request("/append",a,live_a,{**append,"operationId":live_op(9297),"eventId":live_op(9296)},409)
+        live_request("/start",a,live_a,start,409)
+        # A separate synthetic two-second broadcast deadline; no public
+        # timers or changes to the production 15-minute cap.
+        expire_start={**start,"operationId":live_op(9204),"broadcastId":second}
+        require(live_request("/start",a,live_a,expire_start)["state"]=="active")
+        time.sleep(2.2)
+        live_request("/append",a,live_a,{**append,"operationId":live_op(9205),"broadcastId":second},409)
+        require(live_request("/stop",a,live_a,{"operationId":live_op(9206),"broadcastId":second})["sequence"]=="0")
+        # Actual retained broadcast cap, with explicit fresh consent and
+        # stop for each empty synthetic stream. No automated purge/cap bypass.
+        for n in range(8):
+            extra=live_op(9300+n)
+            start_empty={"operationId":live_op(9400+2*n),"broadcastId":extra,"visibility":"private-test","confirmed":True}
+            require(live_request("/start",a,live_a,start_empty)["sequence"]=="0")
+            require(live_request("/stop",a,live_a,{"operationId":live_op(9401+2*n),"broadcastId":extra})["sequence"]=="0")
+        live_request("/start",a,live_a,{**start,"operationId":live_op(9499),"broadcastId":live_op(9399)},409)
+        # B's separately seeded five-second entitlement expires after
+        # actual start. Check real account, then deny publish but allow stop.
+        for _ in range(60):
+            account=archive_request("GET","/api/v1/account",b,live_b,selector=False)
+            if "live_publish" not in account["entitlements"]: break
+            time.sleep(.1)
+        else: raise RuntimeError("actual paid fixture did not expire")
+        live_request("/append",b,live_b,{**append,"text":text_b},403)
+        live_request("/start",b,live_b,{**start,"operationId":live_op(9295),"broadcastId":second},403)
+        stop_b=live_request("/stop",b,live_b,stop)
+        require(stop_b["state"]=="ended" and stop_b["sequence"]=="1")
+        archive_request("GET",private_path+"/stream",a,live_a,expected=404)
+        for who,token,row in ((a,live_a,originals[0]),(b,live_b,originals[1])):
+            stored=archive_request("GET","/api/v1/sessions/"+row["sessionId"],who,token)
+            require(stored["text"].encode()==expected_texts[(who,row["sessionId"])])
     # Actual candidate lifecycle route composition, based on previously
     # tested SQL transitions. The driver asserts trusted-result metadata;
     # independent browser cryptographic verification is a separate gate.
@@ -674,7 +757,7 @@ def main():
         require(request("/verify-budget",{"binding":encoded(os.urandom(32)),"credentialId":encoded(os.urandom(32))},429)["error"]=="rate_limited")
         rejected_lookup(encoded(os.urandom(32)),encoded(os.urandom(32)),429)
         archive_request("GET","/api/v1/sessions/"+originals[1]["sessionId"],owners[1],live)
-    kind="production-search-closure-preverify-smoke" if "--search" in sys.argv[1:] else "production-closure-preverify-smoke" if "--closure" in sys.argv[1:] and "--preverify" in sys.argv[1:] else "production-closure-smoke" if "--closure" in sys.argv[1:] else "production-preverify-smoke" if "--preverify" in sys.argv[1:] else "production-rate-smoke" if "--rate" in sys.argv[1:] else "production-session-management-smoke" if len(bearers)==6 else "production-lifecycle-smoke" if len(bearers)==5 else "production-transport-smoke"
+    kind="production-live-search-closure-preverify-smoke" if "--live" in sys.argv[1:] else "production-search-closure-preverify-smoke" if "--search" in sys.argv[1:] else "production-closure-preverify-smoke" if "--closure" in sys.argv[1:] and "--preverify" in sys.argv[1:] else "production-closure-smoke" if "--closure" in sys.argv[1:] else "production-preverify-smoke" if "--preverify" in sys.argv[1:] else "production-rate-smoke" if "--rate" in sys.argv[1:] else "production-session-management-smoke" if len(bearers)==6 else "production-lifecycle-smoke" if len(bearers)==5 else "production-transport-smoke"
     report = {"kind":kind,"registeredOwners":2,"committedGrants":len(bearers),"positiveChecks":positives,"negativeChecks":negatives,"bearers":bearers,"revokedBearers":revoked,"originals":originals}
     require(private_read(report_path) == b"")
     fd = os.open(report_path, os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW)

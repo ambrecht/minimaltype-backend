@@ -169,3 +169,13 @@ Current release branch remains NOT_READY. Actual whole-web package
 against exact06b987 did verify full account downloads, session management,
 pre-verification failed-signature charging and direct-peer ingress rate
 control; closure/search are newer separate backend slices.
+
+Private-test LIVE foundation separately verified actual local runtime,
+explicit confirmed segment/consent/stop, owner-bound receipt, expiry and
+cap; default off and no reader/SSE/public visibility. Real publication
+consent, session binding, safe reader/moderation, export and retention
+policy remain blocked. Current exact search backend f458 all five CI and
+artifact18406875463; latest LIVE local full regression verified, remote
+CI pending. User decisions (actual host/private TLS/physical devices,
+lost-all-keys recovery and retention) remain prerequisites to pilot and
+public launch, regardless of synthetic gates. No production activation.

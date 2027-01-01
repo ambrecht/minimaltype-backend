@@ -1,6 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Infrastructure.HTTP.Archive (archiveApplication, archiveApplicationWithBoundary, archiveApplicationWithConnections, originalExitApplication, accountExportApplication, productionSearchApplication) where
+module Infrastructure.HTTP.Archive (archiveApplication, archiveApplicationWithBoundary, archiveApplicationWithConnections, originalExitApplication, accountExportApplication, productionSearchApplication, privateLiveApplication) where
 
 import Control.Exception (finally, mask, try)
 import Core.Error
@@ -23,6 +23,7 @@ import Infrastructure.HTTP.Transport
 import Modules.Entitlements.Policy (ActiveEntitlement (..))
 import Modules.Identity.Account
 import Modules.Identity.Context
+import Modules.Live.PostgreSQL
 import Modules.Search.PostgreSQL (SearchCandidates (..), queueOwnRebuild, searchOwnCandidates)
 import Modules.Sync.AccountExportPostgreSQL (createAccountExport)
 import Modules.Sync.Contract.V1 (snapshotPageValue, syncPageValue)
@@ -33,6 +34,7 @@ import Modules.Sync.PostgreSQL (pullChangesPage)
 import Modules.Sync.Snapshot (SnapshotPage, maximumPageBytes)
 import Modules.Sync.SnapshotPostgreSQL (exportSnapshotPageWithLimit, recoverSnapshotPageWithLimit)
 import Modules.Writing.Contract.V1
+import Modules.Writing.Domain (mkOriginal)
 import Modules.Writing.PostgreSQL
 import Modules.Writing.ReadPostgreSQL
 import Network.HTTP.Types
@@ -400,3 +402,65 @@ productionSearchApplication authAccess archiveAccess request respond =
           "pending" JSON..= pending,
           "failed" JSON..= failed
         ]
+
+-- Only enabled by the explicit standalone private-stage test flag. No
+-- reader/SSE/public visibility, client-selected owner, or archive replay.
+privateLiveApplication :: ConnectionUse -> ConnectionUse -> Application
+privateLiveApplication authAccess archiveAccess request respond =
+  withRequestId route >>= respond . closeRejectedBody request
+  where
+    route requestId
+      | requestMethod request /= methodPost = pure (methodNotAllowed "POST" requestId)
+      | not (B.null (rawQueryString request)) || headerValues hContentType request /= ["application/json"] = pure (invalidRequest requestId)
+      | otherwise = withVerifiedExpectedAccount authenticateProduction authAccess request requestId $ \context expected -> do
+          body <- readBoundedBody (32 * 1024) request
+          case (body, canonicalOperationHeader request) of
+            (Left failure, _) -> pure (bodyFailureResponse requestId failure)
+            (Right bytes, Just operationHeader) ->
+              case decodeStructuredJson bytes >>= either (const (Left InvalidJson)) Right . parseEither (parseCommand operationHeader) of
+                Left _ -> pure (invalidRequest requestId)
+                Right (operation, command) -> withArchiveLease archiveAccess requestId $ \connection -> do
+                  result <- runPrivateLive connection context expected operation command
+                  pure (either (domainErrorResponse requestId) receiptResponse result)
+            _ -> pure (invalidRequest requestId)
+    parseCommand operationHeader = JSON.withObject "PrivateLive" $ \fields -> do
+      rawOperation <- fields JSON..: "operationId"
+      operation <- maybe (fail "invalid operation") pure (mkOperationId rawOperation)
+      if UUID.toText (operationUUID operation) == rawOperation && rawOperation == operationHeader then pure () else fail "operation mismatch"
+      broadcast <- fields JSON..: "broadcastId" >>= canonicalId
+      command <- case rawPathInfo request of
+        "/api/v2/live/private-test/start" -> do
+          exactKeys fields ["operationId", "broadcastId", "visibility", "confirmed"]
+          visibility <- fields JSON..: "visibility"
+          confirmed <- fields JSON..: "confirmed"
+          if visibility == ("private-test" :: T.Text) && confirmed then pure (StartPrivate broadcast) else fail "explicit private consent required"
+        "/api/v2/live/private-test/append" -> do
+          exactKeys fields ["operationId", "broadcastId", "eventId", "text", "confirmed"]
+          confirmed <- fields JSON..: "confirmed"
+          if confirmed then pure () else fail "explicit segment confirmation required"
+          event <- fields JSON..: "eventId" >>= canonicalId
+          text <- fields JSON..: "text"
+          if T.length text <= 5000 && B.length (TE.encodeUtf8 text) <= 20000 then pure () else fail "segment limit"
+          segment <- either (const (fail "invalid segment")) pure (mkOriginal text)
+          pure (AppendPrivate broadcast event segment)
+        "/api/v2/live/private-test/stop" -> do
+          exactKeys fields ["operationId", "broadcastId"]
+          pure (StopPrivate broadcast)
+        _ -> fail "unknown route"
+      pure (operation, command)
+    exactKeys fields keys
+      | KM.size fields == length keys && all (`KM.member` fields) keys = pure ()
+      | otherwise = fail "unexpected fields"
+    canonicalId raw = case UUID.fromText raw of
+      Just value | UUID.toText value == raw -> pure value
+      _ -> fail "invalid identifier"
+    receiptResponse (LiveResult created (LiveReceipt broadcast event sequenceNo state digest)) =
+      jsonResponse (if created then status201 else status200) $
+        JSON.object
+          [ "broadcastId" JSON..= UUID.toText broadcast,
+            "eventId" JSON..= fmap UUID.toText event,
+            "sequence" JSON..= show sequenceNo,
+            "state" JSON..= state,
+            "visibility" JSON..= ("private-test" :: T.Text),
+            "textSha256" JSON..= digest
+          ]

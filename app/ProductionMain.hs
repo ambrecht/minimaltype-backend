@@ -71,11 +71,16 @@ runCandidate = do
   searchCapacity <- require (mkPoolCapacity 1)
   policy <- require (mkReadinessPolicy 250 1500)
   limits <- require (mkArchiveLimits 3700000 3800000)
+  liveFlag <- lookupEnv "MT_PROD_STAGE_LIVE_TEST_ENABLE"
+  liveEnabled <- require $ case liveFlag of
+    Nothing -> Just False
+    Just "1" -> Just True
+    _ -> Nothing
   withRolePool searchCapacity database "prod_stage_search" (connectStage config "prod_stage_search" ["genesis_prod_search_worker"] searchPassword) $ \searchPool ->
     withRoleComposition composition $ \pools -> withReadinessMonitor policy pools $ \monitor -> do
       awaitReady 100 monitor
       (entryApp, entryAdmission) <- productionEntryApplicationObserved rate ring pools
-      (archiveApp, archiveAdmission) <- productionArchiveApplicationObserved archive limits pools monitor cursor
+      (archiveApp, archiveAdmission) <- productionArchiveApplicationObservedWithPrivateLive liveEnabled archive limits pools monitor cursor
       entryMetrics <- newRequestMetrics
       archiveMetrics <- newRequestMetrics
       interval <- metricsInterval
@@ -172,7 +177,9 @@ stageProbe role connection = do
   privileges <- query_ connection "SELECT has_function_privilege(current_user,'genesis.prod_context_token_valid(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_authenticate_session(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_issue_authentication_challenge(bytea,bytea,integer)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_issue_stepup_challenge(bytea,bytea,bytea,integer,text,bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_list_active_credentials(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_list_active_sessions(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_revoke_other_session(bytea,bytea,bytea,bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_charge_entry_rate(bytea,bytea,bytea,bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_rate_authenticated_owner(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_charge_preverify_rate(bytea,bytea)','EXECUTE')" :: IO [(Bool, Bool, Bool, Bool, Bool, Bool, Bool, Bool, Bool, Bool)]
   closurePrivileges <- query_ connection "SELECT has_function_privilege(current_user,'genesis.prod_closure_status(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_submit_closure_request(bytea,bytea,bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_cancel_closure_request(bytea,bytea,bytea)','EXECUTE')" :: IO [(Bool, Bool, Bool)]
   searchPrivileges <- query_ connection "SELECT has_function_privilege(current_user,'genesis.prod_next_search_owner()','EXECUTE'),has_function_privilege(current_user,'genesis.prod_lock_search_owner()','EXECUTE')" :: IO [(Bool, Bool)]
-  let searchExpected = if role == "prod_stage_search" then [(True, True)] else [(False, False)]
+  livePrivileges <- query_ connection "SELECT has_table_privilege(current_user,'genesis.prod_live_segments','SELECT'),has_table_privilege(current_user,'genesis.prod_live_segments','INSERT'),has_table_privilege(current_user,'genesis.prod_live_receipts','SELECT'),has_table_privilege(current_user,'genesis.prod_live_receipts','INSERT'),has_table_privilege(current_user,'genesis.prod_live_segments','UPDATE,DELETE'),has_table_privilege(current_user,'genesis.prod_live_receipts','UPDATE,DELETE')" :: IO [(Bool, Bool, Bool, Bool, Bool, Bool)]
+  let liveExpected = if role == "prod_stage_app" then [(True, True, True, True, False, False)] else [(False, False, False, False, False, False)]
+      searchExpected = if role == "prod_stage_search" then [(True, True)] else [(False, False)]
       closureExpected = if role == "prod_stage_entry" then [(True, True, True)] else [(False, False, False)]
       expected = case role of
         "prod_stage_app" -> [(True, False, False, False, False, False, False, False, False, False)]
@@ -180,7 +187,7 @@ stageProbe role connection = do
         "prod_stage_entry" -> [(False, False, True, True, True, True, True, True, True, True)]
         "prod_stage_search" -> [(False, False, False, False, False, False, False, False, False, False)]
         _ -> []
-  pure (rows == [(database, role, role, True, True, Just True)] && privileges == expected && closurePrivileges == closureExpected && searchPrivileges == searchExpected)
+  pure (rows == [(database, role, role, True, True, Just True)] && privileges == expected && closurePrivileges == closureExpected && searchPrivileges == searchExpected && livePrivileges == liveExpected)
 
 awaitReady :: Int -> ReadinessMonitor -> IO ()
 awaitReady remaining monitor = do

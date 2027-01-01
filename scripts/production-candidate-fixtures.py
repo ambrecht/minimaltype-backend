@@ -58,7 +58,7 @@ def generate(root):
     private_create(root, "report.json", b"")
 
 
-def fixture_sql(root, search_test=False):
+def fixture_sql(root, search_test=False, live_test=False):
     nonce, entry_password, bearer_password = (text(root, name) for name in ("nonce", "prod_entry.password", "prod_bearer.password"))
     require(all(re.fullmatch(r"[a-f0-9]{64}", item) for item in (nonce, entry_password, bearer_password)))
     app_password = text(root, "prod_app.password")
@@ -111,6 +111,25 @@ END $$;
 CREATE TRIGGER lab_search_seed BEFORE INSERT ON genesis.search_jobs FOR EACH ROW EXECUTE FUNCTION public.lab_search_seed_failure();
 CREATE TRIGGER lab_search_fail BEFORE INSERT ON genesis.search_chunks FOR EACH ROW EXECUTE FUNCTION public.lab_search_fail_chunk();
 """
+    if live_test:
+        # Private synthetic entitlement and short expiry fault only. The
+        # actual stage default never provisions publication permissions.
+        sql += f"""INSERT INTO genesis.entitlements(owner_id,entitlement,valid_until)
+VALUES('{OWNERS[0]}','live_publish',clock_timestamp()+interval '1 day'),
+      ('{OWNERS[1]}','live_publish',clock_timestamp()+interval '1 day');
+CREATE FUNCTION public.lab_live_expiry() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,genesis,pg_temp AS $$ BEGIN
+ IF (SELECT marker FROM public.prod_stage_marker)<>'{MARKER}' THEN RAISE EXCEPTION 'not fixture'; END IF;
+ IF NEW.owner_id='{OWNERS[0]}' AND NEW.broadcast_id='00000000-0000-4000-8000-000000009002'
+ THEN NEW.expires_at:=NEW.created_at+interval '2 seconds'; END IF;
+ IF NEW.owner_id='{OWNERS[1]}' AND NEW.broadcast_id='00000000-0000-4000-8000-000000009001'
+ THEN UPDATE genesis.entitlements SET valid_until=clock_timestamp()+interval '5 seconds'
+      WHERE owner_id=NEW.owner_id AND entitlement='live_publish'; END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.lab_live_expiry() FROM PUBLIC;
+CREATE TRIGGER lab_live_expiry BEFORE INSERT ON genesis.prod_live_broadcasts FOR EACH ROW EXECUTE FUNCTION public.lab_live_expiry();
+"""
     sql += "COMMIT;\n"
     # Private file and redirected SQL stdin, not human logs.
     private_create(root, "fixture.sql", sql.encode())
@@ -151,7 +170,7 @@ def report_sql(root):
         require(isinstance(proof,dict) and set(proof)=={"minuteBucket","failedChallengeSha256"})
         require(type(proof["minuteBucket"]) is int and 0<proof["minuteBucket"]<1000000000)
         require(isinstance(proof["failedChallengeSha256"],str) and re.fullmatch(r"[a-f0-9]{64}",proof["failedChallengeSha256"]))
-    require(report["kind"] in ("production-transport-smoke", "production-rate-smoke", "production-preverify-smoke", "production-closure-smoke", "production-closure-preverify-smoke", "production-search-closure-preverify-smoke", "production-session-management-smoke", "production-candidate-session-management-virtual", "production-candidate-session-preverify-virtual", "production-lifecycle-smoke", "production-candidate-lifecycle-virtual", "production-candidate-virtual", "production-webauthn-virtual", "webauthn-virtual"))
+    require(report["kind"] in ("production-transport-smoke", "production-rate-smoke", "production-preverify-smoke", "production-closure-smoke", "production-closure-preverify-smoke", "production-search-closure-preverify-smoke", "production-live-search-closure-preverify-smoke", "production-session-management-smoke", "production-candidate-session-management-virtual", "production-candidate-session-preverify-virtual", "production-lifecycle-smoke", "production-candidate-lifecycle-virtual", "production-candidate-virtual", "production-webauthn-virtual", "webauthn-virtual"))
     for name in ("registeredOwners", "committedGrants", "positiveChecks", "negativeChecks"):
         require(type(report[name]) is int and 0 <= report[name] <= 10000)
     require(report["registeredOwners"] == 2 and 4 <= report["committedGrants"] <= 50)
@@ -181,7 +200,8 @@ def report_sql(root):
     values = ",".join(f"('{owner}'::uuid,decode('{digest}','hex'))" for owner,digest in evidence)
     fixtures = json.loads(private_read(root, "fixtures.json"))
     owner_list = ",".join("'" + owner + "'::uuid" for owner in OWNERS)
-    search_management = report["kind"] == "production-search-closure-preverify-smoke"
+    live_management = report["kind"] == "production-live-search-closure-preverify-smoke"
+    search_management = live_management or report["kind"] == "production-search-closure-preverify-smoke"
     closure_management = search_management or report["kind"] in ("production-closure-smoke","production-closure-preverify-smoke")
     preverify_management = search_management or report["kind"] in ("production-preverify-smoke","production-closure-preverify-smoke")
     rate_management = preverify_management or report["kind"] == "production-rate-smoke"
@@ -268,6 +288,40 @@ THEN RAISE EXCEPTION 'synthetic verifier per-owner committed-state mismatch'; EN
  OR has_function_privilege('prod_stage_app','genesis.prod_submit_closure_request(bytea,bytea,bytea)','EXECUTE')
  OR has_function_privilege('prod_stage_bearer','genesis.prod_cancel_closure_request(bytea,bytea,bytea)','EXECUTE')
  THEN RAISE EXCEPTION 'synthetic exact request-only closure state or role mismatch'; END IF;
+"""
+    if live_management:
+        # Exact two independent owner streams, same UUIDs and operation
+        # identifiers are scoped separately. No unrelated original writes.
+        first,second="00000000-0000-4000-8000-000000009001","00000000-0000-4000-8000-000000009002"
+        event="00000000-0000-4000-8000-000000009101"
+        a_text="Confirmed private test A — é 文字 😀\r\n\x00".encode().hex()
+        b_text="Confirmed private test B — é 文字 😀\r\n\x00".encode().hex()
+        admin += f"""IF (SELECT count(*) FROM genesis.prod_live_broadcasts)<>11
+ OR (SELECT count(*) FROM genesis.prod_live_broadcasts WHERE owner_id='{OWNERS[0]}')<>10
+ OR (SELECT count(*) FROM genesis.prod_live_broadcasts WHERE owner_id='{OWNERS[1]}')<>1
+ OR EXISTS(SELECT 1 FROM genesis.prod_live_broadcasts WHERE stopped_at IS NULL)
+ OR (SELECT count(*) FROM genesis.prod_live_segments)<>2
+ OR (SELECT count(*) FROM genesis.prod_live_receipts)<>24
+ OR NOT EXISTS(SELECT 1 FROM genesis.prod_live_segments s JOIN genesis.prod_live_broadcasts b USING(owner_id,broadcast_id)
+    WHERE s.owner_id='{OWNERS[0]}' AND s.broadcast_id='{first}' AND s.event_id='{event}'
+      AND s.segment_utf8=decode('{a_text}','hex') AND s.sequence=1 AND b.last_sequence=1 AND b.total_bytes=octet_length(s.segment_utf8))
+ OR NOT EXISTS(SELECT 1 FROM genesis.prod_live_segments s JOIN genesis.prod_live_broadcasts b USING(owner_id,broadcast_id)
+    WHERE s.owner_id='{OWNERS[1]}' AND s.broadcast_id='{first}' AND s.event_id='{event}'
+      AND s.segment_utf8=decode('{b_text}','hex') AND s.sequence=1 AND b.last_sequence=1 AND b.total_bytes=octet_length(s.segment_utf8))
+ OR NOT EXISTS(SELECT 1 FROM genesis.prod_live_broadcasts WHERE owner_id='{OWNERS[0]}' AND broadcast_id='{second}'
+       AND last_sequence=0 AND total_bytes=0 AND expires_at<=clock_timestamp())
+ OR EXISTS(SELECT 1 FROM genesis.prod_live_segments s WHERE s.segment_sha256<>sha256(s.segment_utf8))
+ OR (SELECT count(*) FROM genesis.prod_live_receipts WHERE kind='append' AND state='active' AND sequence=1)<>2
+ OR (SELECT count(*) FROM genesis.prod_live_receipts WHERE kind='start' AND state='active' AND sequence=0)<>11
+ OR (SELECT count(*) FROM genesis.prod_live_receipts WHERE kind='stop' AND state='ended')<>11
+ OR EXISTS(SELECT 1 FROM genesis.prod_live_receipts r JOIN genesis.prod_live_segments s USING(owner_id,broadcast_id,event_id)
+    WHERE r.segment_sha256 IS DISTINCT FROM s.segment_sha256 OR r.sequence<>s.sequence)
+ OR has_table_privilege('genesis_app','genesis.prod_live_segments','SELECT,INSERT,UPDATE,DELETE')
+ OR has_table_privilege('prod_stage_entry','genesis.prod_live_segments','SELECT,INSERT,UPDATE,DELETE')
+ OR has_table_privilege('prod_stage_bearer','genesis.prod_live_segments','SELECT,INSERT,UPDATE,DELETE')
+ OR has_table_privilege('prod_stage_search','genesis.prod_live_segments','SELECT,INSERT,UPDATE,DELETE')
+ OR has_table_privilege('prod_stage_app','genesis.prod_live_segments','UPDATE,DELETE')
+ THEN RAISE EXCEPTION 'synthetic private live exact consent segment or role mismatch'; END IF;
 """
     if search_management:
         admin += f"""IF (SELECT count(*) FROM genesis.search_jobs)<> (SELECT count(*) FROM genesis.originals)
@@ -359,8 +413,8 @@ def main():
     require(info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o700 and text(root, "marker") == MARKER)
     if operation == "generate" and not args:
         generate(root)
-    elif operation == "fixture-sql" and args in ([],["--search"]):
-        fixture_sql(root,bool(args))
+    elif operation == "fixture-sql" and len(args)==len(set(args)) and set(args)<={"--search","--live"}:
+        fixture_sql(root,"--search" in args,"--live" in args)
     elif operation == "descriptor" and len(args) == 3:
         descriptor(root, *args)
     elif operation in ("readiness","readiness-unavailable") and not args:
