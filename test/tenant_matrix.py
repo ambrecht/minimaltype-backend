@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import secrets
 import subprocess
+import time
 import uuid
 
 from archive_http import (
@@ -61,6 +62,7 @@ def fixture_grants():
         + entitlements + ";COMMIT;"
     )
     require(len({g["accountId"] for g in grants}) == OWNER_COUNT, "distinct fixture owners")
+    require(len({g["accessToken"] for g in grants}) == OWNER_COUNT, "distinct synthetic credentials")
     return grants
 
 
@@ -100,6 +102,22 @@ def originals_for_owner(port, grant, payloads, reader):
     require(len(all_sessions) == len(observed) == len(expected) and observed == expected,
             "tenant snapshot missing, duplicate or wrong original")
     return first["nextPage"]
+
+
+def verify_snapshot_token_donors(port, grants, payload_groups, snapshot_tokens):
+    # Prove the actual donor continuation is still valid, including through
+    # export, before and after the rejection matrix. Otherwise an expired
+    # token could return 410 for everybody and create a false isolation pass.
+    for index in (0, 1):
+        donor, payloads, token = grants[index], payload_groups[index], snapshot_tokens[index]
+        tail = max(payloads, key=lambda p: p["sessionId"])
+        for reader in (snapshot, export_snapshot):
+            result = verified_page(reader(port, donor, token), donor, len(payloads))
+            require(result["nextPage"] is None and result["resumeCursor"] is not None
+                    and len(result["sessions"]) == 1, "donor continuation no longer live")
+            original = result["sessions"][0]
+            require(original["sessionId"] == tail["sessionId"] and original["text"] == tail["text"]
+                    and original["textSha256"] == digest(tail), "donor continuation wrong original")
 
 
 def role_query(role, sql, denied=False):
@@ -180,6 +198,7 @@ def verify_independent_manifest(grants, payload_groups):
 
 
 def run_tenant_matrix(port):
+    started_at = time.monotonic()
     grants = fixture_grants()
     shared_session, shared_operation = str(uuid.uuid4()), str(uuid.uuid4())
     payload_groups, receipt_groups = [], []
@@ -209,6 +228,7 @@ def run_tenant_matrix(port):
         snapshot_tokens.append(token)
     require(snapshot_tokens[0] is not None and snapshot_tokens[1] is not None,
             "foreign snapshot page token fixture unavailable")
+    verify_snapshot_token_donors(port, grants, payload_groups, snapshot_tokens)
 
     for index, grant in enumerate(grants):
         victim = (index + 1) % OWNER_COUNT
@@ -243,6 +263,10 @@ def run_tenant_matrix(port):
                 == receipt_groups[index][0], "receipt reused across owners")
         verify_original(port, grant, own_shared, receipt_groups[index][0])
 
+    verify_snapshot_token_donors(port, grants, payload_groups, snapshot_tokens)
+    for grant, payloads, cursor in zip(grants, payload_groups, delta_tokens):
+        page(pull(port, grant, cursor), grant, len(payloads), len(payloads), [], False)
+
     # The existing synthetic receipt trigger fails after original insertion.
     # Prove a real transactional storage rollback and subsequent different
     # owner success, not only an early validation failure.
@@ -258,6 +282,8 @@ def run_tenant_matrix(port):
     verify_independent_manifest(grants, payload_groups)
     total = sum(len(group) for group in payload_groups)
     print(f"PASS TENANT-03: {OWNER_COUNT} distinct ordinary synthetic owners; "
-          f"{total} exact originals and receipts; 1200 denied cross-scope/conflict probes; "
+          f"{total} exact originals and receipts; 900 cross-scope + 300 protocol/conflict probes; "
+          "100 live delta cursors and two live snapshot donors verified; "
           "role privilege denials, transaction owner reset and receipt rollback verified; "
+          f"elapsed {time.monotonic() - started_at:.2f}s (not a benchmark); "
           "no hosted Alpha enrollment or concurrent-capacity claim")

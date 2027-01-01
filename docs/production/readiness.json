@@ -1,8 +1,8 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "951a32c4c4462b0498355f3a5f0ca43a584eacd6",
-  "commitMeaning": "Exact independently tested source/CI baseline; documentation-only follow-up commit cannot self-reference its own SHA",
-  "phase": 0,
+  "commit": "89e5c6bc781c108b73842633042651e8819e6c23",
+  "commitMeaning": "Last exact fully tested source baseline; current candidate may contain unverified test-only follow-up",
+  "phase": 3,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
   "gates": {
@@ -83,13 +83,35 @@
       "retentionDays": 7,
       "command": "bash deployment/alpha/assemble-release.sh && bash deployment/alpha/test-release.sh release",
       "result": "migration repeat, authenticated readiness, denied anonymous request, restart and hash-verified independent restore; no deployment"
+    },
+    {
+      "status": "PASS",
+      "scope": "TENANT-03 ordinary simulated owner scope (not the full production tenant gate)",
+      "date": "2027-01-01",
+      "commit": "89e5c6bc781c108b73842633042651e8819e6c23",
+      "environment": "CI GHC9.6.6 and locked GHC9.10.3, actual PostgreSQL17.12 disposable private API",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53064945641",
+      "command": "scripts/run-native-lab.sh --randomize --seed 731711; scripts/run-native-lab.sh --target-stack; test/identity_http.py invokes run_tenant_matrix",
+      "result": "100 distinct synthetic owners, 398 byte-exact originals and receipts, 900 cross-scope and 300 protocol/conflict probes, role denials and local owner-context reset, rollback/revocation; 52/0 Hspec,400 properties,27-table restore; no hosted enrollment or concurrent-capacity claim"
+    },
+    {
+      "status": "PASS",
+      "scope": "exact test-only candidate package baseline",
+      "date": "2027-01-01",
+      "commit": "89e5c6bc781c108b73842633042651e8819e6c23",
+      "environment": "CI Linux-amd64 isolated packaged Alpha",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53064945590/job/164318609053",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53064945590/artifacts/18371259613",
+      "retentionDays": 7,
+      "command": "bash deployment/alpha/assemble-release.sh && bash deployment/alpha/test-release.sh release",
+      "result": "migration repeat, authenticated readiness, anonymous denial, restart and original-verified independent restore"
     }
   ],
   "blockers": [
     "OPS-06 legitimate read-only actual host/deployment/owner device evidence absent",
     "DR-11 external key/storage and operational design not approved/verified",
     "ID-01 singleton and TRUST-02 privileged attestation; production identity missing",
-    "TENANT-03 100 distinct tenants not proved",
+    "TENANT-03 ordinary 100-owner test passed; production identity, pool, new endpoints and complete product isolation unproved",
     "EXIT-10 existing snapshot cap prevents complete large export",
     "LIFE-12 lifecycle not implemented",
     "POOL-07 bounded capacity absent",
@@ -97,8 +119,10 @@
     "PERF-16 concurrency/soak/SLO measurements absent"
   ],
   "nextActions": [
-    "TENANT-03 isolated 100-tenant tests against current role/transaction design",
-    "ID-01/TRUST-02 review ADR before production identity implementation"
+    "complete focused snapshot/delta donor freshness test and exact full CI",
+    "ID-01/TRUST-02 reviewed ADR and additive disabled production identity schema/contract test slice"
   ],
-  "phase0BaselineComplete": true
+  "phase0BaselineComplete": true,
+  "activeWork": "TENANT-03 ordinary isolated baseline (production identity still pending)",
+  "phase1HostStatus": "BLOCKED"
 }
