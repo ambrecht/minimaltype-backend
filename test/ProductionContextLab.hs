@@ -17,6 +17,7 @@ import Infrastructure.DB.Transaction
 import Modules.Entitlements.Policy (Capability (ReadOwnArchive))
 import Modules.Identity.Context
 import Modules.Writing.Domain
+import OriginalExitSpec (originalExitSpec)
 import ProductionArchiveHttpSpec (productionArchiveHttpSpec)
 import ProductionArchiveLoadSpec (productionArchiveComparisonSpec, productionArchiveLoadSpec)
 import ProductionArchivePacedSpec (productionArchivePacedSpec)
@@ -165,3 +166,4 @@ main = hspec $ describe "isolated typed namespace and owner transaction capabili
   productionArchiveLoadSpec
   productionArchiveComparisonSpec
   productionArchivePacedSpec
+  originalExitSpec

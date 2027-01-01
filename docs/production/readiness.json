@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "a7beb55fb62e9d66959d6cadf60c864b51ac5689",
-  "commitMeaning": "Last exact fully tested 028 internal optional bounded bearer FIFO/aggregate attribution comparison; 029 paced sustained mixed candidate under test",
+  "commit": "0d6f57f8f4b1434071b8ecb8ca49c91c0693dbd0",
+  "commitMeaning": "Last exact fully tested 029 paced mixed isolated workload; 030 disabled immutable original export-only candidate under test",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -537,6 +537,17 @@
       "candidateSourceFilesSha256": "f5a778337464d63ba3874741d7c0ecdba4c30d122b95f3e5c10670c95d5e2c6f",
       "report": "docs/production/ADR-005-PACED-MIXED-WORKLOAD.md",
       "result": "Full actual pinned local candidate26 typed/0+52/0+400/schema9/ordinary/prod100/20repeat/35 restored/hosted/MVP exit0. Deterministic no-send deadline and separate response/decision/drop metric PASS. 12 phases2720 planned/launched/logical sends,2762 sent attempts,42 extra retries; zero driver drop/no-send/late/transport/other/residual. All readiness Ready;912 send-attempted writes,899 independently exact durable and899 readbacks,0 unacknowledged,13 non-durable failed, retained hashes/no extra rows/role backends. At5/20 all 40/160 per arm;60 fast/FIFO no-retry468/462 within, jitter first458→478 and467→480, queue ages actual. No production cap/throughput/soak policy; exact clean repeat and four gates pending."
+    },
+    {
+      "status": "PASS",
+      "scope": "029 exact isolated paced mixed workload correctness and measured variation, no production SLA",
+      "date": "2027-01-01",
+      "commit": "0d6f57f8f4b1434071b8ecb8ca49c91c0693dbd0",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53124263323",
+      "packageRun": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53124263325",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53124263325/artifacts/18396200570",
+      "report": "docs/production/ADR-005-PACED-MIXED-WORKLOAD.md",
+      "result": "Exact clean local and all four CI success; both native/target actual26/0,2720 first/within all, no retry/503/drops/transport/late/no-send,912 durable/912 separate exact readbacks/zero unack/extra/role backends and1008 Ready samples each. Exact local2720 scheduled,2616 first/2658 within,2781 sent attempts,886 durable/readback, transient60-rate four arms437/467/475/479 within, no transport/no-send/drops/late. Runner variation no hosted capacity/SLO or wait/retry policy decision."
     }
   ],
   "blockers": [
@@ -552,11 +563,11 @@
     "NS-23 isolated SQL namespace gate exact 014 PASS; isolated exact typed Haskell context/owner-lock 019 PASS; actual production BFF/endpoint dispatch still NOT TESTED and mandatory before enablement"
   ],
   "nextActions": [
-    "029 exact clean repeat and native/target/adapter/package gates; record actual measured variation, no host/throughput/SLO",
-    "030 P0 complete large archive export >50k synthetic fixture with immutable indexed manifest/bounded page or streaming and independent exact bytes; preserve old contract and no public runtime",
-    "redacted observability aggregates/alarms and isolated encrypted-copy restore drill; actual host/offsite/key custody/physical devices/recovery approval separately"
+    "030 actual >50,105 and6MB original-only full independent serialized reassembly/hash/count/chain, frozen/fresh append, security and old s1 regression; exact four gates",
+    "Separate full lifecycle metadata/refine/account data export requirement and actual frontend/host/physical/device acceptance; no completeExport promotion from original-only slice",
+    "Redacted observability and isolated encrypted-copy restore drill; actual host/offsite/key custody/recovery approval distinct"
   ],
   "phase0BaselineComplete": true,
-  "activeWork": "029 independently paced mixed 2720 planned, hardened actual local candidate PASS with899 exact durable/independent HTTP reads and no hidden retry, exact clean repeat/four CI pending",
+  "activeWork": "030 P0 EXIT-10 immutable original-only v2 bounded keyset/fragment and signed completion, candidate actual >50k synthetic test pending; complete account export still FAIL",
   "phase1HostStatus": "BLOCKED"
 }

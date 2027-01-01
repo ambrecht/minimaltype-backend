@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "baseCommit": "0d6f57f8f4b1434071b8ecb8ca49c91c0693dbd0",
+  "candidateSourceFilesSha256": "5643c13112e75a55d1c9b959166639501050c15c476172edd6d5c247cf860a1a",
+  "candidateSourceFilesSortedPathNulBytesNul": [
+    "contracts/internal-original-exit-v2.schema.json",
+    "minimaltype-backend.cabal",
+    "scripts/check-source.sh",
+    "src/Modules/Sync/Cursor.hs",
+    "src/Modules/Sync/OriginalExit.hs",
+    "src/Modules/Sync/OriginalExitPostgreSQL.hs",
+    "test/OriginalExitSpec.hs",
+    "test/ProductionArchiveLoadSpec.hs",
+    "test/ProductionContextLab.hs",
+    "test/verify-original-exit.py"
+  ],
+  "evidenceScope": "actual pinned isolated synthetic original-only page serialization and independent Python verifier, not full account export or production acceptance",
+  "results": [
+    {
+      "continuationSerializationMs": 14101.217129,
+      "independentClientVerificationMs": 13814.20753,
+      "initialPageMs": 209.149325,
+      "kind": "frozen",
+      "maximumFragments": 100,
+      "maximumPageEncodedBytes": 350639,
+      "maximumPageRawBytes": 262144,
+      "originals": 50106,
+      "pages": 525,
+      "rawBytes": 7842779,
+      "sampledProcessPeakRssKiB": 56768
+    },
+    {
+      "continuationSerializationMs": 13967.294595,
+      "independentClientVerificationMs": 13143.59806,
+      "initialPageMs": 183.176454,
+      "kind": "fresh",
+      "maximumFragments": 100,
+      "maximumPageEncodedBytes": 350639,
+      "maximumPageRawBytes": 262144,
+      "originals": 50107,
+      "pages": 525,
+      "rawBytes": 7842805,
+      "sampledProcessPeakRssKiB": 58608
+    }
+  ],
+  "fullPinnedLocalExit": 0,
+  "typedExamples": 28,
+  "typedFailures": 0,
+  "independentVerificationLines": [
+    "PASS independent original exit frozen: 50106 originals, 525 pages, 7842779 exact bytes, strict UTF8/UTF16, all fragment/original hashes, rolling manifest and signed completion",
+    "PASS independent original exit fresh: 50107 originals, 525 pages, 7842805 exact bytes, strict UTF8/UTF16, all fragment/original hashes, rolling manifest and signed completion",
+    "PASS original-only exit >50k/6MB, old s1 safe refusal, frozen/fresh bytes, foreign/purpose/tamper/expired/revoked/epoch/missing/corruption negatives and retained hashes"
+  ]
+}
