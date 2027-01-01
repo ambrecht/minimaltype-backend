@@ -109,16 +109,16 @@ emptyWire = WireStats 0 0 0 0
 
 observeWire :: MVar WireStats -> Wai.Application -> Wai.Application
 observeWire meter application incoming respond = mask $ \restore -> do
-  modifyMVar_ meter $ \(WireStats arrivals completed active peak) -> do
-    let next = WireStats (arrivals + 1) completed (active + 1) (max peak (active + 1))
+  modifyMVar_ meter $ \(WireStats arrivals responseCount active peak) -> do
+    let next = WireStats (arrivals + 1) responseCount (active + 1) (max peak (active + 1))
     next `seq` pure next
   let responded response = do
         result <- respond response
-        modifyMVar_ meter $ \(WireStats arrivals completed active peak) -> do
-          let next = WireStats arrivals (completed + 1) active peak
+        modifyMVar_ meter $ \(WireStats arrivals responseCount active peak) -> do
+          let next = WireStats arrivals (responseCount + 1) active peak
           next `seq` pure next
         pure result
-      released = modifyMVar_ meter (\(WireStats arrivals completed active peak) -> pure $! WireStats arrivals completed (active - 1) peak)
+      released = modifyMVar_ meter (\(WireStats arrivals responseCount active peak) -> pure $! WireStats arrivals responseCount (active - 1) peak)
   restore (application incoming responded) `finally` released
 
 wireIdle :: MVar WireStats -> IO Bool
