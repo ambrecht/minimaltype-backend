@@ -47,20 +47,20 @@ entryRoute path = case path of
   _ -> Nothing
 
 productionEntryApplication :: EntryKeyRing -> DatabaseSlot -> IO Application
-productionEntryApplication ring slot = fst <$> productionEntryApplicationWithAccess False ring (slotConnectionUse slot)
+productionEntryApplication ring slot = fst <$> productionEntryApplicationWithAccess False Nothing ring (slotConnectionUse slot)
 
-productionEntryApplicationWithPools :: EntryKeyRing -> RolePools -> IO Application
-productionEntryApplicationWithPools ring pools = fst <$> productionEntryApplicationObserved ring pools
+productionEntryApplicationWithPools :: EntryRateKey -> EntryKeyRing -> RolePools -> IO Application
+productionEntryApplicationWithPools rate ring pools = fst <$> productionEntryApplicationObserved rate ring pools
 
-productionEntryApplicationObserved :: EntryKeyRing -> RolePools -> IO (Application, IO AdmissionStats)
-productionEntryApplicationObserved ring pools = productionEntryApplicationWithAccess True ring (laneConnectionUse pools EntryLane)
+productionEntryApplicationObserved :: EntryRateKey -> EntryKeyRing -> RolePools -> IO (Application, IO AdmissionStats)
+productionEntryApplicationObserved rate ring pools = productionEntryApplicationWithAccess True (Just rate) ring (laneConnectionUse pools EntryLane)
 
-productionEntryApplicationWithAccess :: Bool -> EntryKeyRing -> ConnectionUse -> IO (Application, IO AdmissionStats)
-productionEntryApplicationWithAccess lifecycleEnabled ring access = do
+productionEntryApplicationWithAccess :: Bool -> Maybe EntryRateKey -> EntryKeyRing -> ConnectionUse -> IO (Application, IO AdmissionStats)
+productionEntryApplicationWithAccess lifecycleEnabled rate ring access = do
   (admission, snapshot) <- newObservedAdmission 2
-  let admitted = withResponseAdmission admission (entryApplication ring access)
-      lifecycle = withResponseAdmission admission (lifecycleApplication ring access)
-      ownLists = withResponseAdmission admission (ownListApplication ring access)
+  let admitted = withResponseAdmission admission (entryApplication rate ring access)
+      lifecycle = withResponseAdmission admission (lifecycleApplication rate ring access)
+      ownLists = withResponseAdmission admission (ownListApplication rate ring access)
       dispatch request respond = do
         observed <- getCurrentTime
         let isLifecycle = lifecycleEnabled && (isOwnList request || maybe False (const True) (lifecycleRoute (rawPathInfo request)))
@@ -73,8 +73,8 @@ productionEntryApplicationWithAccess lifecycleEnabled ring access = do
 forbidden :: T.Text -> Response
 forbidden requestId = failureResponse requestId status403 "forbidden" False
 
-entryApplication :: EntryKeyRing -> ConnectionUse -> Application
-entryApplication ring access request respond =
+entryApplication :: Maybe EntryRateKey -> EntryKeyRing -> ConnectionUse -> Application
+entryApplication rate ring access request respond =
   withRequestId route >>= respond . closeRejectedBody request
   where
     route requestId
@@ -101,7 +101,7 @@ entryApplication ring access request respond =
                     -- Recheck absolute key expiry immediately before dispatch.
                     observed <- getCurrentTime
                     if authorizedEntryAt observed ring request
-                      then executeEntryCommand requestId command connection
+                      then applyEntryBudget rate requestId command connection
                       else pure (forbidden requestId)
                   pure $ case result of
                     PoolUsed response -> response
@@ -294,8 +294,8 @@ parseLifecycleCommand selected = JSON.withObject "ProductionLifecycleCommand" $ 
       expectKeys ["binding", "proof", "targetSessionId"] fields
       ApplyRevokeOther binding <$> validated mkStepupProof fields "proof" <*> validated mkSessionReference fields "targetSessionId"
 
-lifecycleApplication :: EntryKeyRing -> ConnectionUse -> Application
-lifecycleApplication ring access request respond = withRequestId route >>= respond . closeRejectedBody request
+lifecycleApplication :: Maybe EntryRateKey -> EntryKeyRing -> ConnectionUse -> Application
+lifecycleApplication rate ring access request respond = withRequestId route >>= respond . closeRejectedBody request
   where
     route requestId
       | not (B.null (rawQueryString request)) = pure (invalidRequest requestId)
@@ -315,7 +315,7 @@ lifecycleApplication ring access request respond = withRequestId route >>= respo
                     else do
                       result <- tryConnectionUse access $ \connection -> do
                         now <- getCurrentTime
-                        if authorizedLifecycleAt now ring request then executeLifecycle requestId command token connection else pure (forbidden requestId)
+                        if authorizedLifecycleAt now ring request then applyLifecycleBudget rate requestId command token connection else pure (forbidden requestId)
                       pure $ case result of
                         PoolUsed response -> response
                         _ -> temporaryFailure requestId
@@ -358,8 +358,8 @@ stepupResponse grant =
 isOwnList :: Request -> Bool
 isOwnList request = rawPathInfo request `elem` ["/internal/v1/prod-entry/credentials", "/internal/v1/prod-entry/sessions"]
 
-ownListApplication :: EntryKeyRing -> ConnectionUse -> Application
-ownListApplication ring access request respond = withRequestId route >>= respond . closeRejectedBody request
+ownListApplication :: Maybe EntryRateKey -> EntryKeyRing -> ConnectionUse -> Application
+ownListApplication rate ring access request respond = withRequestId route >>= respond . closeRejectedBody request
   where
     route requestId
       | requestMethod request /= methodGet = pure (methodNotAllowed "GET" requestId)
@@ -372,9 +372,10 @@ ownListApplication ring access request respond = withRequestId route >>= respond
               if not (authorizedLifecycleAt observed ring request)
                 then pure (forbidden requestId)
                 else do
-                  if rawPathInfo request == "/internal/v1/prod-entry/sessions"
-                    then maybe (unauthenticated requestId) sessionsResponse <$> listActiveSessions connection token
-                    else maybe (unauthenticated requestId) listResponse <$> listActiveCredentials connection token
+                  withEntryBudget rate requestId connection (Just token) Nothing Nothing Nothing $
+                    if rawPathInfo request == "/internal/v1/prod-entry/sessions"
+                      then maybe (unauthenticated requestId) sessionsResponse <$> listActiveSessions connection token
+                      else maybe (unauthenticated requestId) listResponse <$> listActiveCredentials connection token
             pure $ case result of
               PoolUsed response -> response
               _ -> temporaryFailure requestId
@@ -409,3 +410,46 @@ ownListApplication ring access request respond = withRequestId route >>= respond
                         ]
             ]
         )
+
+-- Separate committed budget transaction precedes domain invocation. A replay,
+-- invalid proof or SQL failure in the domain transaction never refunds it.
+withEntryBudget ::
+  Maybe EntryRateKey ->
+  T.Text ->
+  Connection ->
+  Maybe LifecycleToken ->
+  Maybe BrowserBinding ->
+  Maybe EntryCredentialId ->
+  Maybe OnboardingGrant ->
+  IO Response ->
+  IO Response
+withEntryBudget rate requestId connection bearer binding credential grant action = do
+  accepted <- case rate of
+    Nothing -> pure True -- historical disabled/isolated test adapter only
+    Just key -> chargeEntryRate connection key bearer binding credential grant
+  if accepted then action else pure (failureResponse requestId status429 "rate_limited" True)
+
+applyEntryBudget :: Maybe EntryRateKey -> T.Text -> EntryCommand -> Connection -> IO Response
+applyEntryBudget rate requestId command connection =
+  let (binding, credential, grant) = case command of
+        IssueOnboard g b -> (b, Nothing, Just g)
+        CompleteOnboard g _ b registration -> (b, Just (registrationCredential registration), Just g)
+        IssueAuth b -> (b, Nothing, Nothing)
+        LookupAuth _ b c _ -> (b, Just c, Nothing)
+        CompleteAuth _ b assertion -> (b, Just (assertionCredential assertion), Nothing)
+   in withEntryBudget rate requestId connection Nothing (Just binding) credential grant $
+        executeEntryCommand requestId command connection
+
+applyLifecycleBudget :: Maybe EntryRateKey -> T.Text -> LifecycleCommand -> LifecycleToken -> Connection -> IO Response
+applyLifecycleBudget rate requestId command token connection =
+  let (binding, credential) = case command of
+        IssueStepup b _ -> (b, Nothing)
+        LookupStepup b _ _ c _ -> (b, Just c)
+        CompleteStepup b _ _ assertion -> (b, Just (assertionCredential assertion))
+        IssueAdd b _ -> (b, Nothing)
+        CompleteAdd b _ _ registration -> (b, Just (registrationCredential registration))
+        ApplyRemoval b _ c -> (b, Just c)
+        ApplyRevokeAll b _ -> (b, Nothing)
+        ApplyRevokeOther b _ _ -> (b, Nothing)
+   in withEntryBudget rate requestId connection (Just token) (Just binding) credential Nothing $
+        executeLifecycle requestId command token connection

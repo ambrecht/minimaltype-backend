@@ -70,11 +70,17 @@ module Modules.Identity.ProductionEntry
     mkSessionReference,
     revokeOtherSession,
     listActiveSessions,
+    EntryRateKey,
+    mkEntryRateKey,
+    chargeEntryRate,
+    registrationCredential,
+    assertionCredential,
   )
 where
 
 import Core.Types (AccountId, mkAccountId)
 import Crypto.Hash (Digest, SHA256, hash)
+import Crypto.MAC.HMAC (HMAC, hmac)
 import Crypto.Random (getRandomBytes)
 import qualified Data.ByteArray as BA
 import Data.ByteArray.Encoding (Base (Base64URLUnpadded), convertFromBase, convertToBase)
@@ -543,3 +549,44 @@ listActiveSessions connection (LifecycleToken token) = inEntryTransaction connec
   where
     valid (Binary reference, Binary credential, created, expiry, _) =
       B.length reference == 16 && B.length credential >= 1 && B.length credential <= 1023 && created < expiry
+
+-- Separate backend-only key; never expose opaque subject hashes or key.
+newtype EntryRateKey = EntryRateKey B.ByteString
+
+mkEntryRateKey :: B.ByteString -> Maybe EntryRateKey
+mkEntryRateKey raw
+  | B.length raw == 64 = Just (EntryRateKey raw)
+  | otherwise = Nothing
+
+registrationCredential :: TrustedRegistration -> EntryCredentialId
+registrationCredential (TrustedRegistration _ credential _) = credential
+
+assertionCredential :: TrustedAssertion -> EntryCredentialId
+assertionCredential (TrustedAssertion credential _ _ _ _ _ _) = credential
+
+chargeEntryRate ::
+  Connection ->
+  EntryRateKey ->
+  Maybe LifecycleToken ->
+  Maybe BrowserBinding ->
+  Maybe EntryCredentialId ->
+  Maybe OnboardingGrant ->
+  IO Bool
+chargeEntryRate connection (EntryRateKey key) bearer binding credential grant = inEntryTransaction connection $ do
+  owner <- case bearer of
+    Nothing -> pure Nothing
+    Just (LifecycleToken token) -> do
+      rows <- query connection "SELECT genesis.prod_rate_authenticated_owner(?)" (Only (Binary token)) :: IO [Only (Maybe UUID)]
+      case rows of
+        [Only result] -> pure result
+        _ -> inconsistentStorage
+  let keyed domain raw = Binary (BA.convert (hmac key ("minimaltype.prod.rate.v1\0" <> domain <> "\0" <> raw) :: HMAC SHA256) :: B.ByteString)
+      browserKey (BrowserBinding raw) = keyed "binding" raw
+      credentialKey (EntryCredentialId raw) = keyed "credential" raw
+      grantKey (OnboardingGrant raw) = keyed "grant" raw
+      ownerKey = keyed "owner" . TE.encodeUtf8 . UUID.toText
+  query
+    connection
+    "SELECT genesis.prod_charge_entry_rate(?,?,?,?)"
+    (browserKey <$> binding, credentialKey <$> credential, ownerKey <$> owner, grantKey <$> grant)
+    >>= boolResult

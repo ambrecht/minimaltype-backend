@@ -51,7 +51,7 @@ def decode(value):
 
 
 def generate(root):
-    for name in ("admin.password", "prod_entry.password", "prod_bearer.password", "prod_app.password", "prod_entry.key", "prod_archive.key", "prod_cursor.key", "nonce"):
+    for name in ("admin.password", "prod_entry.password", "prod_bearer.password", "prod_app.password", "prod_entry.key", "prod_archive.key", "prod_cursor.key", "prod_rate.key", "nonce"):
         private_create(root, name, (secrets.token_hex(32) + "\n").encode())
     fixtures = [{"ownerId": owner, "userHandle": b64(secrets.token_bytes(32)), "onboardingGrant": b64(secrets.token_bytes(48))} for owner in OWNERS]
     private_create(root, "fixtures.json", json.dumps(fixtures).encode())
@@ -122,7 +122,7 @@ def descriptor(root, commit, schema_sha, schema_path):
 def report_sql(root):
     report = json.loads(private_read(root, "report.json"))
     require(set(report) == {"kind", "registeredOwners", "committedGrants", "positiveChecks", "negativeChecks", "bearers", "revokedBearers", "originals"})
-    require(report["kind"] in ("production-transport-smoke", "production-session-management-smoke", "production-lifecycle-smoke", "production-candidate-lifecycle-virtual", "production-candidate-virtual", "production-webauthn-virtual", "webauthn-virtual"))
+    require(report["kind"] in ("production-transport-smoke", "production-rate-smoke", "production-session-management-smoke", "production-candidate-session-management-virtual", "production-lifecycle-smoke", "production-candidate-lifecycle-virtual", "production-candidate-virtual", "production-webauthn-virtual", "webauthn-virtual"))
     for name in ("registeredOwners", "committedGrants", "positiveChecks", "negativeChecks"):
         require(type(report[name]) is int and 0 <= report[name] <= 10000)
     require(report["registeredOwners"] == 2 and 4 <= report["committedGrants"] <= 50)
@@ -152,7 +152,8 @@ def report_sql(root):
     values = ",".join(f"('{owner}'::uuid,decode('{digest}','hex'))" for owner,digest in evidence)
     fixtures = json.loads(private_read(root, "fixtures.json"))
     owner_list = ",".join("'" + owner + "'::uuid" for owner in OWNERS)
-    session_management = report["kind"] == "production-session-management-smoke"
+    rate_management = report["kind"] == "production-rate-smoke"
+    session_management = rate_management or report["kind"] in ("production-session-management-smoke", "production-candidate-session-management-virtual")
     lifecycle = session_management or report["kind"] in ("production-lifecycle-smoke", "production-candidate-lifecycle-virtual")
     expected = report["registeredOwners"]
     credential_total = 3 if lifecycle else expected
@@ -218,6 +219,16 @@ THEN RAISE EXCEPTION 'synthetic verifier per-owner committed-state mismatch'; EN
  WHERE i.action='revoke-session' AND g.consumed_at IS NOT NULL
  AND m.token_hash<>i.session_token_hash AND a.revoked_at IS NOT NULL)<>1
  THEN RAISE EXCEPTION 'synthetic exact target session proof mismatch'; END IF;
+"""
+    if rate_management:
+        admin += """IF (SELECT attempts FROM genesis.prod_entry_rate_window WHERE singleton)<>600
+ OR (SELECT count(*) FROM genesis.prod_entry_rate_subjects)>2400
+ OR EXISTS(SELECT 1 FROM genesis.prod_entry_rate_subjects WHERE octet_length(key_digest)<>32
+     OR attempts>CASE kind WHEN 'binding' THEN 24 WHEN 'credential' THEN 48 WHEN 'owner' THEN 100 ELSE 24 END)
+ OR has_column_privilege('prod_stage_entry','genesis.prod_entry_rate_subjects','key_digest','SELECT')
+ OR has_function_privilege('prod_stage_app','genesis.prod_charge_entry_rate(bytea,bytea,bytea,bytea)','EXECUTE')
+ OR has_function_privilege('prod_stage_bearer','genesis.prod_rate_authenticated_owner(bytea)','EXECUTE')
+ THEN RAISE EXCEPTION 'synthetic exact bounded rate state/role mismatch'; END IF;
 """
     for row in originals:
         owner,session,operation,digest = (row[k] for k in ("ownerId","sessionId","operationId","textSha256"))

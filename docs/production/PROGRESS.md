@@ -532,3 +532,64 @@ development branch only. Full exact new CI, actual browser own-session UI,
 full account NDJSON browser, reviewed network/identity abuse controls,
 retention/owner recovery/physical/host/offsite approval remain mandatory.
 No global readiness status promoted.
+
+## 024 actual bounded private entry abuse protection
+
+Separate independent backend-only rate key, domain-separated HMAC digest
+subjects (browser binding, presented credential, onboarding grant and owner
+derived only from live production bearer). Fixed UTC minute global600,
+binding24, credential48, owner100, grant24; singleton serialized RC budget
+transaction commits before domain result; denied/replayed/failed verified
+operations do not refund. No unbounded keyed cardinality, at most2400
+opaque counter rows, expiry of those counters only, clock rollback cannot
+reopen spent window. Generic429/no-store/retryable, no account/quota/raw
+identifier details; ordinary/Alpha and archive remain independent. Old
+success contracts pinned unchanged, additive rate error schema.
+Independent security review no material source blocker; no public host,
+no real IP/credential or token log, no production SLA.
+
+Exact local8d5861da298f8c522eeddf104ebc009f26483518 actual private runtime
+exit0:24 fresh migrations and dual listeners,187+/572−; reused binding and
+same credential across rotated binding, actual authenticated owner rate
+and shuffled unknown subjects exhaust aggregate budget. Sustained generic429,
+independent DB exactly600 global charge, ≤2400 32-byte opaque keys, restricted
+raw rights, exact two owners/six committed bearer/session markers and prior
+credential/lifecycle/original/full-account/receipt/change evidence; archive
+independently works while entry rate exhausted; actual readiness fault/
+recovery and cleanup. Full native/target/package evidence pending.
+No claim ingress source, BFF failed cryptographic assertion rate, distributed
+abuse or physical/host readiness. Existing rate contract documents verified
+direct peer boundary; no trust of arbitrary forwarding. Real rate thresholds,
+owner recovery/retention and actual host/physical release still require
+approval and evidence.
+
+Exact local4cf561b804af690aa3ac86e9c6ac2f29004ef6f8 full native exit0:
+52/0 and28/0, exact six function NOLOGIN entry role (old five plus charge),
+anonymous entry owner-resolver refusal, guarded clock rollback cannot reopen
+exhausted window, expired counter window resets bounded dedicated rows,
+all SQL migration/restore/lifecycle/hosted tests, paced2720/904 durable writes,
+100 foreign refusal/200 positive donor reads, zero extra rows or role backends
+and preserved hashes, original >50k and full-account archive prep6419ms/
+verify1600ms. Exact corrected stage contract remains independent; target
+GHC9.10.3, packaged candidate and actual browser429, verified network
+and BFF proof-failure controls still required.
+
+## Exact own-session candidate and optimized whole-web package gates
+
+Exactde78e04c0e44c497bce2a6dbdc85d80e98b13d81 all five CI SUCCESS:
+native164553526141,target164553526622,adapter164553526474 (run53139414745),
+Alpha164553526116 (53139414635), package-stage164553526031 (53139414582).
+Artifact18401592955 ZIP47,433,861 bytes SHA256
+5562db34aeb184468579b0a7a1fb6d4e671b59ac8fbfcc6163e8900954d30b8e.
+Exact frontend55b9 whole-web run53140637272 actual exact91017 package
+import via matching OCI image-store (no identity relaxation), optimized
+Next/trusted HTTPS ingress and actual Chromium, two separately fresh
+stages ordinary22+/14−, lifecycle24+/15−, extra ingress negatives,
+independent actual PG and cleanup. Optimized frontend application
+artifact18401812515 ZIP425,968,484 bytes SHA256
+245d41b79ee577b005e8bdef76f56a9184ac3dd18a12f4ccb347ecb3a4fe1fc5.
+No real hosted or physical acceptance. Next browser full account/session UI
+against separately pinned accepted candidate; own-session virtual evidence
+report uses exact same six-grant/five-revocation/proof/target checks with an
+explicit distinct virtual label, no raw private secret. Rate local source
+already verified; separate preverification/BFF/ingress work follows.

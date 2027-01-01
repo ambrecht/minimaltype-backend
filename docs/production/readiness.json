@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "59fd6f6c14da20904e8881002e3e3e03fc8482fc",
-  "commitMeaning": "Latest exact coherent private stage runtime with full account archive, all five actual backend CI GREEN after pinned JIT dependency correction; next session management local tested, remote gates pending.",
+  "commit": "de78e04c0e44c497bce2a6dbdc85d80e98b13d81",
+  "commitMeaning": "Latest exact coherent private stage runtime with full account archive and own-session management; five actual backend CI GREEN; next rate candidate local tested, remote gates pending.",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -672,6 +672,30 @@
       "date": "2027-01-01",
       "commit": "b587cbf8e21161ce35f094e720505cc3d1e916bd",
       "result": "Final exact actual stage 86+/70−, two owners/six committed sessions, exact V2 wire schema, opaque session ref, one other-session revoke and independent owner/target proof, donor and original/receipt/change preservation. Prior48c626fe actual full native52/0 and28/0, exact scoped ACL, expired/foreign/current/dual denial, existing paced/export/restore. Remote target/package/browser checks separate."
+    },
+    {
+      "status": "PASS",
+      "scope": "Exact private own-session management all five backend CI jobs",
+      "date": "2027-01-01",
+      "commit": "de78e04c0e44c497bce2a6dbdc85d80e98b13d81",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53139414745",
+      "packageRun": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53139414582",
+      "result": "Native164553526141, target GHC9.10.3/PG17.12 164553526622, adapter164553526474, Alpha164553526116, actual stage package164553526031 all SUCCESS. Actual package artifact18401592955; new browser session management remains separate."
+    },
+    {
+      "status": "PASS",
+      "scope": "Actual optimized whole-web private package and real browser/independent PostgreSQL proof",
+      "date": "2027-01-01",
+      "commit": "91017f7867bb4f340dd06a1901f4de3fbd7381ea",
+      "url": "https://github.com/ambrecht/minimalType/actions/runs/53140637272",
+      "result": "Frontend55b9 actual matched OCI backend package, optimized Next and exact HTTPS trusted Nginx ingress, additional hostile authority/TLS/route negatives, ordinary22+/14− and lifecycle24+/15−, two separately fresh stages, independent PG truth and cleanup. Frontend optimized application artifact18401812515. No public host or physical acceptance."
+    },
+    {
+      "status": "PASS",
+      "scope": "Local actual private durable identity abuse budget",
+      "date": "2027-01-01",
+      "commit": "8d5861da298f8c522eeddf104ebc009f26483518",
+      "result": "Actual private stage187+/572− (global600, binding24, credential48, exact owner100, onboarding grant24, separate HMAC keys and ≤2400 rows, generic429, independent committed DB and retained originals), full local4cf561b native52/0 and28/0. Remote target/package/browser429 and network/BFF failed verification acceptance separate."
     }
   ],
   "blockers": [
@@ -687,11 +711,11 @@
     "NS-23 actual isolated typed production archive and logout verified; actual protected BFF/host acceptance pending"
   ],
   "nextActions": [
-    "Verify exact new session-management branch full CI and actual browser account/session controls; preserve existing tested pins.",
-    "Complete actual optimized private whole-web stage and full account independent browser NDJSON download; retention and large archive policy open.",
-    "Obtain owner-approved recovery policy, physical devices, actual host/private TLS stage, external key storage/RPO/RTO, reviewed abuse controls and final release authorization."
+    "Verify exact rate branch all five backend CI jobs and actual BFF account/session controls and full NDJSON byte/category/footer download against pinned tested stage.",
+    "Connect reviewed independent pre-verification cost lane to actual BFF verify paths and verify direct-peer Nginx source limit, 429/error/integrity; no public host.",
+    "Obtain owner-approved recovery/retention policy, physical passkeys, real host/TLS staging, external key storage/RPO/RTO, reviewed collector/alerts and final release authorization."
   ],
   "phase0BaselineComplete": true,
-  "activeWork": "Exact59fd all five backend CI green, actual frontend lifecycle/original-exit native browser green on pinned91017; next session-management local actual runtime and full native regression green, remote CI pending; optimized whole-web package and full account browser export separate.",
+  "activeWork": "Exactde78 all five backend CI green, exact55b9 whole-web optimized packaged browser/PG proof against91017 green; next rate candidate local actual runtime and complete native regression green, remote CI pending; full account browser and session controls pending.",
   "phase1HostStatus": "BLOCKED"
 }

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Private production entry rate-refusal response",
+  "description": "Additive error contract for the existing private entry and lifecycle routes. No quota, identifier or account existence detail.",
+  "type": "object",
+  "properties": {
+    "error": {"const": "rate_limited"},
+    "requestId": {"type": "string", "minLength": 36, "maxLength": 36, "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])"},
+    "retryable": {"const": true}
+  },
+  "required": ["error", "requestId", "retryable"],
+  "additionalProperties": false
+}

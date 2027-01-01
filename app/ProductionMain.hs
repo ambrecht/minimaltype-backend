@@ -22,6 +22,7 @@ import Infrastructure.HTTP.ProductionArchiveTransport
 import Infrastructure.HTTP.ProductionEntryKey
 import Infrastructure.HTTP.ProductionEntryTransport
 import Infrastructure.HTTP.ProductionObservability
+import Modules.Identity.ProductionEntry (mkEntryRateKey)
 import Modules.Sync.Cursor (mkCursorSecret)
 import Network.Socket (SockAddr)
 import Network.Wai (Application)
@@ -47,15 +48,17 @@ runCandidate = do
   entryKey <- readSecret config "prod_entry.key"
   archiveKey <- readSecret config "prod_archive.key"
   cursorBytes <- readSecret config "prod_cursor.key"
+  rateBytes <- readSecret config "prod_rate.key"
   appPassword <- readSecret config "prod_app.password"
   bearerPassword <- readSecret config "prod_bearer.password"
   entryPassword <- readSecret config "prod_entry.password"
-  unless (length (nub [entryKey, archiveKey, cursorBytes, appPassword, bearerPassword, entryPassword]) == 6 && entryId /= archiveId) (fail "separate credentials required")
+  unless (length (nub [entryKey, archiveKey, cursorBytes, rateBytes, appPassword, bearerPassword, entryPassword]) == 7 && entryId /= archiveId) (fail "separate credentials required")
   activeEntry <- require (mkEntryServiceKey entryId entryKey)
   now <- getCurrentTime
   ring <- require (mkEntryKeyRing now activeEntry Nothing)
   archive <- require (mkArchiveServiceKey archiveId archiveKey)
   cursor <- require (mkCursorSecret cursorBytes)
+  rate <- require (mkEntryRateKey rateBytes)
   archivePlan <- plan config "prod_stage_app" ["genesis_app", "genesis_prod_context_api"] 2 appPassword
   bearerPlan <- plan config "prod_stage_bearer" ["genesis_prod_bearer_api"] 1 bearerPassword
   entryPlan <- plan config "prod_stage_entry" ["genesis_prod_entry_api", "genesis_prod_lifecycle_api"] 1 entryPassword
@@ -64,7 +67,7 @@ runCandidate = do
   limits <- require (mkArchiveLimits 3700000 3800000)
   withRoleComposition composition $ \pools -> withReadinessMonitor policy pools $ \monitor -> do
     awaitReady 100 monitor
-    (entryApp, entryAdmission) <- productionEntryApplicationObserved ring pools
+    (entryApp, entryAdmission) <- productionEntryApplicationObserved rate ring pools
     (archiveApp, archiveAdmission) <- productionArchiveApplicationObserved archive limits pools monitor cursor
     entryMetrics <- newRequestMetrics
     archiveMetrics <- newRequestMetrics
@@ -157,11 +160,11 @@ connectStage (Config _ host port _ _ _ _) role groups password =
 stageProbe :: T.Text -> Connection -> IO Bool
 stageProbe role connection = do
   rows <- query_ connection "SELECT current_database()::text, current_user::text, session_user::text, NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls), current_setting('max_connections')::integer>=12, (SELECT array_agg(marker) FROM public.prod_stage_marker)=ARRAY['MINIMALTYPE_PRODUCTION_STAGE_ONLY']::text[] FROM pg_roles WHERE rolname=current_user" :: IO [(T.Text, T.Text, T.Text, Bool, Bool, Maybe Bool)]
-  privileges <- query_ connection "SELECT has_function_privilege(current_user,'genesis.prod_context_token_valid(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_authenticate_session(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_issue_authentication_challenge(bytea,bytea,integer)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_issue_stepup_challenge(bytea,bytea,bytea,integer,text,bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_list_active_credentials(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_list_active_sessions(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_revoke_other_session(bytea,bytea,bytea,bytea)','EXECUTE')" :: IO [(Bool, Bool, Bool, Bool, Bool, Bool, Bool)]
+  privileges <- query_ connection "SELECT has_function_privilege(current_user,'genesis.prod_context_token_valid(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_authenticate_session(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_issue_authentication_challenge(bytea,bytea,integer)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_issue_stepup_challenge(bytea,bytea,bytea,integer,text,bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_list_active_credentials(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_list_active_sessions(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_revoke_other_session(bytea,bytea,bytea,bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_charge_entry_rate(bytea,bytea,bytea,bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_rate_authenticated_owner(bytea)','EXECUTE')" :: IO [(Bool, Bool, Bool, Bool, Bool, Bool, Bool, Bool, Bool)]
   let expected = case role of
-        "prod_stage_app" -> [(True, False, False, False, False, False, False)]
-        "prod_stage_bearer" -> [(False, True, False, False, False, False, False)]
-        "prod_stage_entry" -> [(False, False, True, True, True, True, True)]
+        "prod_stage_app" -> [(True, False, False, False, False, False, False, False, False)]
+        "prod_stage_bearer" -> [(False, True, False, False, False, False, False, False, False)]
+        "prod_stage_entry" -> [(False, False, True, True, True, True, True, True, True)]
         _ -> []
   pure (rows == [(database, role, role, True, True, Just True)] && privileges == expected)
 

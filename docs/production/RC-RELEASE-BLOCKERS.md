@@ -5,6 +5,19 @@ must work across browser, trusted BFF, Haskell, PostgreSQL, package and
 operations before any authorized public multi-user release. Do not equate
 synthetic tests, a private package, real hosting, or physical passkey acceptance.
 
+## Current release checklist (2027-01-01)
+
+| Gate | Actual evidence / next mandatory acceptance |
+|---|---|
+| Backend full account RC | Exact59fd all five CI green, independently verified encrypted stage restore artifact18400978869. |
+| Real browser auth/archive/credential lifecycle and paged original exit | Exact frontend1eabb / backend91017 ordinary22+/10− and lifecycle24+/11−, separate real virtual WebAuthn credentials and two-owner independently checked originals/downloads; exact optimized packaged web stage still separate. |
+| Own other-session management | Remote de78e04c CI pending; actual local stage86+/70− and native52/0+28/0; actual frontend session list/revoke UI and physical device still required. |
+| Durable backend identity abuse budget | Local actual private rate stage187+/572−, global600, subject caps, bounded HMAC counters; native regression/remote CI pending. Actual ingress connected-peer and pre-verifier/BFF failures, distributed fairness and operational policy not accepted. |
+| Full account export | Exact59fd actual >50k and private NDJSON byte/category/footer and revocation cleanup; actual browser streaming/download, larger archive and explicit retention/tombstone policy pending. |
+| Recovery | Second independently enrolled passkey demonstrated synthetically; owner must choose lost-all-keys recovery policy ADR007, actual physical devices and recovery test. No public reset. |
+| Operational release | Exact private whole-web package with trusted TLS and isolated roles; owner-approved staging host and physical tests, offsite key custody and actual RPO/RTO, reviewed collector/alerts, source rate/rollout/rollback, retention and legal account lifecycle decisions. |
+| Launch authorization | **NOT READY**: do not activate public signup, payments, LIVE, deletion or a production host; require explicit owner approval after the preceding gates. |
+
 ## Identity and recovery
 
 **Working candidate:** genuine preauthorized initial onboarding, discoverable
@@ -17,14 +30,14 @@ single-owner, one-use and max 30 minutes; current native stage fixture
 provisions it synthetically. No public registration, email, password reset,
 automatic old-account link or operator takeover.
 
-**Small next UX correction:** authenticated list of **own active credential
+**Actual credential UX and next session UI:** authenticated list of **own active credential
 identifiers and creation time, current-credential marker** only, via narrow
 definer/entry capability. Never expose public keys, user handles, hashes,
 token data, other owners or arbitrary selector. No fabricated device label or
 last-used timestamp: schema stores only createdAt and revocation, with separate
 session provenance timestamps. Display current credential and age, explicit
 confirmation of exact target; last-key protection remains DB authority.
-Only then expose intuitive credential removal UI.
+Credential removal and second credential actual browser lifecycle are verified; next own-session overview and other-session revoke uses separate opaque reference, no guessed device metadata.
 
 **First real controlled onboarding:** owner-approved operator-only tool on the
 authorized host, not a public endpoint. Immutable random owner/handle,

@@ -118,3 +118,8 @@ and offline drafts independent of all remote operations.
 
 No host, public preview alias, paid service, real user, production deployment
 or destructive migration is authorized by this runbook.
+
+## Entry abuse budget
+
+Backend-only `prod_rate.key` is separate from entry/archive/cursor keys,
+never mounted into Next or ingress. See [private rate contract](../../contracts/docs/internal-production-entry-rate-v1.md) for fixed stage budgets, generic429 and remaining actual verified-network/BFF abuse gates. No public ingress activation.

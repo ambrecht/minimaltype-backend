@@ -13,6 +13,7 @@ import pathlib
 import re
 import stat
 import sys
+import time
 from urllib.parse import urlsplit
 
 
@@ -251,7 +252,6 @@ def main():
         # per-page owner scope already proved by a live foreign donor.
     if "--account-full" in sys.argv[1:]:
         import collections
-        import time
         import jsonschema
         account_schema=json.loads((pathlib.Path(fixture["contractPath"]).parent/"internal-account-export-ndjson-v1.schema.json").read_text())
         jsonschema.Draft202012Validator.check_schema(account_schema)
@@ -475,7 +475,66 @@ def main():
         list_credentials(survivor,401)
         require(list_credentials(other)=={encoded(bytes([0x30,2])):True})
         archive_request("GET","/api/v1/sessions/"+originals[1]["sessionId"],owners[1],other)
-    kind="production-session-management-smoke" if len(bearers)==6 else "production-lifecycle-smoke" if len(bearers)==5 else "production-transport-smoke"
+    if "--rate" in sys.argv[1:]:
+        require(len(bearers)==6)
+        # Remain inside one observed minute; no clock changes or rate resets.
+        if time.time()%60>35: time.sleep(61-time.time()%60)
+        window=int(time.time()//60)
+        bogus_challenge=encoded(os.urandom(32))
+        bogus_handle=encoded(os.urandom(32))
+        bogus_credential=encoded(os.urandom(32))
+        repeated_binding=encoded(os.urandom(32))
+        def rejected_lookup(binding,credential,expected):
+            value=request("/auth/credential",{"challenge":bogus_challenge,"binding":binding,
+                "credentialId":credential,"userHandle":bogus_handle},expected)
+            require(value["error"]==("rate_limited" if expected==429 else "unauthenticated"))
+            require(value["retryable"]==(expected==429))
+        for _ in range(24): rejected_lookup(repeated_binding,bogus_credential,401)
+        rejected_lookup(repeated_binding,bogus_credential,429)
+        for _ in range(24): rejected_lookup(encoded(os.urandom(32)),bogus_credential,401)
+        rejected_lookup(encoded(os.urandom(32)),bogus_credential,429)
+        rejected_lookup(encoded(os.urandom(32)),encoded(os.urandom(32)),401)
+        # Current remaining owner can still read, then hits its own aggregate
+        # active-session budget rather than a credential or binding cap.
+        live=tokens[owners[1]][1]
+        headers={"Host":fixture["entryHost"],"X-MinimalType-Production-Entry-Key-Id":fixture["entryKeyId"],
+            "X-MinimalType-Production-Entry-Key":fixture["entryKey"],"Authorization":"Bearer "+live}
+        own_success=0
+        for _ in range(101):
+            with contextlib.closing(http.client.HTTPConnection("127.0.0.1",entry.port,timeout=7)) as connection:
+                connection.request("GET","/internal/v1/prod-entry/sessions",headers=headers)
+                response=connection.getresponse(); value=json.loads(response.read())
+                require(response.getheader("Cache-Control")=="no-store" and response.status in (200,429))
+                if response.status==429:
+                    require(value["error"]=="rate_limited" and value["retryable"] is True)
+                    negatives+=1
+                    break
+                require(set(value)=={"sessions"} and len(value["sessions"])==1)
+                positives+=1; own_success+=1
+        else: raise RuntimeError("owner budget did not refuse")
+        require(0<own_success<=100)
+        # Unknown subjects cannot cause unbounded key cardinality or bypass
+        # the same global cap by rotating a browser binding or credential.
+        global_refused=False
+        for _ in range(601):
+            payload={"challenge":bogus_challenge,"binding":encoded(os.urandom(32)),
+                "credentialId":encoded(os.urandom(32)),"userHandle":bogus_handle}
+            headers={"Host":fixture["entryHost"],"Content-Type":"application/json",
+                "X-MinimalType-Production-Entry-Key-Id":fixture["entryKeyId"],
+                "X-MinimalType-Production-Entry-Key":fixture["entryKey"]}
+            with contextlib.closing(http.client.HTTPConnection("127.0.0.1",entry.port,timeout=7)) as connection:
+                connection.request("POST","/internal/v1/prod-entry/auth/credential",json.dumps(payload,separators=(",",":")),headers)
+                response=connection.getresponse(); value=json.loads(response.read())
+                require(response.getheader("Cache-Control")=="no-store" and response.status in (401,429))
+                negatives+=1
+                if response.status==429:
+                    require(value["error"]=="rate_limited" and value["retryable"] is True)
+                    global_refused=True; break
+        require(global_refused and int(time.time()//60)==window)
+        rejected_lookup(encoded(os.urandom(32)),encoded(os.urandom(32)),429)
+        # Archive lane remains independent even when entry budget exhausted.
+        archive_request("GET","/api/v1/sessions/"+originals[1]["sessionId"],owners[1],live)
+    kind="production-rate-smoke" if "--rate" in sys.argv[1:] else "production-session-management-smoke" if len(bearers)==6 else "production-lifecycle-smoke" if len(bearers)==5 else "production-transport-smoke"
     report = {"kind":kind,"registeredOwners":2,"committedGrants":len(bearers),"positiveChecks":positives,"negativeChecks":negatives,"bearers":bearers,"revokedBearers":revoked,"originals":originals}
     require(private_read(report_path) == b"")
     fd = os.open(report_path, os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW)
