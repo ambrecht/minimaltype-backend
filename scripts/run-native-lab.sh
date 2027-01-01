@@ -416,7 +416,7 @@ apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql
 "${identity_http_command[@]}"
 # Test-only disposable login memberships: always clean before restore seed.
 "${psql[@]}" -d mt_genesis_lab -f test/prod-context-lab-setup.sql
-if MT_CONTEXT_LAB_ADMIN="$(id -un)" "${production_context_command[@]}"; then
+if "${psql[@]}" -d mt_genesis_lab -f test/prod-tenant-lab-setup.sql && MT_CONTEXT_LAB_ADMIN="$(id -un)" "${production_context_command[@]}"; then
     "${psql[@]}" -d mt_genesis_lab -f test/prod-context-lab-cleanup.sql
 else
     context_status=$?

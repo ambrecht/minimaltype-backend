@@ -164,3 +164,20 @@ Commit 1e77b984c19be8b933a345287d5f9a8e090c2bc7, exact clean local full exit0; [
 | Transient roles and native regression | PASS | Cleanup verifies zero production group members, 19 migration repeat, old canonical state, 35 exact restored tables/schema/roles, 1 typed example + 52 foundation examples / 0 failures, 400 properties, 9 schemas, ordinary TENANT-03 and hosted Alpha/MVP. |
 | Exact remote/packaged CI | NOT TESTED | Remote clean repetition and four exact CI jobs required; actual packaged zero production runtime members assertion added. |
 | Production end-to-end | NOT TESTED | No runtime/public route; actual WebAuthn/BFF/recovery/100 production-provenance owners and concurrent capacity still open. |
+
+### NS-23 / ID-01 019 exact isolated typed namespace PASS
+
+Commit ffc7cab3071f6f4c515f0dd40f82560a09a993a2, exact clean repeat full exit0 after initial environmental ENOSPC in last MVP fixture (not suppressed; only stopped synthetic compiled build directories cleaned, all DBs retained); [CI 53087922322](https://github.com/ambrecht/minimaltype-backend/actions/runs/53087922322) native164392529820, target164392530016, adapter164392530057 all success; [package 53087922318/164392529695](https://github.com/ambrecht/minimaltype-backend/actions/runs/53087922318/job/164392529695) actual no synthetic context roles/production memberships and verified runtime restore PASS, artifact18381692423 7d. Actual typed restricted-role 1/0, exact namespace/context revalidation/no fallback, receipt rollback/GUC reuse and previous legacy compatibility, cleanup, 19 hashes/repeat,35 exact restored tables,52/0+400+9,ordinary100/398/900+300. Production-provenance 100-owner proof, actual WebAuthn/BFF, recovery and real production acceptance still NOT TESTED.
+
+### TENANT-03 / 020 local isolated production-provenance typed matrix
+
+Base ffc7cab3071f6f4c515f0dd40f82560a09a993a2, test-only patch SHA256 d3e76b67b82b9a138f71405c3e4bce49b8a29a49b803860ac582074c21f4a2ce.
+
+| Scope | Status (isolated candidate) | Actual evidence |
+| --- | --- | --- |
+| 100 distinct production-provenance owners | PASS | Actual 013/015 restricted SQL issuance, 100 credential/200 distinct hash-only session markers, 2 bearer +2 app connections, exact four temporary role membership edges/no admin or SET. |
+| Independent typed archive/replay/read and persistence | PASS | 300 byte-exact originals/receipts/changes, actual shared ID scope, independent bearer reads, persisted equivalent receipt JSON and change semantics, per-owner sync_seq3, eight non-020 synthetic row fingerprints unchanged. |
+| Frozen delta/snapshot donor isolation | PASS | 100 actual distinct signed delta and snapshot continuations each, live donor before/after 100 ring substitutions, third append excluded from frozen highWater2 then exactly seq3 resumed. |
+| Negative scoped operations | PASS | 500 cross-scope +500 separate conflict/protocol (including own operation conflict, purpose swaps and signature tamper), 100 injected receipt SQL rollback/reuse and GUC reset. No cross-scope success. |
+| Full production gates | NOT TESTED | Test-only, sequential synthetic proof; no concurrency/load/physical authenticator, public API/BFF, live host or production acceptance. |
+| Exact remote CI | NOT TESTED | Exact clean repeat and native/target/adapter/package required. |
