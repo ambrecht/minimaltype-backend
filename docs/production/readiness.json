@@ -1,0 +1,94 @@
+{
+  "project": "GENESIS-PRODUCTION",
+  "commit": "951a32c4c4462b0498355f3a5f0ca43a584eacd6",
+  "commitMeaning": "Exact independently tested source/CI baseline; documentation-only follow-up commit cannot self-reference its own SHA",
+  "phase": 0,
+  "releaseStatus": "NOT_READY",
+  "asOf": "2027-01-01",
+  "gates": {
+    "dataIntegrity": "NOT TESTED",
+    "tenantIsolation": "NOT TESTED",
+    "authentication": "FAIL",
+    "accountLifecycle": "FAIL",
+    "synchronization": "NOT TESTED",
+    "completeExport": "FAIL",
+    "concurrency": "NOT TESTED",
+    "performance": "NOT TESTED",
+    "security": "NOT TESTED",
+    "observability": "FAIL",
+    "availability": "NOT TESTED",
+    "disasterRecovery": "BLOCKED",
+    "fullRestore": "NOT TESTED",
+    "migrations": "NOT TESTED",
+    "soak24h": "NOT TESTED",
+    "pipeline": "NOT TESTED",
+    "deployment": "BLOCKED",
+    "billing": "NOT TESTED",
+    "searchLive": "FAIL"
+  },
+  "counts": {
+    "PASS": 0,
+    "FAIL": 5,
+    "BLOCKED": 2,
+    "NOT TESTED": 12
+  },
+  "evidence": [
+    {
+      "status": "PASS",
+      "scope": "native baseline; not full production gate",
+      "date": "2027-01-01",
+      "commit": "951a32c4c4462b0498355f3a5f0ca43a584eacd6",
+      "environment": "GitHub Actions Debian13 GHC9.6.6 PostgreSQL17.12 disposable synthetic runtime",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53063108481/job/164312608967",
+      "result": "52 Hspec 0 failures; 400 property cases; 27-table restore; collision retry; 9 schema; 9 actual API operations and 17 planned refused",
+      "command": "scripts/provision-lab.sh && bash scripts/test-restore-port-collision.sh && scripts/check-haskell-format.sh && scripts/check-source.sh && scripts/run-native-lab.sh --randomize --seed 731711 && python3 contracts/contract-tests/test_schemas.py && python3 test/mvp-instance.py"
+    },
+    {
+      "status": "PASS",
+      "scope": "adapter baseline",
+      "date": "2027-01-01",
+      "commit": "951a32c4c4462b0498355f3a5f0ca43a584eacd6",
+      "environment": "CI Node24.24.0",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53063108481",
+      "result": "adapter job success",
+      "command": "npm ci --ignore-scripts --no-audit --no-fund && npm run format:check && npm run typecheck && npm test"
+    },
+    {
+      "status": "PASS",
+      "date": "2027-01-01",
+      "commit": "951a32c4c4462b0498355f3a5f0ca43a584eacd6",
+      "environment": "cloud Linux x86_64",
+      "scope": "local static fixtures",
+      "result": "11 migration hashes; 3 shell syntax checks; diff check; 9 schema tests passed",
+      "command": "(cd migrations && sha256sum -c manifest.sha256); bash -n individually on three restore scripts; git diff --check f2720797..HEAD; python3 contracts/contract-tests/test_schemas.py"
+    },
+    {
+      "status": "NOT TESTED",
+      "scope": "target-stack CI (in progress)",
+      "commit": "951a32c4c4462b0498355f3a5f0ca43a584eacd6",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53063108481"
+    },
+    {
+      "status": "NOT TESTED",
+      "scope": "packaging CI (in progress)",
+      "commit": "951a32c4c4462b0498355f3a5f0ca43a584eacd6",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53063108534"
+    }
+  ],
+  "blockers": [
+    "OPS-06 legitimate read-only actual host/deployment/owner device evidence absent",
+    "DR-11 external key/storage and operational design not approved/verified",
+    "ID-01 singleton and TRUST-02 privileged attestation; production identity missing",
+    "TENANT-03 100 distinct tenants not proved",
+    "EXIT-10 existing snapshot cap prevents complete large export",
+    "LIFE-12 lifecycle not implemented",
+    "POOL-07 bounded capacity absent",
+    "SEC-13 comprehensive security pipeline unproved",
+    "PERF-16 concurrency/soak/SLO measurements absent"
+  ],
+  "nextActions": [
+    "verify exact source CI completion and document readback",
+    "TENANT-03 isolated 100-tenant tests against current role/transaction design",
+    "ID-01/TRUST-02 review ADR before production identity implementation"
+  ]
+}

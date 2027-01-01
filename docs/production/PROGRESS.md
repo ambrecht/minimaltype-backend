@@ -1,0 +1,12 @@
+# Development log
+
+## GENESIS-PRODUCTION-0001 — 2027-01-01 (phase 0)
+
+- Prior handover exact backend commit c85fa9f23dd506210a0762442f7546076241a3ef; untouched prior main/alpha/lab refs.
+- Cloned clean dedicated local checkout of lab f2720797; read AGENTS/quality guide, current runtime and dependency/migration/role/contract/backup/CI/docs, relevant frontend Alpha BFF boundaries and prior exact CI. No local or remote uncommitted runtime changes.
+- Reviewed all restore-only delta and historic green CI. New dev branch `genesis/production-readiness` from f2720797 and exact source CI commit `951a32c4c4462b0498355f3a5f0ca43a584eacd6` (two workflow allowlist edits, no runtime changes, non-force expected-SHA update). All prior refs preserved.
+- New branch CI started: 53063108481 native/target/adapter, 53063108534 packaged. Native/adapter completed success; log inspection 52 Hspec / 0 failures, 400 property cases, 9 schema, SQL/HTTP/restore tests, exact fingerprint and roles on 27 tables, forced bind-collision retry. Target-stack/package in progress when this document recorded; must update evidence when complete. Local actual 11 manifest checks, 3 shell syntax, diff check and 9 schemas passed. No local native runtime toolchain; CI runs actual pinned Haskell/PostgreSQL.
+- Created baseline, architecture, threat model, risk register, roadmap, acceptance criteria, test matrix, decision log and structured readiness. Independent read-only security/ops reviews incorporated. No source feature implemented, no production deployment/read/write/security/load probe. No actual host or device evidence; exact operations/physical gate blocked. No measured representative performance (do not claim capacity).
+- Current P0 priorities [risk register](RISK_REGISTER.md): identity/trust/rate/session, tenant/security, actual host, bounded pool/health, integrity/three-device/export, DR/lifecycle/release/perf.
+- Production gates 0 PASS / 5 FAIL / 2 BLOCKED / 12 NOT TESTED; scoped synthetic PASS in test matrix remains real evidence, not release acceptance.
+- Rollback: no release to roll back; revert additive branch-only workflow/docs commit if necessary without touching alpha, lab or main. Next: finish exact CI, verify document read-back & source branch, review Phase0 with owner delegate, then first isolated TENANT-03 regression baseline before changing authentication or pooling; prepare ID-01/TRUST-02 ADR. Hold deployment/migrations on real data/irreversible actions.
