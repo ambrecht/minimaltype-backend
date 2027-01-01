@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "e8a6d4c1348e4b5b46ee67c88be934b6c5db223b",
-  "commitMeaning": "Last exact fully tested source commit (disabled production identity storage migration012); later documentation-only commits do not change runtime",
+  "commit": "8a4fb1b9ba85ed337eab04ee6284cac7ab0ae629",
+  "commitMeaning": "Last exact fully tested documentation-only storage closure (same source as tested e8a6d4c); migration013 local candidate tested, exact remote CI pending",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -163,25 +163,57 @@
       "retentionDays": 7,
       "command": "bash deployment/alpha/assemble-release.sh && bash deployment/alpha/test-release.sh release",
       "result": "012 manifest/repeat,authenticated readiness,anonymous denial,restart,independent original-verified restore; no deployment"
+    },
+    {
+      "status": "PASS",
+      "scope": "storage closure documentation-only exact duplicate CI",
+      "date": "2027-01-01",
+      "commit": "8a4fb1b9ba85ed337eab04ee6284cac7ab0ae629",
+      "environment": "CI native+target+adapter and Linux-amd64 packaged isolated Alpha",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53070225870",
+      "packageRun": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53070225863",
+      "result": "Both workflows success; no runtime difference from fully verified e8a6d4c; no deployment"
+    },
+    {
+      "status": "PASS",
+      "scope": "local migration013 isolated preauthorized onboarding SQL candidate, exact CI pending",
+      "date": "2027-01-01",
+      "baseCommit": "8a4fb1b9ba85ed337eab04ee6284cac7ab0ae629",
+      "codePatchSha256": "b9b56a39d4d336beb74aff3bd8229285616509b3c708f43d465132f59048360d",
+      "migrationSha256": "89f75aed60a9098a020f9be400b1212d3876edc72f4c99961ff2a4ecbb175b6a",
+      "environment": "pinned Debian13 GHC9.6.6 PostgreSQL17.12 disposable local labs",
+      "command": "bash scripts/test-restore-port-collision.sh && bash scripts/check-haskell-format.sh && bash scripts/check-source.sh && bash scripts/run-native-lab.sh --randomize --seed 731711 && python3 contracts/contract-tests/test_schemas.py && python3 test/mvp-instance.py",
+      "result": "Two full local runs exit0, strengthened verified transactionid blocker PID; 13 migrations/repeat, prior Alpha/ordinary hash unchanged, actual preauthorized/replay/collision/one-use and NOLOGIN ACL, concurrent same challenge one grant, both held uniqueness expiry rollback, fresh/upgraded/restored 32 tables, 52/0,400 properties,9 schema,TENANT-03,standalone MVP; no public runtime/auth"
+    },
+    {
+      "status": "FAIL",
+      "scope": "NS-23 future production namespace isolation gate, synthetic baseline only; disabled lane",
+      "date": "2027-01-01",
+      "baseCommit": "8a4fb1b9ba85ed337eab04ee6284cac7ab0ae629",
+      "codePatchSha256": "b9b56a39d4d336beb74aff3bd8229285616509b3c708f43d465132f59048360d",
+      "environment": "local disposable onboarding SQL role test",
+      "result": "generic ordinary authenticate_session still sees newly marked prod session, Alpha rejects; no public path or existing members. Must prove explicit bidirectional exclusion before production runtime binding."
     }
   ],
   "blockers": [
     "OPS-06 legitimate read-only actual host/deployment/owner device evidence absent",
     "DR-11 external key/storage and operational design not approved/verified",
-    "ID-01 disabled production identity storage verified on exact source; ceremony authority, production verifier/BFF credentials, public account/recovery/lifecycle not implemented; TRUST-02 remains unaccepted",
+    "ID-01 local isolated preauthorized onboarding verified-result transition only; no discoverable login, actual verifier/BFF scope, self-service, recovery or production auth; exact CI pending",
     "TENANT-03 ordinary 100-owner test passed; production identity, pool, new endpoints and complete product isolation unproved",
     "EXIT-10 existing snapshot cap prevents complete large export",
     "LIFE-12 lifecycle not implemented",
     "POOL-07 bounded capacity absent",
     "SEC-13 comprehensive security pipeline unproved",
-    "PERF-16 concurrency/soak/SLO measurements absent"
+    "PERF-16 concurrency/soak/SLO measurements absent",
+    "NS-23 disabled generic ordinary lookup still sees production marker; gate 014 bidirectional lookup/context/revoke namespace isolation before any production runtime"
   ],
   "nextActions": [
-    "migration013 preauthorized one-use initial onboarding SQL transition only: scoped NOLOGIN API, owner lock, grant/challenge/browser binding/policy/handle/expiry, post-wait expiry recheck, fresh atomic marker, concurrent one grant and collision rollback",
-    "migration014 discoverable authentication/verified counter+BE/CAS/provenance lookup negatives",
-    "coordinate production BFF verifier route and scoped service keys only after isolated acceptance"
+    "complete exact migration013 isolated CI",
+    "migration014 NS-23 bidirectional namespace lookup/context/revoke isolation and exact negative tests, no runtime binding",
+    "migration015 isolated discoverable authentication, owner/handle/challenge/expiry/BE/CAS/marker and actual concurrency rollback",
+    "coordinate production verifier, BFF scoped keys and runtime only after isolated acceptance"
   ],
   "phase0BaselineComplete": true,
-  "activeWork": "ID-01/TRUST-02 storage-only slice verified; next migration013 isolated preauthorized onboarding transitions",
+  "activeWork": "ID-01 preauthorized initial onboarding SQL transition only; NS-23 explicit namespace separation mandatory next",
   "phase1HostStatus": "BLOCKED"
 }

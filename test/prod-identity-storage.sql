@@ -324,8 +324,12 @@ DECLARE
     role_name text;
     relation_name text;
     procedure_name text;
+    column_name text;
+    allowed_select text[];
+    allowed_insert text[];
+    allowed_update text[];
     roles text[] := ARRAY['genesis_prod_storage_owner','genesis_prod_identity_api','genesis_prod_lookup','genesis_prod_issuer'];
-    denied_roles text[] := ARRAY['genesis_app','genesis_auth','genesis_alpha_auth','genesis_prod_identity_api','genesis_prod_lookup','genesis_prod_issuer'];
+    denied_roles text[] := ARRAY['genesis_app','genesis_auth','genesis_alpha_auth','genesis_identity_maintenance','genesis_prod_identity_api','genesis_prod_lookup'];
     relations text[] := ARRAY['prod_user_handles','prod_credentials','prod_onboarding_grants','prod_session_grants','prod_ceremonies'];
     procedures text[] := ARRAY['prod_preserve_handle_binding','prod_preserve_credential_binding','prod_preserve_onboarding_grant','prod_preserve_session_provenance','prod_preserve_ceremony_binding'];
 BEGIN
@@ -357,6 +361,63 @@ BEGIN
                 RAISE EXCEPTION 'production identity raw table privilege granted';
             END IF;
         END LOOP;
+        -- Migration 013 intentionally enables only the bounded initial
+        -- onboarding definer's NOLOGIN issuer column permissions. Check
+        -- the exact grant set rather than weaken migration012 ACL coverage.
+        allowed_select := CASE relation_name
+            WHEN 'prod_user_handles' THEN ARRAY['owner_id','user_handle']
+            WHEN 'prod_credentials' THEN ARRAY['owner_id','credential_id']
+            WHEN 'prod_onboarding_grants' THEN ARRAY['owner_id','grant_hash','issued_at','expires_at','consumed_at']
+            WHEN 'prod_ceremonies' THEN ARRAY['challenge_hash','browser_binding_hash','purpose','policy_version',
+                'owner_id','onboarding_grant_hash','issued_at','expires_at','used_at','attempt_count']
+            ELSE ARRAY[]::text[] END;
+        allowed_insert := CASE relation_name
+            WHEN 'prod_credentials' THEN ARRAY['owner_id','credential_id','public_key_cose','algorithm','sign_count','backup_eligible','backup_state','created_at']
+            WHEN 'prod_session_grants' THEN ARRAY['token_hash','owner_id','credential_id','authenticated_at']
+            WHEN 'prod_ceremonies' THEN ARRAY['challenge_hash','browser_binding_hash','purpose','policy_version',
+                'owner_id','onboarding_grant_hash','issued_at','expires_at']
+            ELSE ARRAY[]::text[] END;
+        allowed_update := CASE relation_name
+            WHEN 'prod_onboarding_grants' THEN ARRAY['consumed_at']
+            WHEN 'prod_ceremonies' THEN ARRAY['used_at','attempt_count']
+            ELSE ARRAY[]::text[] END;
+        IF has_table_privilege('genesis_prod_issuer','genesis.'||relation_name,
+            'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') THEN
+            RAISE EXCEPTION 'production issuer gained full-table authority';
+        END IF;
+        FOR column_name IN SELECT attname::text FROM pg_attribute
+            WHERE attrelid=('genesis.'||relation_name)::regclass AND attnum>0 AND NOT attisdropped
+        LOOP
+            IF has_column_privilege('genesis_prod_issuer','genesis.'||relation_name,column_name,'SELECT')
+                   IS DISTINCT FROM (column_name=ANY(allowed_select))
+               OR has_column_privilege('genesis_prod_issuer','genesis.'||relation_name,column_name,'INSERT')
+                   IS DISTINCT FROM (column_name=ANY(allowed_insert))
+               OR has_column_privilege('genesis_prod_issuer','genesis.'||relation_name,column_name,'UPDATE')
+                   IS DISTINCT FROM (column_name=ANY(allowed_update))
+               OR has_column_privilege('genesis_prod_issuer','genesis.'||relation_name,column_name,'REFERENCES') THEN
+                RAISE EXCEPTION 'unexpected production issuer column permission: %.%',relation_name,column_name;
+            END IF;
+        END LOOP;
+    END LOOP;
+    FOR column_name IN SELECT attname::text FROM pg_attribute
+        WHERE attrelid='genesis.auth_sessions'::regclass AND attnum>0 AND NOT attisdropped
+    LOOP
+        IF has_column_privilege('genesis_prod_issuer','genesis.auth_sessions',column_name,'INSERT')
+                IS DISTINCT FROM (column_name=ANY(ARRAY['token_hash','owner_id','family_id','created_at','expires_at','last_seen_at']))
+           OR has_column_privilege('genesis_prod_issuer','genesis.auth_sessions',column_name,'SELECT,UPDATE,REFERENCES') THEN
+            RAISE EXCEPTION 'unexpected production issuer session column permission';
+        END IF;
+    END LOOP;
+    FOR column_name IN SELECT attname::text FROM pg_attribute
+        WHERE attrelid='genesis.accounts'::regclass AND attnum>0 AND NOT attisdropped
+    LOOP
+        IF has_column_privilege('genesis_prod_issuer','genesis.accounts',column_name,'SELECT')
+                IS DISTINCT FROM (column_name=ANY(ARRAY['owner_id','state']))
+           OR has_column_privilege('genesis_prod_issuer','genesis.accounts',column_name,'UPDATE')
+                IS DISTINCT FROM (column_name='sync_seq')
+           OR has_column_privilege('genesis_prod_issuer','genesis.accounts',column_name,'INSERT,REFERENCES') THEN
+            RAISE EXCEPTION 'unexpected production issuer account-lock column permission';
+        END IF;
     END LOOP;
     FOREACH procedure_name IN ARRAY procedures LOOP
         IF NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
@@ -368,7 +429,7 @@ BEGIN
                WHERE n.nspname='genesis' AND p.proname=procedure_name AND a.grantee=0) THEN
             RAISE EXCEPTION 'unsafe trigger owner/search path or PUBLIC permission';
         END IF;
-        FOREACH role_name IN ARRAY denied_roles LOOP
+        FOREACH role_name IN ARRAY (denied_roles||ARRAY['genesis_prod_issuer']) LOOP
             IF has_function_privilege(role_name,'genesis.'||procedure_name||'()','EXECUTE') THEN
                 RAISE EXCEPTION 'production identity trigger callable by runtime';
             END IF;
@@ -407,5 +468,5 @@ DO $$ BEGIN
     EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 RESET ROLE;
-\echo PASS production identity storage: restricted separate NOLOGIN roles/no membership, fixed invoker trigger search path, PUBLIC/ordinary/Alpha/new runtime rights denied
+\echo PASS production identity storage: separate NOLOGIN roles/no membership, exact narrow issuer columns, fixed invoker triggers, PUBLIC/ordinary/Alpha/API raw rights denied
 ROLLBACK;

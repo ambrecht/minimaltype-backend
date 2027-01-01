@@ -44,6 +44,7 @@ done < migrations/manifest.sha256
   INSERT INTO public.prod_identity_fresh_lab_marker VALUES ('GENESIS_SYNTHETIC_PROD_STORAGE_FRESH_LAB_ONLY');
   REVOKE ALL ON public.prod_identity_fresh_lab_marker FROM PUBLIC;"
 "${psql[@]}" -d mt_genesis_alpha -f test/prod-identity-storage.sql
+"${psql[@]}" -d mt_genesis_alpha -f test/prod-identity-onboarding.sql
 python3 - "$MT_ALPHA_SECRET_DIR" <<'PY' | "${psql[@]}" -d mt_genesis_alpha
 from pathlib import Path
 import secrets

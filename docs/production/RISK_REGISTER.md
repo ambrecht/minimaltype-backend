@@ -28,3 +28,9 @@ Priority: P0 security, integrity or release blockers; P1 necessary production fu
 | FUT-22 | P3 | future REFINE cloud revision references, publication network and compaction not release prerequisites unless product scope changes; snapshots currently originals+lifecycle. | separate approved feature design and complete export/epoch/conflict isolation before enabling; no automatic original mutation/deletion. |
 
 All findings are based on inspected source/historical synthetic evidence, not a completed active penetration test or physical host acceptance. Confirmed production functionality gaps do not imply an exploit on the private Alpha. Server access, real data/retention/deletion, paid services, DNS/network, and any public production activation require separately authorized actions.
+
+## New release blocker from migration013 isolated proof
+
+| ID | Priority | Reproducible finding and risk | Required acceptance / verification |
+| --- | --- | --- | --- |
+| NS-23 | P0 | Migration013 synthetic onboarding verifies generic ordinary authenticate_session still sees a production-marked session while hosted Alpha rejects. Disabled API role has no runtime member, so no deployed public exploit; there is a concrete future namespace integration blocker. | Additive migration014 deny production markers in ordinary lookup/transaction revalidation/revoke; require exact production marker with active owner/credential and no ambiguous Alpha marker; separate NOLOGIN context/API role privileges and actual cross-namespace, stale/revoked/expiry, owner/rollback/reuse tests, preserve legitimate ordinary/Alpha and no runtime binding. |

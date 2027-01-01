@@ -346,9 +346,17 @@ apply_lab_migration mt_genesis_lab 012_production_identity_storage.sql
     echo 'Production identity storage migration changed retained prior state.' >&2; exit 1;
 }
 echo 'PASS nonempty production identity storage upgrade preserves old Alpha/ordinary sessions, credentials and originals'
-assert_lab_migrations_complete mt_genesis_lab
 apply_lab_migration mt_genesis_lab 012_production_identity_storage.sql
+apply_lab_migration mt_genesis_lab 013_preauthorized_initial_onboarding.sql
+[[ "$(fingerprint_previous_identity)" == "$previous_identity_before" ]] || {
+    echo 'Initial onboarding migration changed retained prior state.' >&2; exit 1;
+}
+echo 'PASS nonempty onboarding transition migration preserves old Alpha/ordinary state'
+assert_lab_migrations_complete mt_genesis_lab
+apply_lab_migration mt_genesis_lab 013_preauthorized_initial_onboarding.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-identity-storage.sql
+"${psql[@]}" -d mt_genesis_lab -f test/prod-identity-onboarding.sql
+python3 test/prod-onboarding-concurrency.py
 probe_interrupted_migration
 apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql
 "${psql[@]}" -d mt_genesis_lab -f test/fixtures.sql
