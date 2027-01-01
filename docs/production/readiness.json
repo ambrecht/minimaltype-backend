@@ -63,16 +63,26 @@
       "command": "(cd migrations && sha256sum -c manifest.sha256); bash -n individually on three restore scripts; git diff --check f2720797..HEAD; python3 contracts/contract-tests/test_schemas.py"
     },
     {
-      "status": "NOT TESTED",
-      "scope": "target-stack CI (in progress)",
+      "status": "PASS",
+      "scope": "locked target-stack baseline",
+      "date": "2027-01-01",
       "commit": "951a32c4c4462b0498355f3a5f0ca43a584eacd6",
-      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53063108481"
+      "environment": "CI GHC9.10.3/PG17.12 isolated Docker",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53063108481/job/164312609047",
+      "command": "scripts/provision-lab.sh && scripts/provision-stack.sh && scripts/run-native-lab.sh --target-stack",
+      "result": "52 Hspec 0 fails, 400 properties, 27-table exact restore, retained export"
     },
     {
-      "status": "NOT TESTED",
-      "scope": "packaging CI (in progress)",
+      "status": "PASS",
+      "scope": "packaged Alpha candidate baseline",
+      "date": "2027-01-01",
       "commit": "951a32c4c4462b0498355f3a5f0ca43a584eacd6",
-      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53063108534"
+      "environment": "GitHub Actions linux-amd64 packaged isolated synthetic runtime",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53063108534/job/164312608646",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53063108534/artifacts/18369793689",
+      "retentionDays": 7,
+      "command": "bash deployment/alpha/assemble-release.sh && bash deployment/alpha/test-release.sh release",
+      "result": "migration repeat, authenticated readiness, denied anonymous request, restart and hash-verified independent restore; no deployment"
     }
   ],
   "blockers": [
@@ -87,8 +97,8 @@
     "PERF-16 concurrency/soak/SLO measurements absent"
   ],
   "nextActions": [
-    "verify exact source CI completion and document readback",
     "TENANT-03 isolated 100-tenant tests against current role/transaction design",
     "ID-01/TRUST-02 review ADR before production identity implementation"
-  ]
+  ],
+  "phase0BaselineComplete": true
 }

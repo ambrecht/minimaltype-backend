@@ -19,7 +19,7 @@ Statuses exactly PASS / FAIL / BLOCKED / NOT TESTED. PASS requires test date, ex
 | Full restore / DR-11 | NOT TESTED | prior and fresh native 27-table isolated restore PASS at narrow scope; complete host loss/re-enrollment/roles/storage and integration not yet. |
 | Migration tests / REL-14 | NOT TESTED | 11 checksum and native synthetic nonempty migrations PASS; full exact future candidate fresh/nonempty/failure/role restore still required. |
 | 24-hour soak / PERF-16 | NOT TESTED | isolated ≥24h, faults and resources stable, unchanged byte hashes. |
-| Pipeline/release / REL-14, DOC-20 | NOT TESTED | full mandatory production CI with security/tenant/browser/perf/package/rollback; present branch native/adapter pass, target/pack pending, no staging auth gate. |
+| Pipeline/release / REL-14, DOC-20 | NOT TESTED | full mandatory production CI with security/tenant/browser/perf/package/rollback; exact source native/adapter/target/package pass, no full production pipeline or staging auth gate. |
 | Deployment+rollback / OPS-06, REL-14 | BLOCKED | actual exact installed host/ingress/BFF and authorized smoke/rollback not proven; no production deployment authorized. |
 | Billing / BILL-17 | NOT TESTED | mock verified signature/event lifecycle, no real payment activation. |
 | Search & LIVE / SEARCH-18, LIVE-19 | FAIL | internal derived worker/no deployed worker/search API, no owner-safe LIVE implemented; feature acceptance and explicit release approval. |

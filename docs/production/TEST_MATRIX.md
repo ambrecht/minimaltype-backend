@@ -2,7 +2,7 @@
 
 ## Fresh exact source baseline (2027-01-01)
 
-Commit `951a32c4c4462b0498355f3a5f0ca43a584eacd6` (runtime tree derives from 33a8a665 + lab-only correction). Native and adapter completed on exact commit; target/package still in progress at snapshot. PASS here refers to named baseline scope only.
+Commit `951a32c4c4462b0498355f3a5f0ca43a584eacd6` (runtime tree derives from 33a8a665 + lab-only correction). Native, adapter, target-stack and package completed successfully on exact commit. PASS here refers to named baseline scope only.
 
 | Scope | Status | Environment and command / evidence | Result |
 | --- | --- | --- | --- |
@@ -10,8 +10,8 @@ Commit `951a32c4c4462b0498355f3a5f0ca43a584eacd6` (runtime tree derives from 33a
 | Schemas | PASS | same cloud, `python3 contracts/contract-tests/test_schemas.py` | 9/9 actual |
 | Native GHC9.6.6/PostgreSQL17.12 | PASS | [run 53063108481 job 164312608967](https://github.com/ambrecht/minimaltype-backend/actions/runs/53063108481/job/164312608967), disposable Debian 13 container; `scripts/provision-lab.sh && bash scripts/test-restore-port-collision.sh && scripts/check-haskell-format.sh && scripts/check-source.sh && scripts/run-native-lab.sh --randomize --seed 731711 && python3 contracts/contract-tests/test_schemas.py && python3 test/mvp-instance.py` | job completed success 00:37:24 UTC; log GHC9.6.6 PG17.12, 52 examples/0 fails, 400 properties, collision retry + original SHA exact, 9 schema; 27-table count/fingerprint/schema/ownership/policies/role restore; truncated backup denied; 9 actual operations 17 planned refused; hosted and isolated instance lifecycle pass. |
 | Contract adapter | PASS | [same native run](https://github.com/ambrecht/minimaltype-backend/actions/runs/53063108481), Node24.24.0 `npm ci --ignore-scripts --no-audit --no-fund; npm run format:check; npm run typecheck; npm test` | adapter job and validation step success |
-| Target stack | NOT TESTED | [same native run](https://github.com/ambrecht/minimaltype-backend/actions/runs/53063108481), `scripts/provision-stack.sh && scripts/run-native-lab.sh --target-stack` | in progress, not PASS yet |
-| Packaged release | NOT TESTED | [53063108534](https://github.com/ambrecht/minimaltype-backend/actions/runs/53063108534), `bash deployment/alpha/assemble-release.sh; bash deployment/alpha/test-release.sh release` | in progress, not PASS yet; no live deployment |
+| Target stack | PASS | [same native run](https://github.com/ambrecht/minimaltype-backend/actions/runs/53063108481), `scripts/provision-stack.sh && scripts/run-native-lab.sh --target-stack` | [job 164312609047](https://github.com/ambrecht/minimaltype-backend/actions/runs/53063108481/job/164312609047) completed success 00:44:26 UTC; GHC9.10.3, 52/0 Hspec, 400 properties, exact 27-table restore and retained original export. |
+| Packaged release | PASS | [53063108534](https://github.com/ambrecht/minimaltype-backend/actions/runs/53063108534), `bash deployment/alpha/assemble-release.sh; bash deployment/alpha/test-release.sh release` | [job 164312608646](https://github.com/ambrecht/minimaltype-backend/actions/runs/53063108534/job/164312608646) completed success; migration repeat, authenticated readiness, anonymous denial, restart, original-verified independent restore; [artifact 18369793689](https://github.com/ambrecht/minimaltype-backend/actions/runs/53063108534/artifacts/18369793689), 7-day retention; no live deployment |
 | Local full native build | NOT TESTED | cloud lacks pinned GHC/PG/Docker | actual CI above supplies isolated native runtime evidence, no claim local runtime |
 | Actual hosted/physical acceptance | BLOCKED | no legitimate connected server/device access, no private text/logs | no hosted request or active test executed |
 
