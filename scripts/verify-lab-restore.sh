@@ -101,7 +101,7 @@ WHERE rolname IN (
     'genesis_app', 'genesis_auth', 'genesis_token_check', 'genesis_token_revoke', 'genesis_identity_issuer',
     'mt_app', 'mt_auth', 'mt_identity_maintenance',
     'genesis_identity_maintenance', 'genesis_identity_cleanup', 'genesis_alpha_auth', 'genesis_alpha_issuer',
-    'genesis_prod_storage_owner', 'genesis_prod_identity_api', 'genesis_prod_lookup', 'genesis_prod_issuer', 'genesis_prod_context_api', 'genesis_prod_revoker', 'genesis_prod_stepup_issuer'
+    'genesis_prod_storage_owner', 'genesis_prod_identity_api', 'genesis_prod_lookup', 'genesis_prod_issuer', 'genesis_prod_context_api', 'genesis_prod_revoker', 'genesis_prod_stepup_issuer', 'genesis_prod_lifecycle_revoker'
 )
 ORDER BY rolname;
 
@@ -113,8 +113,8 @@ JOIN pg_roles AS member_role ON member_role.oid = membership.member
 JOIN pg_roles AS grantor_role ON grantor_role.oid = membership.grantor
 WHERE member_role.rolname IN ('mt_app', 'mt_auth', 'genesis_token_check', 'genesis_token_revoke', 'genesis_identity_issuer',
     'mt_identity_maintenance', 'genesis_identity_maintenance', 'genesis_identity_cleanup', 'genesis_alpha_auth', 'genesis_alpha_issuer',
-    'genesis_prod_storage_owner', 'genesis_prod_identity_api', 'genesis_prod_lookup', 'genesis_prod_issuer', 'genesis_prod_context_api', 'genesis_prod_revoker', 'genesis_prod_stepup_issuer')
-    OR parent_role.rolname IN ('genesis_prod_storage_owner', 'genesis_prod_identity_api', 'genesis_prod_lookup', 'genesis_prod_issuer', 'genesis_prod_context_api', 'genesis_prod_revoker', 'genesis_prod_stepup_issuer')
+    'genesis_prod_storage_owner', 'genesis_prod_identity_api', 'genesis_prod_lookup', 'genesis_prod_issuer', 'genesis_prod_context_api', 'genesis_prod_revoker', 'genesis_prod_stepup_issuer', 'genesis_prod_lifecycle_revoker')
+    OR parent_role.rolname IN ('genesis_prod_storage_owner', 'genesis_prod_identity_api', 'genesis_prod_lookup', 'genesis_prod_issuer', 'genesis_prod_context_api', 'genesis_prod_revoker', 'genesis_prod_stepup_issuer', 'genesis_prod_lifecycle_revoker')
 ORDER BY parent_role.rolname, member_role.rolname;
 SQL
 }
@@ -132,6 +132,7 @@ echo 'PASS restored login/definer role attributes and runtime memberships'
 "$P/psql" -X "${restore_endpoint[@]}" -d "$database" -v ON_ERROR_STOP=1 -f test/prod-identity-namespace.sql
 "$P/psql" -X "${restore_endpoint[@]}" -d "$database" -v ON_ERROR_STOP=1 -f test/prod-identity-authentication.sql
 "$P/psql" -X "${restore_endpoint[@]}" -d "$database" -v ON_ERROR_STOP=1 -f test/prod-stepup-evidence.sql
+"$P/psql" -X "${restore_endpoint[@]}" -d "$database" -v ON_ERROR_STOP=1 -f test/prod-authority-reduction.sql
 # Exercise actual restored originals and their receipt under the runtime role.
 "$P/psql" -X "${restore_endpoint[@]}" -d "$database" -v ON_ERROR_STOP=1 <<'SQL'
 BEGIN;

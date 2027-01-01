@@ -118,3 +118,19 @@ Base f82b988354aa0438fd1dcdcffac826c2c8990d57; source/test patch SHA256 9fe38501
 | Actual lock races | PASS | Same ticket two 0/0 creds exactly one evidence; distinct same-credential stale CAS; actual unique grant hash wait crossing current session/ticket deadline with full rollback; actual current-session revocation during owner lock wait, fresh ticket and no partial state. |
 | Credential lifecycle/recovery/real WebAuthn/runtime | NOT TESTED | Evidence only; no remove/add/revoke-all action, no public verifier/endpoint/members or physical acceptance; later 017/018 and typed runtime gates. |
 | Exact remote source CI | NOT TESTED | Pending commit, exact clean local repeat and native/target/adapter/package. |
+
+### ID-01 016 exact isolated action-bound stepup verified-result evidence PASS
+
+Commit 2072a608b3c25b8185c5abf07f8312d1b9eca1d2, exact clean local full exit0; [CI 53078949656](https://github.com/ambrecht/minimaltype-backend/actions/runs/53078949656) native 164363837345, target 164363837678, adapter 164363837693 all success, [package 53078949743/164363837647](https://github.com/ambrecht/minimaltype-backend/actions/runs/53078949743/job/164363837647) PASS, artifact18376889743 7d. Actual four observed-lock races, three DB SQL modes, role/immutable FK/UV/CAS/current session/target and exact TTL/rollback, live RR reject, no changed bearer sessions, 16 ledger/repeat and old canonical state, 34 exact restored tables,52/0+400+9, ordinary TENANT-03 100/398/900+300, hosted Alpha/MVP. No credential lifecycle, independent actual verifier, runtime role or recovery acceptance.
+
+### ID-01 017 isolated targeted removal/revoke-all candidate — local scoped proof
+
+Base 2072a608b3c25b8185c5abf07f8312d1b9eca1d2; source/test patch SHA256 9d7a5531f0fd7f4a24693e3e1d3bfed3c5625dedaf7c8fdf15ca8ca6d7694ba8; migration017 SHA256 07f22e387f8fb78b7040633e3de221ae3db176e6b170561770cf49db4d0cfcea. First full native pinned local exit0. Final strengthened full native sequence also exit0 (17 ledger/repeat and previous state, 34 canonical restored tables, three modes, 52/0+400+9, ordinary TENANT-03, hosted Alpha/MVP).
+| Scope | Status (isolated candidate) | Actual evidence |
+| --- | --- | --- |
+| Exact authority-reducing SQL | PASS | Real earlier verified-result proof; exact action/target/bearer/browser, expired/overlong, consumed original ticket mandatory, foreign/legacy/dual, revoked proof credential/current bearer rejected; unused target zero, deliberate self/proof key revoke, last key refused, exact active+expired token counts, originals and protected namespace/foreign fingerprint unchanged. |
+| Scoped role boundary | PASS | Dedicated NOLOGIN lifecycle owner, two fixed-action wrapper EXECUTE, private shared helper denied API, no raw mutation/mint/evidence issuance/original authority for callers; exact column rights. |
+| Actual observed concurrent locks | PASS | Last two keys/valid independent sessions → one active and live loser unchanged; remove and revoke-all each actual token-row wait crossing proof deadline → full fingerprint rollback; actual owner-first revoke plus guarded admin row-only revoke while waiting → fresh proof denied/no other mutation. |
+| Transaction isolation | PASS | Both valid proof operations denied in REPEATABLE READ, exact unchanged in-transaction fingerprint, genuine same proofs succeed under READ COMMITTED. |
+| Additional credential, recovery, actual WebAuthn/runtime | NOT TESTED | 018 one-ticket add registration next; no public endpoint or runtime membership; no verified physical recovery override or actual verifier production proof. |
+| Exact source CI | NOT TESTED | Pending commit, exact clean local repeat and native/target/adapter/package. |
