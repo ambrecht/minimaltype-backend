@@ -37,6 +37,13 @@ psql=("$P/psql" -X -q -h 127.0.0.1 -p "$MT_ALPHA_DB_PORT" -v ON_ERROR_STOP=1)
 while read -r _ migration; do
   "${psql[@]}" -d mt_genesis_alpha -f "migrations/$migration"
 done < migrations/manifest.sha256
+# This marker exists only in this freshly initialized disposable cluster.
+"${psql[@]}" -d mt_genesis_alpha -c "
+  CREATE TABLE public.prod_identity_fresh_lab_marker (
+    marker text PRIMARY KEY CHECK(marker='GENESIS_SYNTHETIC_PROD_STORAGE_FRESH_LAB_ONLY'));
+  INSERT INTO public.prod_identity_fresh_lab_marker VALUES ('GENESIS_SYNTHETIC_PROD_STORAGE_FRESH_LAB_ONLY');
+  REVOKE ALL ON public.prod_identity_fresh_lab_marker FROM PUBLIC;"
+"${psql[@]}" -d mt_genesis_alpha -f test/prod-identity-storage.sql
 python3 - "$MT_ALPHA_SECRET_DIR" <<'PY' | "${psql[@]}" -d mt_genesis_alpha
 from pathlib import Path
 import secrets

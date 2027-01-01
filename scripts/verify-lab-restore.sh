@@ -100,7 +100,8 @@ FROM pg_roles
 WHERE rolname IN (
     'genesis_app', 'genesis_auth', 'genesis_token_check', 'genesis_token_revoke', 'genesis_identity_issuer',
     'mt_app', 'mt_auth', 'mt_identity_maintenance',
-    'genesis_identity_maintenance', 'genesis_identity_cleanup', 'genesis_alpha_auth', 'genesis_alpha_issuer'
+    'genesis_identity_maintenance', 'genesis_identity_cleanup', 'genesis_alpha_auth', 'genesis_alpha_issuer',
+    'genesis_prod_storage_owner', 'genesis_prod_identity_api', 'genesis_prod_lookup', 'genesis_prod_issuer'
 )
 ORDER BY rolname;
 
@@ -111,7 +112,9 @@ JOIN pg_roles AS parent_role ON parent_role.oid = membership.roleid
 JOIN pg_roles AS member_role ON member_role.oid = membership.member
 JOIN pg_roles AS grantor_role ON grantor_role.oid = membership.grantor
 WHERE member_role.rolname IN ('mt_app', 'mt_auth', 'genesis_token_check', 'genesis_token_revoke', 'genesis_identity_issuer',
-    'mt_identity_maintenance', 'genesis_identity_maintenance', 'genesis_identity_cleanup', 'genesis_alpha_auth', 'genesis_alpha_issuer')
+    'mt_identity_maintenance', 'genesis_identity_maintenance', 'genesis_identity_cleanup', 'genesis_alpha_auth', 'genesis_alpha_issuer',
+    'genesis_prod_storage_owner', 'genesis_prod_identity_api', 'genesis_prod_lookup', 'genesis_prod_issuer')
+    OR parent_role.rolname IN ('genesis_prod_storage_owner', 'genesis_prod_identity_api', 'genesis_prod_lookup', 'genesis_prod_issuer')
 ORDER BY parent_role.rolname, member_role.rolname;
 SQL
 }
@@ -124,6 +127,7 @@ echo 'PASS restored login/definer role attributes and runtime memberships'
 "$P/psql" -X "${restore_endpoint[@]}" -d "$database" -v ON_ERROR_STOP=1 -f test/security-definers.sql
 "$P/psql" -X "${restore_endpoint[@]}" -d "$database" -v ON_ERROR_STOP=1 -f test/login-security.sql
 "$P/psql" -X "${restore_endpoint[@]}" -d "$database" -v ON_ERROR_STOP=1 -f test/identity-maintenance-security.sql
+"$P/psql" -X "${restore_endpoint[@]}" -d "$database" -v ON_ERROR_STOP=1 -f test/prod-identity-storage.sql
 # Exercise actual restored originals and their receipt under the runtime role.
 "$P/psql" -X "${restore_endpoint[@]}" -d "$database" -v ON_ERROR_STOP=1 <<'SQL'
 BEGIN;

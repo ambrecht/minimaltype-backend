@@ -303,7 +303,52 @@ END $$;
 \echo PASS additive snapshot migration preserves legacy manifest and exact original
 SQL_SNAPSHOT
 apply_lab_migration mt_genesis_lab 011_hosted_alpha_identity.sql
+# Exercise migration 012 against real nonempty ordinary and hosted-Alpha
+# identity state. All identities and original bytes here are synthetic.
+"${psql[@]}" -d mt_genesis_lab <<'SQL_PROD_UPGRADE'
+INSERT INTO genesis.alpha_owner(owner_id)
+VALUES ('fba009a3-bdc3-4675-8217-61c259bca6ed');
+INSERT INTO genesis.alpha_credentials(owner_id,credential_id,public_key,counter,transports)
+VALUES ('fba009a3-bdc3-4675-8217-61c259bca6ed','c3ludGhldGljLWNyZWQ','c3ludGhldGljLWtleQ',7,ARRAY['internal']);
+INSERT INTO genesis.auth_sessions(token_hash,owner_id,family_id,created_at,expires_at,last_seen_at)
+VALUES (sha256(convert_to('synthetic-alpha-pre-prod-upgrade','UTF8')),
+        'fba009a3-bdc3-4675-8217-61c259bca6ed',gen_random_uuid(),
+        clock_timestamp(),clock_timestamp()+interval '168 hours',clock_timestamp());
+INSERT INTO genesis.alpha_session_grants(token_hash)
+VALUES (sha256(convert_to('synthetic-alpha-pre-prod-upgrade','UTF8')));
+SQL_PROD_UPGRADE
+fingerprint_previous_identity() {
+  "${psql[@]}" -d mt_genesis_lab -Atq <<'SQL_PROD_FINGERPRINT'
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM genesis.alpha_authenticate_session(
+        sha256(convert_to('synthetic-alpha-pre-prod-upgrade','UTF8')))
+        WHERE account_id='fba009a3-bdc3-4675-8217-61c259bca6ed')
+       OR genesis.authenticate_token(sha256(convert_to('synthetic detail upgrade access','UTF8'))) IS NULL THEN
+        RAISE EXCEPTION 'preexisting Alpha or ordinary identity not active';
+    END IF;
+END $$;
+SELECT encode(sha256(convert_to(jsonb_build_array(
+    (SELECT jsonb_agg(a ORDER BY a.owner_id) FROM genesis.accounts a),
+    (SELECT jsonb_agg(s ORDER BY s.token_hash) FROM genesis.auth_sessions s),
+    (SELECT jsonb_agg(o ORDER BY o.owner_id,o.session_id) FROM genesis.originals o),
+    (SELECT jsonb_agg(s ORDER BY s.owner_id,s.session_id) FROM genesis.session_state s),
+    (SELECT jsonb_agg(o ORDER BY o.owner_id) FROM genesis.alpha_owner o),
+    (SELECT jsonb_agg(c ORDER BY c.owner_id) FROM genesis.alpha_credentials c),
+    (SELECT jsonb_agg(c ORDER BY c.challenge_hash) FROM genesis.alpha_challenges c),
+    (SELECT jsonb_agg(g ORDER BY g.token_hash) FROM genesis.alpha_session_grants g)
+)::text,'UTF8')),'hex');
+SQL_PROD_FINGERPRINT
+}
+previous_identity_before=$(fingerprint_previous_identity)
+[[ "$previous_identity_before" =~ ^[0-9a-f]{64}$ ]]
+apply_lab_migration mt_genesis_lab 012_production_identity_storage.sql
+[[ "$(fingerprint_previous_identity)" == "$previous_identity_before" ]] || {
+    echo 'Production identity storage migration changed retained prior state.' >&2; exit 1;
+}
+echo 'PASS nonempty production identity storage upgrade preserves old Alpha/ordinary sessions, credentials and originals'
 assert_lab_migrations_complete mt_genesis_lab
+apply_lab_migration mt_genesis_lab 012_production_identity_storage.sql
+"${psql[@]}" -d mt_genesis_lab -f test/prod-identity-storage.sql
 probe_interrupted_migration
 apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql
 "${psql[@]}" -d mt_genesis_lab -f test/fixtures.sql
