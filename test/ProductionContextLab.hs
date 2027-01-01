@@ -21,6 +21,7 @@ import ProductionEntryHttpSpec (productionEntryHttpSpec)
 import ProductionEntrySpec (productionEntrySpec)
 import ProductionLabHarness
 import ProductionTenantSpec (productionTenantSpec)
+import RolePoolSpec (rolePoolSpec)
 import Test.Hspec
 
 ownerP, ownerQ, ownerAlpha :: AccountId
@@ -154,3 +155,4 @@ main = hspec $ describe "isolated typed namespace and owner transaction capabili
   productionTenantSpec
   productionEntrySpec
   productionEntryHttpSpec
+  rolePoolSpec

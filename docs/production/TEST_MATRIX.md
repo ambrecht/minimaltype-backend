@@ -231,3 +231,21 @@ Base 3e095c9faab079a9aa306df47d6575e2bcb55884, final source/test/CI patch SHA256
 | Independent committed proof/cleanup | PASS | Actual 2 owners/4 committed live bearer markers, exact per-owner one credential/one consumed onboarding/2 live marker/session digest pairs, no extra state/legacy/archives, independent actual narrow bearer lookup. Role cleanup zero, actual listener/cluster shutdown and own marked fixture removal. Actual failed child rejected and sentinel private output not leaked, no residual fixture. |
 | Regression / exact source CI | PARTIAL | Existing full pinned native candidate suite at hardened harness build exit0; final test-only harness changes separately verified exact clean detached candidate smoke+guard exit0. Final remote exact full local repeat and four CI required; target Stack harness runtime new gate. |
 | Actual WebAuthn / production | NOT TESTED | Child report kind not signature proof, transport smoke inert flags only. Independent fresh frontend virtual authenticator verification, actual physical devices/host/TLS/ops/recovery still gated. |
+
+### 023 exact final CI (isolated)
+
+| Evidence | Status | Scope |
+|---|---|---|
+| Exact clean local + native and target Stack | PASS | 309dd2a all actual complete regression incl 52/0+typed6/0+schema9, standalone MVP, actual exact 2-owner/4-bearer smoke 10+/9−, all guards and cleanup. CI run53102319928, jobs164437834064 / 164437834100 / 164437833832. |
+| Exact packaged candidate | PASS | 53102319966/164437833535, no production memberships and original-verified independent restore; not deployed. |
+| Independent actual WebAuthn/host/physical | NOT TESTED | Harness report label is not signature proof; separate frontend branch and actual verifier/device/host acceptance. |
+
+### 024 role pool isolated primitive (candidate)
+
+| Evidence | Status | Scope |
+|---|---|---|
+| Two-role fixed local capacity + reserved app probe | PASS | Initial complete local candidate actual PostgreSQL PID evidence at work2+probe1, third Busy callback not executed, separate bearer no manuscript rights, concurrent probe in-flight not outage. |
+| Clean owner/role/transaction/deadline, fault/discard/reconnect | PASS | Initial candidate actual typed two-owner scope, domain rollback/GUC clear; dirty GUC/open transaction/timeout policy/wrong connector denied; actual statement/lock deadline, cached backend kill, probe failure/reconnect, callback cancellation, closed admission/late close. |
+| Connector pre-return failure/cancel + restricted role-switch + privilege flags | PASS | Hardened complete candidate exit0, real connector PID before cancellation, no action and permit recovered, direct actual role-switch denials 42501, exact role attributes on every lease. Five added actual cases, 11/0 total typed. No close-failure injection/remote network partition proof; code quarantine reviewed. |
+| Exact clean remote CI/regression | PARTIAL | Hardened full local candidate exit0 (52/0+400+typed11/0+schema9, prior 100 distinct production tenants,20 migrations,35 restored tables, hosted/MVP); exact full repeat and four CI still required. |
+| Throughput, runtime readiness and production | NOT TESTED | No runtime hook or changed Alpha; no measured workload/SLA/concurrent-user/host acceptance. |

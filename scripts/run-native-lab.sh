@@ -38,7 +38,7 @@ if [[ ${1:-} == --target-stack ]]; then
 else
   # Build via native package set, no Cabal dependency download required.
   mkdir -p /tmp/mt-genesis-build/test /tmp/mt-genesis-build/app /tmp/mt-genesis-build/identity-http /tmp/mt-genesis-build/hosted /tmp/mt-genesis-build/prod-context
-  packages=(-package aeson -package crypton -package memory -package uuid -package postgresql-simple -package hspec -package async -package QuickCheck)
+  packages=(-package aeson -package crypton -package memory -package uuid -package postgresql-simple -package postgresql-libpq -package stm -package hspec -package async -package QuickCheck)
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -itest -outputdir /tmp/mt-genesis-build/test -Wall -Werror=incomplete-patterns -threaded "${packages[@]}" -L"$T/usr/lib/x86_64-linux-gnu" test/Main.hs -o /tmp/mt-genesis-build/tests
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -itest -outputdir /tmp/mt-genesis-build/app -Wall -threaded -package servant-server -package warp -package aeson -L"$T/usr/lib/x86_64-linux-gnu" app/Main.hs -o /tmp/mt-genesis-build/health
   "$GHC" -B"$T/usr/lib/ghc/lib" -isrc -itest -outputdir /tmp/mt-genesis-build/identity-http -Wall -Werror -threaded "${packages[@]}" -package wai -package warp -package http-types -package network -package process -package servant-server -package tagged -L"$T/usr/lib/x86_64-linux-gnu" test/IdentityHttpLab.hs -o /tmp/mt-genesis-build/identity-http-tests

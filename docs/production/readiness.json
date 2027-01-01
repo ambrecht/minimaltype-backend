@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "3e095c9faab079a9aa306df47d6575e2bcb55884",
-  "commitMeaning": "Last exact fully tested 022 internal WAI entry transport; 023 reusable verifier harness local candidate smoke PASS, exact CI pending",
+  "commit": "309dd2a13f657fc3889606131cccfab7ecb8afef",
+  "commitMeaning": "Last exact fully tested 023 guarded verifier harness; 024 isolated role-pool primitive candidate under test",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -403,6 +403,27 @@
       "contractSha256": "db4d0b01111f7042eab50cc54b9abe061ab514e2317d01368b63e8b6e7659791",
       "environment": "pinned GHC9.6.6/PG17.12 isolated local, three clean detached candidate smokes",
       "result": "Initial/hardened transport smoke exit0, peer admin SCRAM/expiry/per-owner/nonblocking guard concerns addressed. Existing full pinned native hardened candidate exit0. Final exact clean local candidate 0594e664b7be3e8fb5ea2034178e74cf96cdc5cd actual 2 fresh synthetic owners/4 committed live grants/10+9, admin wrong password/zero host trust, wrong marker/nonce/entry SCRAM no listener, exact distinct per-owner/digest/ticket and restricted bearer independent; private descriptor/restricted trusted child env and capped output, wrong SHA/schema/dirty source before allocation and failed child sentinel not exposed, zero production members/no residual fixture. Final source exact clean repetition and four CI pending. No actual WebAuthn/production runtime/TLS/host acceptance."
+    },
+    {
+      "status": "PASS",
+      "scope": "023 exact guarded reusable verifier harness (transport smoke only)",
+      "date": "2027-01-01",
+      "commit": "309dd2a13f657fc3889606131cccfab7ecb8afef",
+      "contractSha256": "db4d0b01111f7042eab50cc54b9abe061ab514e2317d01368b63e8b6e7659791",
+      "environment": "pinned local GHC9.6.6/PG17.12 + exact CI native/target GHC9.10.3/adapter/package",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53102319928",
+      "packageRun": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53102319966",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53102319966/artifacts/18386388873",
+      "result": "Exact full clean local exit0 and 4 CI success. Real fresh SCRAM and all guard/marker/role cleanup tests; 2 distinct owners,4 committed live synthetic bearer digests,10 positive/9 negative transport smoke. 20 migrations,52/0+typed6/0+schema9, standalone/hosted/snapshot/tenant regressions and package restore verified. No actual WebAuthn/runtime/host/deployment proof."
+    },
+    {
+      "status": "PASS",
+      "scope": "024 local candidate isolated role-pool primitive (no runtime/host/capacity acceptance)",
+      "date": "2027-01-01",
+      "baseCommit": "309dd2a13f657fc3889606131cccfab7ecb8afef",
+      "codePatchSha256": "16229cc5f23ad6de08324c8e824cf2f02419487274f169f00fe2cb19e5d3d48c",
+      "environment": "pinned local GHC9.6.6/PG17.12 actual restricted synthetic roles",
+      "result": "Hardened full local exit0, five actual pool cases (11 typed/0); exact observed local work2+separate reserved probe1 PIDs during saturation, immediate Busy no action, independent bearer permissions/probe unknown vs actual unhealthy. Exact role/DB/idle/GUC/policy, typed owner rollback/reuse and dirty connection rejection, clean DISCARD ALL reset, actual statement/lock limits, cached backend termination and probe recovery, no replay, actual callback and connector cancellation/permit restore, closed scope no recache. Full prior regression 52/0+400/9 schema/100 ordinary and 100 production owners,20 repeat/35 restored/hosted Alpha/MVP. Exact remote test gates pending. No actual concurrency benchmark, production readiness, runtime/host or schema change."
     }
   ],
   "blockers": [
@@ -418,11 +439,11 @@
     "NS-23 isolated SQL namespace gate exact 014 PASS; isolated exact typed Haskell context/owner-lock 019 PASS; actual production BFF/endpoint dispatch still NOT TESTED and mandatory before enablement"
   ],
   "nextActions": [
-    "023 exact clean smoke/negative and native/target/adapter/packaged CI; approved fresh frontend branch independent WebAuthn verifier test driver uses private descriptor only",
-    "actual virtual authenticator RP/origin/challenge/UV/signature/credential and handle/counter/BE/BS, same-origin/HttpOnly cookie/CSRF; actual hosted/device/recovery acceptance later",
-    "bounded concurrency/capacity and other P0 gates"
+    "024 exact isolated bounded role-pool primitive tests and full native/target/adapter/package gates; no runtime integration yet",
+    "independent frontend actual WebAuthn virtual verification uses exact detached 023 harness, scoped server keys/cookies/CSRF; actual hosted/device/recovery acceptance separately",
+    "runtime composition, bounded probe freshness and representative measured isolated concurrency/backpressure/loss/recovery; no live host change"
   ],
   "phase0BaselineComplete": true,
-  "activeWork": "023 guarded reusable dynamic loopback verifier harness local smoke/negative PASS, exact clean repeat and four CI jobs pending",
+  "activeWork": "024 disabled role pool and separate readiness reservation, hardened complete local candidate PASS (5 new cases; 11 typed/0), exact clean repeat and four CI pending",
   "phase1HostStatus": "BLOCKED"
 }
