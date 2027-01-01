@@ -593,3 +593,20 @@ against separately pinned accepted candidate; own-session virtual evidence
 report uses exact same six-grant/five-revocation/proof/target checks with an
 explicit distinct virtual label, no raw private secret. Rate local source
 already verified; separate preverification/BFF/ingress work follows.
+
+### Exact509e package startup correction (rate key ownership)
+
+Exact509e52c8ef459b0cf1bcb50e6b83a19244668868 actual stage package job
+164561248300/run53141858643: image build success, 24 migrations verified
+twice, backend container exited1 before readiness. Static exact diagnosis:
+new prod_rate.key was generated root-owned0400, missing from the final
+UID10001:10001 runtime key chown. File-backed Compose secret does not remap
+ownership, runtime nonroot cannot read it. Narrow correction includes rate
+key in exact runtime ownership (0400 unchanged). Actual package guard now
+checks source directory/admin secret root-only, all seven runtime source
+files exact UID/GID10001 mode0400, actual mounted nonroot runtime can read
+but not write those files and admin secret is absent. No secret values
+read or logged. Local bash syntax and diff check PASS; local cloud no
+Docker/privileged stage provisioner, actual package correction awaits CI.
+Native/adapter exact509e SUCCESS at diagnosis, target pending. No new
+runtime logic, no data change, no permission widening, no deployment.

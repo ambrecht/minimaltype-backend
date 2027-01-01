@@ -9,5 +9,5 @@ for name in prod_stage_admin.password prod_app.password prod_bearer.password pro
     printf '\n' >> "$1/$name"
     chmod 400 "$1/$name"
 done
-chown 10001:10001 "$1"/prod_{app,bearer,entry}.password "$1"/prod_{archive,entry,cursor}.key
+chown 10001:10001 "$1"/prod_{app,bearer,entry}.password "$1"/prod_{archive,entry,cursor,rate}.key
 printf 'Stage-only secret files created; no values displayed.\n'
