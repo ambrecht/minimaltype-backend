@@ -215,3 +215,32 @@ Exact 028 `a7beb55fb62e9d66959d6cadf60c864b51ac5689` clean local full exit0 and 
 Base exact a7beb55. [ADR-005 independent pacing](ADR-005-PACED-MIXED-WORKLOAD.md). Same fixed local cap/outer2, four arms no-retry/≤3-attempt explicit jitter × fail-fast/max1 FIFO100ms, 5/20/60 independently scheduled logical/s ×8s, 2720 planned with nonblocking driver16, drop late/center no-worker, actual scheduled-to-terminal vs response/deadline and no-send categories, queue-age aggregate and exact scope. Initial actual full exit0,26 typed/0+52/0+400/schema9/ordinary & prod100/20repeat/35 restored/hosted/MVP. All 2720 planned/launched,900 durable/900 independent exact HTTP readbacks, zero durable unacknowledged, driver drops, late acknowledgement, transport/other/extra rows/role backends and all sampled readiness Ready. At5/20 all arms40/40 and160/160. At60 for480 planned each: fail-fast no-retry465 within (15×503=12 outer+3 Bearer Busy), FIFO461 (19 outer;4/4 queued); fail-fast jitter first461→479 within,26 explicit extra attempts/27×503; FIFO jitter first462→480 within,18 extra attempts/18×503 outer,11/11 queue. Initial not final comparison: peer requested precise post-connect deadline/no-send and terminal decision timestamp separated from actual ack response. Hardened driver checks both before connect and before observed send, sent attempts vs connect/no-send separate and independent durable expected subset, queue age at same monotonic deadline decision; deterministic no-network tests pass. Actual hardened full rerun underway; no host, capacity/SLO/24h soak or retry policy acceptance.
 
 Hardened full pinned local exit0: independent deadline-before-start/post-connect no-send deterministic self-test, separate terminal decision and response time, actual sent attempt counters, exact durable expected subset, queue-age same monotonic grant deadline observation; peer focused review no blocker. Source digest f5a778337464d63ba3874741d7c0ecdba4c30d122b95f3e5c10670c95d5e2c6f (sorted eight path-NUL-file bytes-NUL). 26 typed/0+52/0+400/schema9/ordinary/prod100/20repeat/35 restored/hosted/MVP. All 12 phases,2720 planned/launched/logical sends,2762 actual sent attempts,42 bounded extra retries, zero driver drops/late/no-send/transport/other/residual and all readiness samples Ready;912 send-attempted writes,899 exact durable/independent readbacks,zero unacknowledged,13 non-durable failed and no extra rows/role backends. At5/20 all arms40/40 and160/160. At60 fast no retry468 within (11 outer+1 bearer), FIFO462 (18 outer,1 grant8.05ms); fast jitter first458→478 within,28 extra attempts/30×503 (17 outer+13 bearer); FIFO jitter first467→480 within,14 extra/14×503 all outer,9 grants total41.84ms. Actual 60-phase duration ~8s and within-deadline rate58.493/57.734/59.535/59.995; per-op first/within N152–160 and separate actual quantiles in [ADR-005 and full aggregate files](ADR-005-PACED-MIXED-WORKLOAD.md). No host/cap/FIFO/production retry activation or SLO/soak. Exact clean repeat+four CI pending. Next root-prioritized P0 complete large independent byte-exact archive export, preserve safe >50k refusal in existing contract until bounded paged design actual gate; then observability and isolated encrypted-copy DR, actual separate host/key custody blocked.
+
+## RC integration pivot — runnable stage candidate (owner directive 2027-01-01)
+
+The actual release path now takes priority over further isolated cases.
+From exact green 029 baseline, the new non-Alpha executable
+`minimaltype-production-candidate` assembles the reviewed entry and archive WAI
+applications on separate real IPv4 loopback listeners and one role-scoped pool
+composition. Explicit stage-enable, distinct service/cursor/password secrets,
+fixed stage DB/marker/role graph, per-role permission probes and independent
+readiness are required, no ambient libpq settings or fallback. New narrowly
+scoped production logout uses production bearer authority only.
+Actual clean local checkpoint 03eac055ddf980a33673f0d953d909fb825559a0:
+the candidate compiled and ran on fresh SCRAM PostgreSQL with 20 exact
+migrations; two preauthorized synthetic owners, 4 committed production grants,
+29 positive/20 negative wire checks, including independent byte-exact archive
+save/replay/read, sync/export, foreign denial and targeted logout.
+Independent SQL checks tied every original to its receipt/change/state and
+compared hash-only bearer markers and revocation. Scoped roles and private
+cluster/descriptor removed after shutdown. This is native trusted-result
+transport, not WebAuthn signature proof. Packaging worker independently ran
+the stage migration adapter and fresh native restore, including strict role
+graph and pending-ledger/wrong-role refusal; actual Docker package remains
+pending exact CI. The earlier original-only exit v2 is preserved separately
+on branch genesis/original-exit-wip-030, not needed to start candidate runtime.
+No public/host deployment or production acceptance. The independently tested
+virtual-WebAuthn frontend e2c587ff8e1f3754f66126009c1db1dcb1708a22 and its prior
+entry-only harness are now being integrated by a separate frontend worker into
+the actual candidate. Human/host/TLS/physical passkey, recovery, full account
+export/lifecycle, operational recovery and release approval gates remain open.

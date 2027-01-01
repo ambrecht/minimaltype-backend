@@ -2,7 +2,7 @@
 
 -- Isolated internal production-entry WAI composition, deliberately not wired
 -- into any executable/public/Alpha route. Trusted verifier results only.
-module Infrastructure.HTTP.ProductionEntryTransport (productionEntryApplication) where
+module Infrastructure.HTTP.ProductionEntryTransport (productionEntryApplication, productionEntryApplicationWithPools) where
 
 import Core.Error (DomainError (InvalidJson))
 import Core.Types (accountUUID)
@@ -17,6 +17,9 @@ import Data.Time (defaultTimeLocale, formatTime, getCurrentTime)
 import qualified Data.UUID as UUID
 import Database.PostgreSQL.Simple (Connection)
 import Infrastructure.DB.ConnectionSlot (DatabaseSlot)
+import Infrastructure.DB.ConnectionUse
+import Infrastructure.DB.RoleComposition (RoleLane (EntryLane), RolePools)
+import Infrastructure.DB.RolePool (PoolResult (..))
 import Infrastructure.HTTP.Json (decodeStructuredJson)
 import Infrastructure.HTTP.ProductionEntryKey
 import Infrastructure.HTTP.Transport
@@ -44,9 +47,15 @@ entryRoute path = case path of
   _ -> Nothing
 
 productionEntryApplication :: EntryKeyRing -> DatabaseSlot -> IO Application
-productionEntryApplication ring slot = do
+productionEntryApplication ring slot = productionEntryApplicationWithAccess ring (slotConnectionUse slot)
+
+productionEntryApplicationWithPools :: EntryKeyRing -> RolePools -> IO Application
+productionEntryApplicationWithPools ring pools = productionEntryApplicationWithAccess ring (laneConnectionUse pools EntryLane)
+
+productionEntryApplicationWithAccess :: EntryKeyRing -> ConnectionUse -> IO Application
+productionEntryApplicationWithAccess ring access = do
   admission <- newAdmission 2
-  let admitted = withResponseAdmission admission (entryApplication ring slot)
+  let admitted = withResponseAdmission admission (entryApplication ring access)
       dispatch request respond = do
         observed <- getCurrentTime
         if authorizedEntryAt observed ring request
@@ -57,8 +66,8 @@ productionEntryApplication ring slot = do
 forbidden :: T.Text -> Response
 forbidden requestId = failureResponse requestId status403 "forbidden" False
 
-entryApplication :: EntryKeyRing -> DatabaseSlot -> Application
-entryApplication ring slot request respond =
+entryApplication :: EntryKeyRing -> ConnectionUse -> Application
+entryApplication ring access request respond =
   withRequestId route >>= respond . closeRejectedBody request
   where
     route requestId
@@ -80,13 +89,16 @@ entryApplication ring slot request respond =
               afterBody <- getCurrentTime
               if not (authorizedEntryAt afterBody ring request)
                 then pure (forbidden requestId)
-                else withConnectionSlot slot requestId $ \connection -> do
-                  -- Recheck absolute key expiry after body delay and slot
-                  -- acquisition/probe, immediately before dispatch.
-                  observed <- getCurrentTime
-                  if authorizedEntryAt observed ring request
-                    then executeEntryCommand requestId command connection
-                    else pure (forbidden requestId)
+                else do
+                  result <- tryConnectionUse access $ \connection -> do
+                    -- Recheck absolute key expiry immediately before dispatch.
+                    observed <- getCurrentTime
+                    if authorizedEntryAt observed ring request
+                      then executeEntryCommand requestId command connection
+                      else pure (forbidden requestId)
+                  pure $ case result of
+                    PoolUsed response -> response
+                    _ -> temporaryFailure requestId
 
 -- Warp owns wire framing. Reject any ambiguous/duplicate framing headers
 -- still visible at the WAI layer, never reinterpret ambiguous lengths.

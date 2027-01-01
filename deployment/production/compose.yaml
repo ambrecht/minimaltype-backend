@@ -1,0 +1,121 @@
+# No public port or host path to the API. Disposable candidate only.
+name: mt-production-stage
+x-db-client: &db-client
+  image: postgres:17.12-trixie@sha256:6114b760ee2297b648beb51c25a7beb32c5096e4a7c20d9f74191a58f6206934
+  platform: linux/amd64
+  init: true
+  restart: 'no'
+  profiles: [tools]
+  mem_limit: 128m
+  cpus: 0.25
+  pids_limit: 32
+  security_opt: [no-new-privileges:true]
+  networks: [database]
+  environment:
+    PGHOST: db
+    PGPORT: '5432'
+    PGDATABASE: mt_genesis_production_stage
+    PGUSER: prod_stage_admin
+  volumes:
+    - ./bin:/release/bin:ro
+    - ./migrations:/release/migrations:ro
+  secrets: [prod_stage_admin.password]
+  depends_on:
+    db:
+      condition: service_healthy
+services:
+  db:
+    image: postgres:17.12-trixie@sha256:6114b760ee2297b648beb51c25a7beb32c5096e4a7c20d9f74191a58f6206934
+    platform: linux/amd64
+    init: true
+    restart: 'no'
+    stop_grace_period: 60s
+    mem_limit: 384m
+    cpus: 0.5
+    pids_limit: 64
+    security_opt: [no-new-privileges:true]
+    networks: [database]
+    environment:
+      POSTGRES_DB: mt_genesis_production_stage
+      POSTGRES_USER: prod_stage_admin
+      POSTGRES_PASSWORD_FILE: /run/secrets/prod_stage_admin.password
+      POSTGRES_INITDB_ARGS: '--auth-host=scram-sha-256 --auth-local=scram-sha-256 --encoding=UTF8 --no-locale'
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+    secrets: [prod_stage_admin.password]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    command: [postgres, '-c', 'max_connections=12', '-c', 'shared_buffers=64MB', '-c', 'work_mem=2MB', '-c', 'maintenance_work_mem=32MB', '-c', 'log_statement=none', '-c', 'log_min_error_statement=panic', '-c', 'log_min_messages=fatal', '-c', 'log_error_verbosity=terse', '-c', 'log_parameter_max_length=0', '-c', 'log_parameter_max_length_on_error=0']
+    healthcheck:
+      test: [CMD, pg_isready, '-h', '127.0.0.1', '-U', prod_stage_admin, '-d', mt_genesis_production_stage]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging: &logs
+      driver: json-file
+      options: {max-size: '5m', max-file: '2'}
+  backend:
+    image: ${PROD_STAGE_IMAGE:?Use verified stage manifest image}
+    pull_policy: never
+    platform: linux/amd64
+    init: true
+    restart: 'no'
+    stop_grace_period: 30s
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 64
+    read_only: true
+    user: '10001:10001'
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [database]
+    environment:
+      MT_PROD_STAGE_ENABLE: "1"
+      MT_PROD_STAGE_DB_HOST: db
+      MT_PROD_STAGE_DB_PORT: '5432'
+      MT_PROD_STAGE_DB_LIMIT: '12'
+      MT_PROD_STAGE_SECRET_DIR: /run/secrets
+      MT_PROD_STAGE_ENTRY_PORT: '8790'
+      MT_PROD_STAGE_ARCHIVE_PORT: '8791'
+      MT_PROD_STAGE_ENTRY_KEY_ID: stage-entry
+      MT_PROD_STAGE_ARCHIVE_KEY_ID: stage-archive
+    secrets: [prod_app.password, prod_bearer.password, prod_entry.password, prod_entry.key, prod_archive.key, prod_cursor.key]
+    healthcheck:
+      test: [CMD, /usr/local/bin/production-stage-healthcheck]
+      interval: 10s
+      timeout: 6s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logs
+  migrate:
+    <<: *db-client
+    entrypoint: [/bin/bash, /release/bin/migrate.sh]
+    secrets: [prod_stage_admin.password, prod_app.password, prod_bearer.password, prod_entry.password]
+  backup:
+    <<: *db-client
+    entrypoint: [/bin/bash, /release/bin/backup.sh]
+    volumes:
+      - ./bin:/release/bin:ro
+      - ${PROD_STAGE_BACKUP_DIR:?Configure private disposable backup directory}:/backups
+volumes:
+  pgdata:
+networks:
+  database:
+    internal: true
+secrets:
+  prod_stage_admin.password:
+    file: ${PROD_STAGE_SECRETS_DIR:?Configure private stage-only secret directory}/prod_stage_admin.password
+  prod_app.password:
+    file: ${PROD_STAGE_SECRETS_DIR}/prod_app.password
+  prod_bearer.password:
+    file: ${PROD_STAGE_SECRETS_DIR}/prod_bearer.password
+  prod_entry.password:
+    file: ${PROD_STAGE_SECRETS_DIR}/prod_entry.password
+  prod_entry.key:
+    file: ${PROD_STAGE_SECRETS_DIR}/prod_entry.key
+  prod_archive.key:
+    file: ${PROD_STAGE_SECRETS_DIR}/prod_archive.key
+  prod_cursor.key:
+    file: ${PROD_STAGE_SECRETS_DIR}/prod_cursor.key

@@ -69,3 +69,10 @@ executable minimaltype-alpha
   main-is: AlphaMain.hs
   build-depends: minimaltype-backend, warp, network, filepath, unix
   ghc-options: -threaded -rtsopts
+
+executable minimaltype-production-candidate
+  import: warnings
+  hs-source-dirs: app
+  main-is: ProductionMain.hs
+  build-depends: minimaltype-backend, warp, network, filepath, unix, async
+  ghc-options: -threaded -rtsopts

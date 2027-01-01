@@ -17,11 +17,11 @@ import Data.Int (Int64)
 import qualified Data.Text as T
 import Infrastructure.DB.ConnectionUse
 import Infrastructure.DB.RoleComposition
-import Infrastructure.DB.RolePool (PoolWaitPolicy)
+import Infrastructure.DB.RolePool (PoolResult (..), PoolWaitPolicy)
 import Infrastructure.HTTP.Archive (archiveApplicationWithConnections)
 import Infrastructure.HTTP.ProductionArchiveKey
 import Infrastructure.HTTP.Transport
-import Modules.Identity.Context (authenticateProduction)
+import Modules.Identity.Context (accountId, authenticateProduction, revokeProductionContext)
 import Modules.Sync.Cursor (CursorSecret)
 import Network.HTTP.Types
 import Network.Wai
@@ -63,10 +63,12 @@ archiveWithAdmission admission key (ArchiveLimits bodyLimit snapshotLimit) beare
       archive =
         withResponseAdmission admission $
           archiveApplicationWithConnections accepted authenticateProduction bodyLimit snapshotLimit bearerAccess archiveAccess cursorSecret
+      logout = withResponseAdmission admission (productionLogout bearerAccess)
       dispatch request respond
         | not (accepted request) = reply request respond (\requestId -> failureResponse requestId status403 "forbidden" False)
         | not (unambiguousFraming request) || not (singleSensitiveHeaders request) = reply request respond invalidRequest
         | rawPathInfo request == "/internal/v1/prod-archive/ready" = readiness monitor request respond
+        | rawPathInfo request == "/api/v1/auth/logout" = logout request respond
         | not (archivePath (rawPathInfo request)) = reply request respond (\requestId -> failureResponse requestId status404 "not_found" False)
         -- Account-summary authority derives solely from the bearer, never
         -- an ignored caller-supplied expected-owner selector.
@@ -106,3 +108,28 @@ readiness monitor request respond = withRequestId route >>= respond . closeRejec
             Ready -> jsonResponse status200 (JSON.object ["status" JSON..= ("ok" :: String)])
             NotReadyUnavailable -> temporaryFailure requestId
             NotReadyUnknown -> temporaryFailure requestId
+
+-- Only an exact scoped production bearer can revoke itself. The bearer
+-- connection has no manuscript, entry-issuance or Alpha authority.
+productionLogout :: ConnectionUse -> Application
+productionLogout access request respond = withRequestId route >>= respond . closeRejectedBody request
+  where
+    route requestId
+      | requestMethod request /= methodPost = pure (methodNotAllowed "POST" requestId)
+      | not (noRequestBody request) || not (B.null (rawQueryString request)) || any (not . null . (`headerValues` request)) ["Idempotency-Key", hContentType] = pure (invalidRequest requestId)
+      | otherwise = case (bearerToken request, canonicalExpectedAccount request) of
+          (Nothing, _) -> pure (unauthenticated requestId)
+          (_, Nothing) -> pure (invalidRequest requestId)
+          (Just token, Just expected) -> do
+            result <- tryConnectionUse access $ \connection -> do
+              context <- authenticateProduction connection token
+              case context of
+                Nothing -> pure (unauthenticated requestId)
+                Just verified
+                  | accountId verified /= expected -> pure (failureResponse requestId status403 "forbidden" False)
+                  | otherwise -> do
+                      revoked <- revokeProductionContext connection verified
+                      pure (if revoked then emptyResponse status204 else unauthenticated requestId)
+            pure $ case result of
+              PoolUsed response -> response
+              _ -> temporaryFailure requestId
