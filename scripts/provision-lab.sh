@@ -38,3 +38,10 @@ export LD_LIBRARY_PATH="$T/usr/lib/x86_64-linux-gnu"
 "$T/usr/lib/ghc/bin/ghc-pkg" --global-package-db="$T/var/lib/ghc/package.conf.d" recache
 "$T/usr/lib/ghc/bin/ghc" -B"$T/usr/lib/ghc/lib" --version
 "$T/usr/lib/postgresql/17/bin/postgres" --version
+
+# libLLVM is loaded lazily by PostgreSQL's JIT plugin, so --version
+# alone did not catch a missing transitive dependency on a clean runner.
+jit_dependencies=$(ldd "$T/usr/lib/postgresql/17/lib/llvmjit.so")
+! grep -q 'not found' <<< "$jit_dependencies"
+grep -Fq "libz3.so.4 => $T/usr/lib/x86_64-linux-gnu/libz3.so.4" <<< "$jit_dependencies"
+echo 'Verified native PostgreSQL LLVM JIT transitive dependency closure.'

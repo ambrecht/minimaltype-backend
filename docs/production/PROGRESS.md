@@ -451,3 +451,19 @@ browser vertical against a067ca preserved; actual next lifecycle/original
 exit UI and optimized whole-web stage CI separate. Actual complete owner
 archive next candidate native full and exact HTTP/schema parity already
 green, no unaccepted global gate promoted or host/public deployment.
+
+
+### Full account export candidate native toolchain correction — 2027-01-01
+
+Exact remote 034b8cb1798dfe0fa02b59c7d60fcdf752c3febf native job 164541227873,
+run 53135478002 failed with 28 examples / one failure: the existing actual >50,105
+original export PostgreSQL query invoked LLVM JIT and the extracted Debian test
+toolchain could not load `libz3.so.4` (SQLSTATE 58P01). Native local baseline had
+an ambient library. Exact stage package, Alpha compatibility and adapter passed;
+target stack still pending at diagnosis. The signed already-pinned Debian
+snapshot supplies libz3-4 4.13.3-1 amd64 SHA256
+71383373523ef62d47eccf660cf6535c3febcbb3f88e54cb7a43124014b57359.
+Add this transitive JIT runtime dependency to the existing lock and verify
+all dynamic dependencies resolve, with libz3 loaded explicitly from the
+extracted toolchain. Do not disable JIT, alter application/export behavior or
+weaken the test. Fresh exact CI required; no release or host change.

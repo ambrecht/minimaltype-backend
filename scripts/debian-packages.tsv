@@ -151,6 +151,7 @@ libssl3t64	3.5.10-1~deb13u1	amd64	0637cf06d62cb22ef7b285b2e9b43a2ad6c27efcd6cc47
 libtinfo6	6.5+20250216-2	amd64	8b9f6a7983e9418564e48a627518de4c03917b56efe68d7f3e93bd8fffa1cc10	libtinfo6_6.5+20250216-2_amd64.deb
 libxml2	2.12.7+dfsg+really2.9.14-2.1+deb13u3	amd64	e0c6b63ce4602a036a526f60fe5e6c1586710688058d98fc1001b9b3147b7efd	libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3_amd64.deb
 libxslt1.1	1.1.35-1.2+deb13u3	amd64	c8e5a745ca3afaa079b01e0c00d80a241101d1ab840407fcd4bb423de3326160	libxslt1.1_1.1.35-1.2+deb13u3_amd64.deb
+libz3-4	4.13.3-1	amd64	71383373523ef62d47eccf660cf6535c3febcbb3f88e54cb7a43124014b57359	libz3-4_4.13.3-1_amd64.deb
 libzstd1	1.5.7+dfsg-1+deb13u1	amd64	23a6f8a774d5dceda5f759b4ecdcdd652dfbefbf8271912e6a7ab0ee3250dc75	libzstd1_1.5.7+dfsg-1+deb13u1_amd64.deb
 postgresql-17	17.12-0+deb13u1	amd64	72443dcedfa0bdfa79dafdf414c18498b89929eeee1555e987c87154f3082fea	postgresql-17_17.12-0+deb13u1_amd64.deb
 postgresql-client-17	17.12-0+deb13u1	amd64	53466b127f3f6e95c7a30352db7fcdd7b83d2143a03efbdcd005032b5047aa83	postgresql-client-17_17.12-0+deb13u1_amd64.deb
