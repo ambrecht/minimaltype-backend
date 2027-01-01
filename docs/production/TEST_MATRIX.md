@@ -72,3 +72,19 @@ Base `8a4fb1b9ba85ed337eab04ee6284cac7ab0ae629`, code/test patch SHA256 `b9b56a3
 | Namespace integration (NS-23) | FAIL at future production scope (known disabled baseline) | Generic ordinary SQL lookup still sees production-marked session, Alpha rejects, reproduced by synthetic test. No production runtime/public binding. Migration014 mandatory bidirectional isolation and scoped production lookup/context/revoke before any enablement. |
 | Existing regression | PASS | Hspec 52/0,400 properties,9 schemas, strengthened TENANT-03 100/398/900+300 live donors; 32-table exact restore, existing hosted Alpha/MVP lifecycle. |
 | Full exact candidate CI | NOT TESTED | Remote source commit and exact native/target/adapter/package runs pending. |
+
+### ID-01 013 exact candidate PASS, isolated verified-result onboarding only
+
+Exact commit 1f7512de396bb459bd1a28cfc7ace4828a9b7559: pinned local repeat exit0; [CI 53071721181](https://github.com/ambrecht/minimaltype-backend/actions/runs/53071721181) native 164340530485, target 164340531001, adapter 164340531140 all success, [package 53071721178/164340530578](https://github.com/ambrecht/minimaltype-backend/actions/runs/53071721178/job/164340530578) success. Real synthetic one-use, blocked-insert expiry rollback with verified blocker PID, three isolated DB SQL scopes, 13 migration ledger/repeat, 32 exact tables restored, 52/0 Hspec,400 properties,9 schemas, strengthened TENANT-03, actual packaged readiness/restart/restore. Artifact 18373533807 retained 7d. Production identity still NOT READY; NS-23 baseline FAIL; no live deployment.
+
+### NS-23 additive 014 local SQL namespace candidate — PASS scoped, exact CI pending
+
+Base 1f7512de396bb459bd1a28cfc7ace4828a9b7559; source/test patch SHA256 1ac006f310ebafc0a0781330d3f0f8d02f4b9948548ca60135f3604c188d7c6e, migration014 SHA256 45b937af5220bdde3a5705e790eb50d1e1731fa1acbb2bef2f6ed00a96e975ba. Pinned GHC9.6.6/PG17.12 disposable local. First full initial suite exit0; strengthened full sequence also exited 0 (three database modes, actual isolated MVP lifecycle) before exact clean-commit rerun.
+| Scope | Status (isolated candidate) | Actual evidence |
+| --- | --- | --- |
+| 14 ledger/repeat and nonempty upgrade | PASS | Hashes unchanged, old generic and Alpha canonical state + active lookups retained. |
+| SQL namespace lookup/context/revoke | PASS | Actual prod 013-issued token denied generic/Alpha; exact prod marker, owner/credential/account/deadline; same-owner dual/Alpha marker rejection; actual active credential/account state changes and rollback, GUC malformed/empty/wrong owner/reuse, targeted revoke/retry/rollback and retained genuine ordinary/Alpha. |
+| Narrow role boundary | PASS | Actual app/auth/API/context role EXECUTE denials, exact column ACL, NOLOGIN/no membership, fixed definer search_path and PUBLIC denied, actual revoker constant account-update denied fresh/restored. |
+| Existing isolated regression | PASS | 32-table exact canonical restoration, 52/0,400 property,9 schema, TENANT-03 100/398/900+300 donors, hosted Alpha. |
+| Real production typed runtime/WebAuthn | NOT TESTED | No runtime member or endpoint; later gates require actual namespace dispatch/transaction locks, verifier/scoped BFF and complete multi-account acceptance. |
+| Exact source CI and clean local repeat | NOT TESTED | Pending nonforce commit and exact native/target/adapter/package. |

@@ -45,6 +45,7 @@ done < migrations/manifest.sha256
   REVOKE ALL ON public.prod_identity_fresh_lab_marker FROM PUBLIC;"
 "${psql[@]}" -d mt_genesis_alpha -f test/prod-identity-storage.sql
 "${psql[@]}" -d mt_genesis_alpha -f test/prod-identity-onboarding.sql
+"${psql[@]}" -d mt_genesis_alpha -f test/prod-identity-namespace.sql
 python3 - "$MT_ALPHA_SECRET_DIR" <<'PY' | "${psql[@]}" -d mt_genesis_alpha
 from pathlib import Path
 import secrets

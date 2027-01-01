@@ -252,15 +252,15 @@ BEGIN
        OR EXISTS (SELECT 1 FROM genesis.alpha_session_grants WHERE token_hash IN (token_a,token_b))
        OR EXISTS (SELECT 1 FROM genesis.prod_session_grants WHERE token_hash=sha256(convert_to('onboarding-rejected-digest','UTF8')))
        THEN RAISE EXCEPTION 'invalid final production provenance, consumption, deadline or Alpha isolation'; END IF;
-    -- The existing ordinary lookup is intentionally unchanged in this
-    -- disabled storage/transition slice. Exclusion in BOTH namespaces is
-    -- mandatory before production runtime binding; Alpha already rejects.
-    IF NOT EXISTS (SELECT 1 FROM genesis.authenticate_session(token_a) WHERE account_id=owner_a)
-       OR NOT EXISTS (SELECT 1 FROM genesis.authenticate_session(token_b) WHERE account_id=owner_b)
-       THEN RAISE EXCEPTION 'generic ordinary identity baseline unexpectedly changed'; END IF;
+    -- 014 isolates marked tokens before any production runtime binding.
+    IF EXISTS (SELECT 1 FROM genesis.authenticate_session(token_a))
+       OR EXISTS (SELECT 1 FROM genesis.authenticate_session(token_b))
+       OR NOT EXISTS (SELECT 1 FROM genesis.prod_authenticate_session(token_a) WHERE account_id=owner_a)
+       OR NOT EXISTS (SELECT 1 FROM genesis.prod_authenticate_session(token_b) WHERE account_id=owner_b)
+       THEN RAISE EXCEPTION 'production namespace separation failed for actual onboarding issuance'; END IF;
 END;
 $$;
-\echo KNOWN disabled-lane integration gate: generic ordinary lookup still sees marked production tokens; Alpha rejects; production runtime MUST NOT bind before bidirectional exclusion
+\echo PASS onboarding-issued production token rejected by ordinary/Alpha and accepted only by production lookup
 \echo PASS preauthorized production onboarding: grant/owner/handle/binding/purpose/expiry/policy, max4 outstanding, uniqueness, atomic collision rollback, one-time consumption, fresh hash-only provenance, Alpha namespace unchanged
 
 DO $$
@@ -274,7 +274,7 @@ DECLARE
     helpers text[] := ARRAY['genesis.prod_lock_active_owner(uuid)',
         'genesis.prod_issue_session_for_verified_credential(uuid,bytea,bytea)'];
     denied_roles text[] := ARRAY['genesis_app','genesis_auth','genesis_alpha_auth','genesis_identity_maintenance',
-        'genesis_prod_lookup','genesis_prod_storage_owner'];
+        'genesis_prod_lookup','genesis_prod_storage_owner','genesis_prod_context_api','genesis_prod_revoker'];
 BEGIN
     FOREACH signature IN ARRAY entrypoints||helpers LOOP
         IF NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_roles r ON r.oid=p.proowner

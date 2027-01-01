@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "8a4fb1b9ba85ed337eab04ee6284cac7ab0ae629",
-  "commitMeaning": "Last exact fully tested documentation-only storage closure (same source as tested e8a6d4c); migration013 local candidate tested, exact remote CI pending",
+  "commit": "1f7512de396bb459bd1a28cfc7ace4828a9b7559",
+  "commitMeaning": "Last exact fully tested migration013 source; migration014 isolated namespace candidate awaiting exact CI",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -193,27 +193,47 @@
       "codePatchSha256": "b9b56a39d4d336beb74aff3bd8229285616509b3c708f43d465132f59048360d",
       "environment": "local disposable onboarding SQL role test",
       "result": "generic ordinary authenticate_session still sees newly marked prod session, Alpha rejects; no public path or existing members. Must prove explicit bidirectional exclusion before production runtime binding."
+    },
+    {
+      "status": "PASS",
+      "scope": "migration013 isolated verified-result onboarding exact source",
+      "date": "2027-01-01",
+      "commit": "1f7512de396bb459bd1a28cfc7ace4828a9b7559",
+      "environment": "pinned local GHC9.6.6 PG17.12, CI native+GHC9.10.3 target+adapter and packaged Linux-amd64 Alpha",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53071721181",
+      "packageRun": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53071721178",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53071721178/artifacts/18373533807",
+      "result": "All four exact CI jobs success; local exact full repeated exit0; 13 migrations/repeat, isolated verified-result one-use and blocked expiry rollback, scoped roles, 32 canonical restored tables, 52/0,400 properties,9 schemas, ordinary TENANT-03, actual package readiness/restart/restore; no deployment or production auth."
+    },
+    {
+      "status": "PASS",
+      "scope": "local candidate 014 isolated SQL namespace separation; exact CI pending",
+      "date": "2027-01-01",
+      "baseCommit": "1f7512de396bb459bd1a28cfc7ace4828a9b7559",
+      "codePatchSha256": "1ac006f310ebafc0a0781330d3f0f8d02f4b9948548ca60135f3604c188d7c6e",
+      "migrationSha256": "45b937af5220bdde3a5705e790eb50d1e1731fa1acbb2bef2f6ed00a96e975ba",
+      "environment": "pinned GHC9.6.6/PG17.12 isolated local",
+      "result": "Initial full exit0; strengthened three SQL modes namespace/ACL PASS, correct 013-issued token isolation, actual same-owner dual/Alpha, live credential/account change, expiry, rollback/reuse, legacy positives; 14 migration repeats and old canonical fingerprints, 32 exact tables, 52/0,400 properties,9 schemas, ordinary tenant regression. Exact local clean rerun and CI pending, no actual production auth/runtime."
     }
   ],
   "blockers": [
     "OPS-06 legitimate read-only actual host/deployment/owner device evidence absent",
     "DR-11 external key/storage and operational design not approved/verified",
-    "ID-01 local isolated preauthorized onboarding verified-result transition only; no discoverable login, actual verifier/BFF scope, self-service, recovery or production auth; exact CI pending",
+    "ID-01 exact isolated preauthorized onboarding verified-result transition only; no discoverable login, actual verifier/BFF scope, self-service, recovery or production auth",
     "TENANT-03 ordinary 100-owner test passed; production identity, pool, new endpoints and complete product isolation unproved",
     "EXIT-10 existing snapshot cap prevents complete large export",
     "LIFE-12 lifecycle not implemented",
     "POOL-07 bounded capacity absent",
     "SEC-13 comprehensive security pipeline unproved",
     "PERF-16 concurrency/soak/SLO measurements absent",
-    "NS-23 disabled generic ordinary lookup still sees production marker; gate 014 bidirectional lookup/context/revoke namespace isolation before any production runtime"
+    "NS-23 isolated 014 SQL namespace candidate local PASS; exact CI and actual production typed runtime/context/owner-lock integration remain mandatory before enablement"
   ],
   "nextActions": [
-    "complete exact migration013 isolated CI",
-    "migration014 NS-23 bidirectional namespace lookup/context/revoke isolation and exact negative tests, no runtime binding",
+    "Complete exact 014 local/native/target/adapter/packaged CI; retain no runtime binding",
     "migration015 isolated discoverable authentication, owner/handle/challenge/expiry/BE/CAS/marker and actual concurrency rollback",
     "coordinate production verifier, BFF scoped keys and runtime only after isolated acceptance"
   ],
   "phase0BaselineComplete": true,
-  "activeWork": "ID-01 preauthorized initial onboarding SQL transition only; NS-23 explicit namespace separation mandatory next",
+  "activeWork": "NS-23 additive migration014 isolated bidirectional session lookup/context/revoke, no runtime member or endpoint",
   "phase1HostStatus": "BLOCKED"
 }
