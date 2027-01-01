@@ -130,6 +130,7 @@ echo 'PASS restored login/definer role attributes and runtime memberships'
 "$P/psql" -X "${restore_endpoint[@]}" -d "$database" -v ON_ERROR_STOP=1 -f test/prod-identity-storage.sql
 "$P/psql" -X "${restore_endpoint[@]}" -d "$database" -v ON_ERROR_STOP=1 -f test/prod-identity-onboarding.sql
 "$P/psql" -X "${restore_endpoint[@]}" -d "$database" -v ON_ERROR_STOP=1 -f test/prod-identity-namespace.sql
+"$P/psql" -X "${restore_endpoint[@]}" -d "$database" -v ON_ERROR_STOP=1 -f test/prod-identity-authentication.sql
 # Exercise actual restored originals and their receipt under the runtime role.
 "$P/psql" -X "${restore_endpoint[@]}" -d "$database" -v ON_ERROR_STOP=1 <<'SQL'
 BEGIN;

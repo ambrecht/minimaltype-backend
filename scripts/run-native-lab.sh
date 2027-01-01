@@ -358,12 +358,20 @@ apply_lab_migration mt_genesis_lab 014_production_session_namespace.sql
     echo 'Production namespace migration changed retained prior state.' >&2; exit 1;
 }
 echo 'PASS nonempty namespace upgrade preserves old Alpha/ordinary state'
-assert_lab_migrations_complete mt_genesis_lab
 apply_lab_migration mt_genesis_lab 014_production_session_namespace.sql
+apply_lab_migration mt_genesis_lab 015_production_discoverable_authentication.sql
+[[ "$(fingerprint_previous_identity)" == "$previous_identity_before" ]] || {
+    echo 'Discoverable authentication migration changed retained prior state.' >&2; exit 1;
+}
+echo 'PASS nonempty discoverable authentication upgrade preserves old Alpha/ordinary state'
+assert_lab_migrations_complete mt_genesis_lab
+apply_lab_migration mt_genesis_lab 015_production_discoverable_authentication.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-identity-storage.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-identity-onboarding.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-identity-namespace.sql
+"${psql[@]}" -d mt_genesis_lab -f test/prod-identity-authentication.sql
 python3 test/prod-onboarding-concurrency.py
+python3 test/prod-authentication-concurrency.py
 probe_interrupted_migration
 apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql
 "${psql[@]}" -d mt_genesis_lab -f test/fixtures.sql

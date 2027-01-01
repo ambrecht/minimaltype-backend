@@ -373,7 +373,11 @@ BEGIN
                 WHEN relation_name='prod_session_grants' AND role_name IN ('genesis_token_check','genesis_token_revoke')
                     THEN ARRAY['token_hash']
                 WHEN relation_name='prod_credentials' AND role_name='genesis_prod_lookup'
-                    THEN ARRAY['owner_id','credential_id','revoked_at']
+                    THEN ARRAY['owner_id','credential_id','revoked_at','public_key_cose','algorithm','sign_count','backup_eligible','backup_state']
+                WHEN relation_name='prod_user_handles' AND role_name='genesis_prod_lookup'
+                    THEN ARRAY['owner_id','user_handle']
+                WHEN relation_name='prod_ceremonies' AND role_name='genesis_prod_lookup'
+                    THEN ARRAY['challenge_hash','browser_binding_hash','purpose','policy_version','issued_at','expires_at','used_at','attempt_count']
                 ELSE ARRAY[]::text[] END;
             IF has_table_privilege(role_name,'genesis.'||relation_name,
                 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') THEN
@@ -393,7 +397,7 @@ BEGIN
         -- the exact grant set rather than weaken migration012 ACL coverage.
         allowed_select := CASE relation_name
             WHEN 'prod_user_handles' THEN ARRAY['owner_id','user_handle']
-            WHEN 'prod_credentials' THEN ARRAY['owner_id','credential_id']
+            WHEN 'prod_credentials' THEN ARRAY['owner_id','credential_id','sign_count','backup_eligible','backup_state','revoked_at']
             WHEN 'prod_onboarding_grants' THEN ARRAY['owner_id','grant_hash','issued_at','expires_at','consumed_at']
             WHEN 'prod_ceremonies' THEN ARRAY['challenge_hash','browser_binding_hash','purpose','policy_version',
                 'owner_id','onboarding_grant_hash','issued_at','expires_at','used_at','attempt_count']
@@ -406,6 +410,7 @@ BEGIN
             ELSE ARRAY[]::text[] END;
         allowed_update := CASE relation_name
             WHEN 'prod_onboarding_grants' THEN ARRAY['consumed_at']
+            WHEN 'prod_credentials' THEN ARRAY['sign_count','backup_state']
             WHEN 'prod_ceremonies' THEN ARRAY['used_at','attempt_count']
             ELSE ARRAY[]::text[] END;
         IF has_table_privilege('genesis_prod_issuer','genesis.'||relation_name,

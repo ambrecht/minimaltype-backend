@@ -88,3 +88,18 @@ Base 1f7512de396bb459bd1a28cfc7ace4828a9b7559; source/test patch SHA256 1ac006f3
 | Existing isolated regression | PASS | 32-table exact canonical restoration, 52/0,400 property,9 schema, TENANT-03 100/398/900+300 donors, hosted Alpha. |
 | Real production typed runtime/WebAuthn | NOT TESTED | No runtime member or endpoint; later gates require actual namespace dispatch/transaction locks, verifier/scoped BFF and complete multi-account acceptance. |
 | Exact source CI and clean local repeat | NOT TESTED | Pending nonforce commit and exact native/target/adapter/package. |
+
+### NS-23 014 exact isolated namespace PASS
+
+Commit 81aa3f72d0c24b1bf3f537d9ae4836c17e61c385, full exact local exit0, [CI 53073777568](https://github.com/ambrecht/minimaltype-backend/actions/runs/53073777568) native 164347158989, target 164347158876, adapter 164347158611 all success; [package 53073777561/164347158297](https://github.com/ambrecht/minimaltype-backend/actions/runs/53073777561/job/164347158297) PASS, artifact18374633415 7-day retention. Actual three-mode namespace/role SQL positives/negatives and live state-change revalidation, exact old previous fingerprint, 14 ledger/repeat,32-table restore,52/0,400 properties,9 schema and ordinary tenant100/398/900+300 with live donors. Production runtime/BFF/physical auth NOT TESTED. Historical NS-23 SQL incompatibility fixed only at tested isolated scope.
+
+### ID-01 015 isolated discoverable verified-result authentication candidate (local proof, exact remote CI pending)
+
+Base 81aa3f72d0c24b1bf3f537d9ae4836c17e61c385; source/test patch SHA256 882c5a9db6b950586d006673f03a78acf08356447bf064fa7e2f7d2d82f6ff33; migration015 SHA256 09bd02443c7c601d0f466c49d7edd857803953b876b1f0d301a5df7db708692e. First synthetic quota seed failed exact 5-minute timestamp constraint, corrected to single statement_timestamp and explicit READ COMMITTED/bounded quota, no weakened tests. Corrected and final strengthened full sequences exit0 (15 ledger/repeat, old canonical state, 32 exact tables, three modes, 52/0,400 properties,9 schemas, ordinary TENANT-03, hosted Alpha/MVP).
+| Scope | Status (isolated candidate) | Actual evidence |
+| --- | --- | --- |
+| Discoverable trusted verified-result SQL | PASS | Exact ticket, binding, credential and handle; BE/BS/counter CAS; two owners, two credentials one owner; zero/zero distinct; stale/replay/expiry/collision rollback, actual post-lookup credential/account state, production marker and legacy exclusion. |
+| Storage admission/role boundary | PASS | 100 active cap, READ COMMITTED mandatory and real REPEATABLE READ reject, bounded count, exact role/column ACL, metadata limited to trusted identity group only, no runtime member. No public quota proof or historical retention cleanup. |
+| Deterministic separate PostgreSQL contention | PASS | Observed actual blocker/peer chains: cross-owner same zero/zero ticket one grant, distinct same-credential stale CAS, actual unique-token expiry wait rollback, committed account/credential disable while owner-lock wait and nonexpired ticket, global cap99→100. |
+| Actual WebAuthn/BFF/production runtime/credential management | NOT TESTED | No independent cryptographic verifier, real-device proof, production role membership or endpoint; upcoming step-up and lifecycle proof, scoped transport, typed context and 100 production owners. |
+| Exact remote source CI | NOT TESTED | Pending commit, exact clean local repeat and native/target/adapter/package. |
