@@ -1,0 +1,84 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+-- Disabled internal archive/readiness composition. No entry, lifecycle,
+-- public HTTP, deployable runtime or Alpha route wiring.
+module Infrastructure.HTTP.ProductionArchiveTransport
+  ( ArchiveLimits,
+    mkArchiveLimits,
+    productionArchiveApplication,
+  )
+where
+
+import qualified Data.Aeson as JSON
+import qualified Data.ByteString as B
+import Data.Int (Int64)
+import qualified Data.Text as T
+import Infrastructure.DB.ConnectionUse (laneConnectionUse)
+import Infrastructure.DB.RoleComposition
+import Infrastructure.HTTP.Archive (archiveApplicationWithConnections)
+import Infrastructure.HTTP.ProductionArchiveKey
+import Infrastructure.HTTP.Transport
+import Modules.Identity.Context (authenticateProduction)
+import Modules.Sync.Cursor (CursorSecret)
+import Network.HTTP.Types
+import Network.Wai
+
+data ArchiveLimits = ArchiveLimits Int Int64
+
+-- Upper bounds retain the existing reviewed hosted contract. Smaller
+-- isolated snapshot cap exercises real continuation; not production tuning.
+mkArchiveLimits :: Int -> Int64 -> Maybe ArchiveLimits
+mkArchiveLimits bodyBytes snapshotBytes
+  | bodyBytes >= 1 && bodyBytes <= 3700000 && snapshotBytes > 8192 && snapshotBytes <= 3800000 = Just (ArchiveLimits bodyBytes snapshotBytes)
+  | otherwise = Nothing
+
+productionArchiveApplication :: ArchiveServiceKey -> ArchiveLimits -> RolePools -> ReadinessMonitor -> CursorSecret -> IO Application
+productionArchiveApplication key (ArchiveLimits bodyLimit snapshotLimit) pools monitor cursorSecret = do
+  admission <- newAdmission 2
+  let accepted = authorizedArchive key
+      archive =
+        withResponseAdmission admission $
+          archiveApplicationWithConnections accepted authenticateProduction bodyLimit snapshotLimit (laneConnectionUse pools BearerLane) (laneConnectionUse pools ArchiveLane) cursorSecret
+      dispatch request respond
+        | not (accepted request) = reply request respond (\requestId -> failureResponse requestId status403 "forbidden" False)
+        | not (unambiguousFraming request) || not (singleSensitiveHeaders request) = reply request respond invalidRequest
+        | rawPathInfo request == "/internal/v1/prod-archive/ready" = readiness monitor request respond
+        | not (archivePath (rawPathInfo request)) = reply request respond (\requestId -> failureResponse requestId status404 "not_found" False)
+        -- Account-summary authority derives solely from the bearer, never
+        -- an ignored caller-supplied expected-owner selector.
+        | rawPathInfo request == "/api/v1/account" && not (null (headerValues "X-Expected-Account" request)) = reply request respond invalidRequest
+        | otherwise = archive request respond
+  pure dispatch
+
+archivePath :: B.ByteString -> Bool
+archivePath path =
+  path `elem` ["/api/v1/account", "/api/v1/sessions", "/api/v1/sync/pull", "/api/v1/sync/snapshot", "/api/v1/export/snapshot"]
+    || "/api/v1/sessions/" `B.isPrefixOf` path
+
+unambiguousFraming :: Request -> Bool
+unambiguousFraming request = case (headerValues hContentLength request, headerValues "Transfer-Encoding" request) of
+  ([_], []) -> True
+  ([], ["chunked"]) -> True
+  ([], []) -> True
+  _ -> False
+
+singleSensitiveHeaders :: Request -> Bool
+singleSensitiveHeaders request = all ((<= 1) . length . (`headerValues` request)) [hAuthorization, "X-Expected-Account", "Idempotency-Key", hContentType]
+
+reply :: Request -> (Response -> IO ResponseReceived) -> (T.Text -> Response) -> IO ResponseReceived
+reply request respond route = withRequestId (pure . route) >>= respond . closeRejectedBody request
+
+-- Key-only, empty GET. Snapshot observation is read-only and bypasses work
+-- admission; no connection, health callback, user bearer or role detail.
+readiness :: ReadinessMonitor -> Application
+readiness monitor request respond = withRequestId route >>= respond . closeRejectedBody request
+  where
+    route requestId
+      | requestMethod request /= methodGet = pure (methodNotAllowed "GET" requestId)
+      | not (noRequestBody request) || not (B.null (rawQueryString request)) || any (not . null . (`headerValues` request)) [hAuthorization, "X-Expected-Account", "Idempotency-Key", hContentType] = pure (invalidRequest requestId)
+      | otherwise = do
+          snapshot <- readinessSnapshot monitor
+          pure $ case readinessStatus snapshot of
+            Ready -> jsonResponse status200 (JSON.object ["status" JSON..= ("ok" :: String)])
+            NotReadyUnavailable -> temporaryFailure requestId
+            NotReadyUnknown -> temporaryFailure requestId

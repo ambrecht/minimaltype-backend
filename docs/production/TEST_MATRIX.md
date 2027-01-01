@@ -267,3 +267,22 @@ Base 3e095c9faab079a9aa306df47d6575e2bcb55884, final source/test/CI patch SHA256
 | Monotonic stale unknown, read-only snapshot fanout and supervisor scope | PASS | Actual completed observation only, blocked first unknown, age≥700ms stale unknown, 100 snapshots no callback/PID growth, deliberate negative probe fresh failure dominates missing then expires; cancel/join/restart, linked worker failure closes roles. Test policy only, not SLO. |
 | Exact clean remote regression and CI | PARTIAL | Hardened full local exit0, five new actual cases16 typed/0;52/0+400/schema9/prior ordinary and production100,20 repeat/35 restored/hosted/MVP. Exact remote full repeat/four CI required. |
 | Runtime/host/throughput | NOT TESTED | No runtime hook or production thresholds. |
+
+### 025 exact final CI (isolated)
+
+| Evidence | Status | Scope |
+|---|---|---|
+| Exact clean local + native and target Stack | PASS | 4182e2d full prior regression, five actual composition/readiness cases16 typed/0, exact 023 smoke/guard; run53108808461 jobs164457890405 / 164457890152 / 164457890466 all green. |
+| Exact packaged candidate | PASS | 53108808416/164457890098, isolated runtime no synthetic/production role membership and original-verified independent restore; not deployed. |
+| Independent frontend actual virtual WebAuthn | PASS | e2c587ff, branch genesis/prod-webauthn-integration run53107686876 jobs164454416333/164454416557 green, real Chromium143.0.7499.4/SWA14.2.1/14.2.0 exact backend309dd2a + schema,2 owners/5 committed digest/provenance,15+/29− and cleanup. Not physical/host/recovery/production. |
+| Runtime readiness/concurrent capacity/host | NOT TESTED | RoleComposition remains disabled library primitive. |
+
+### 026 isolated internal production archive HTTP (candidate)
+
+| Evidence | Status | Scope |
+|---|---|---|
+| Legacy slot compatibility / production role key and route boundary | PASS | Actual previous hosted/MVP regressions, canonical archive-only key/duplicate/framing/browser/entry/legacy/dual denials, exact wrong connector valid production bearer sanitized503/no fallback or mutation, raw constructors compile-negative. |
+| Two owner HTTP receipt/read/delta/snapshot plus independent committed state | PASS | Actual live independent donors, 201/200 stable receipt and exact original, scoped collision/foreign/delta-vs-snapshot purpose, same-owner established shared recovery/export manifest with independently enforced expired entitlement, frozen append/resume; independently verified six exact new original/receipt/change rows and retained state/entitlement fingerprints. |
+| Body bounds/admission/revoke/fault and snapshot-only readiness | PASS | Actual known/chunked limit, both work leases2/bearer0 and role PIDs3/2/1 independently observed before 503 third/ready200; actual deadline/explicit retry/abort and independent typed revoke during body, surviving token. Actual ready negative/stale503/recovery200; 100 repeated key-only requests no role PID/callback fanout. |
+| Exact clean remote regression and CI | PARTIAL | Final full local candidate exit0 (3 new actual cases19 typed/0,52/0+400/schema9/prior ordinary and production100/20repeat/35 restored/hosted/MVP); exact full repeat and four CI required. |
+| Runtime/production key rotation, TLS/host/wider security/concurrent throughput | NOT TESTED | No runtime/executable route, actual host or public deployment. |

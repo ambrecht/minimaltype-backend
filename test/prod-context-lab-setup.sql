@@ -76,8 +76,10 @@ VALUES(decode('1903','hex'),'00000000-0000-4000-8000-000000001903',decode('abcd'
 INSERT INTO genesis.auth_sessions(token_hash,owner_id,family_id,created_at,expires_at,last_seen_at)
 VALUES(sha256(convert_to(repeat('O',64),'UTF8')),'00000000-0000-4000-8000-000000001901',gen_random_uuid(),statement_timestamp(),statement_timestamp()+interval '1 hour',statement_timestamp()),
     (sha256(convert_to(repeat('H',64),'UTF8')),'00000000-0000-4000-8000-000000001903',gen_random_uuid(),statement_timestamp(),statement_timestamp()+interval '1 hour',statement_timestamp()),
-    (sha256(convert_to(repeat('X',64),'UTF8')),'00000000-0000-4000-8000-000000001903',gen_random_uuid(),statement_timestamp(),statement_timestamp()+interval '1 hour',statement_timestamp());
-INSERT INTO genesis.alpha_session_grants(token_hash) VALUES(sha256(convert_to(repeat('H',64),'UTF8'))),(sha256(convert_to(repeat('X',64),'UTF8')));
+    (sha256(convert_to(repeat('X',64),'UTF8')),'00000000-0000-4000-8000-000000001903',gen_random_uuid(),statement_timestamp(),statement_timestamp()+interval '1 hour',statement_timestamp()),
+    (sha256(convert_to(repeat('K',64),'UTF8')),'00000000-0000-4000-8000-000000001903',gen_random_uuid(),statement_timestamp(),statement_timestamp()+interval '1 hour',statement_timestamp());
+-- K is an independent live Alpha donor after the typed H marker removal.
+INSERT INTO genesis.alpha_session_grants(token_hash) VALUES(sha256(convert_to(repeat('H',64),'UTF8'))),(sha256(convert_to(repeat('X',64),'UTF8'))),(sha256(convert_to(repeat('K',64),'UTF8')));
 INSERT INTO genesis.prod_session_grants(token_hash,owner_id,credential_id,authenticated_at)
 SELECT token_hash,owner_id,decode('1903','hex'),created_at FROM genesis.auth_sessions WHERE token_hash=sha256(convert_to(repeat('X',64),'UTF8'));
 COMMIT;

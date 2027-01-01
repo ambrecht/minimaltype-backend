@@ -1,6 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Infrastructure.HTTP.Archive (archiveApplication, archiveApplicationWithBoundary) where
+module Infrastructure.HTTP.Archive (archiveApplication, archiveApplicationWithBoundary, archiveApplicationWithConnections) where
 
 import Core.Error
 import Core.Types
@@ -12,7 +12,9 @@ import qualified Data.Text.Encoding as TE
 import Data.Time.Format (defaultTimeLocale, formatTime)
 import qualified Data.UUID as UUID
 import Database.PostgreSQL.Simple (Connection)
-import Infrastructure.DB.ConnectionSlot (DatabaseSlot, tryUseConnection)
+import Infrastructure.DB.ConnectionSlot (DatabaseSlot)
+import Infrastructure.DB.ConnectionUse
+import Infrastructure.DB.RolePool (PoolResult (..))
 import Infrastructure.HTTP.Json (decodeArchiveRequest)
 import Infrastructure.HTTP.Transport
 import Modules.Entitlements.Policy (ActiveEntitlement (..))
@@ -45,8 +47,22 @@ archiveApplicationWithBoundary ::
   DatabaseSlot ->
   CursorSecret ->
   Application
-archiveApplicationWithBoundary accepted verify requestLimit snapshotLimit authSlot archiveSlot cursorSecret request respond =
-  withRequestId (routeArchive accepted verify requestLimit snapshotLimit authSlot archiveSlot cursorSecret request)
+archiveApplicationWithBoundary accepted verify requestLimit snapshotLimit authSlot archiveSlot =
+  archiveApplicationWithConnections accepted verify requestLimit snapshotLimit (slotConnectionUse authSlot) (slotConnectionUse archiveSlot)
+
+-- Same reviewed routes/domain/DTO/errors as the historical slot transport;
+-- only the internal role-specific lease implementation differs.
+archiveApplicationWithConnections ::
+  (Request -> Bool) ->
+  (Connection -> T.Text -> IO (Maybe AccountContext)) ->
+  Int ->
+  Int64 ->
+  ConnectionUse ->
+  ConnectionUse ->
+  CursorSecret ->
+  Application
+archiveApplicationWithConnections accepted verify requestLimit snapshotLimit authAccess archiveAccess cursorSecret request respond =
+  withRequestId (routeArchive accepted verify requestLimit snapshotLimit authAccess archiveAccess cursorSecret request)
     >>= respond . closeRejectedBody request
 
 routeArchive ::
@@ -54,69 +70,80 @@ routeArchive ::
   (Connection -> T.Text -> IO (Maybe AccountContext)) ->
   Int ->
   Int64 ->
-  DatabaseSlot ->
-  DatabaseSlot ->
+  ConnectionUse ->
+  ConnectionUse ->
   CursorSecret ->
   Request ->
   T.Text ->
   IO Response
-routeArchive accepted verify requestLimit snapshotLimit authSlot archiveSlot cursorSecret request requestId
+routeArchive accepted verify requestLimit snapshotLimit authAccess archiveAccess cursorSecret request requestId
   | not (accepted request) =
       pure (failureResponse requestId status403 "forbidden" False)
   | requestMethod request == methodGet && rawPathInfo request == "/api/v1/sync/pull" =
-      withVerifiedExpectedAccount verify authSlot request requestId $ \context expected ->
-        withConnectionSlot archiveSlot requestId (syncResponse cursorSecret context expected request requestId)
+      withVerifiedExpectedAccount verify authAccess request requestId $ \context expected ->
+        withArchiveLease archiveAccess requestId (syncResponse cursorSecret context expected request requestId)
   | requestMethod request == methodGet && rawPathInfo request == "/api/v1/sync/snapshot" =
-      withVerifiedExpectedAccount verify authSlot request requestId $ \context expected ->
-        withConnectionSlot archiveSlot requestId $
+      withVerifiedExpectedAccount verify authAccess request requestId $ \context expected ->
+        withArchiveLease archiveAccess requestId $
           snapshotResponse recoverSnapshotPageWithLimit snapshotLimit cursorSecret context expected request requestId
   | requestMethod request == methodGet && rawPathInfo request == "/api/v1/export/snapshot" =
-      withVerifiedExpectedAccount verify authSlot request requestId $ \context expected ->
-        withConnectionSlot archiveSlot requestId $
+      withVerifiedExpectedAccount verify authAccess request requestId $ \context expected ->
+        withArchiveLease archiveAccess requestId $
           snapshotResponse exportSnapshotPageWithLimit snapshotLimit cursorSecret context expected request requestId
   | not (B.null (rawQueryString request)) = pure (invalidRequest requestId)
   | otherwise = case (requestMethod request, rawPathInfo request) of
       ("GET", "/api/v1/account") ->
-        withVerifiedAccount verify authSlot request requestId $ \context ->
-          withConnectionSlot archiveSlot requestId (accountResponse context request requestId)
+        withVerifiedAccount verify authAccess request requestId $ \context ->
+          withArchiveLease archiveAccess requestId (accountResponse context request requestId)
       ("POST", "/api/v1/sessions") ->
-        withVerifiedExpectedAccount verify authSlot request requestId $ \context expected ->
-          withConnectionSlot archiveSlot requestId (archiveResponse requestLimit context expected request requestId)
+        withVerifiedExpectedAccount verify authAccess request requestId $ \context expected ->
+          withArchiveLease archiveAccess requestId (archiveResponse requestLimit context expected request requestId)
       ("GET", path)
         | Just segment <- B.stripPrefix "/api/v1/sessions/" path ->
-            withVerifiedExpectedAccount verify authSlot request requestId $ \context expected ->
-              withConnectionSlot archiveSlot requestId (sessionResponse context expected request requestId segment)
+            withVerifiedExpectedAccount verify authAccess request requestId $ \context expected ->
+              withArchiveLease archiveAccess requestId (sessionResponse context expected request requestId segment)
       _ -> pure (failureResponse requestId status404 "not_found" False)
 
 -- Authenticate on the narrow auth connection; release before acquiring the
 -- archive slot or reading a large body. The domain service revalidates the
 -- context under the account lock, including logout while reading the body.
 withVerifiedAccount ::
-  (Connection -> T.Text -> IO (Maybe AccountContext)) -> DatabaseSlot -> Request -> T.Text -> (AccountContext -> IO Response) -> IO Response
-withVerifiedAccount verify authSlot request requestId action =
+  (Connection -> T.Text -> IO (Maybe AccountContext)) -> ConnectionUse -> Request -> T.Text -> (AccountContext -> IO Response) -> IO Response
+withVerifiedAccount verify authAccess request requestId action =
   case bearerToken request of
     Nothing -> pure (unauthenticated requestId)
     Just token -> do
-      verification <- tryUseConnection authSlot (\connection -> verify connection token)
+      verification <- tryConnectionUse authAccess (\connection -> verify connection token)
       case verification of
-        Nothing -> pure (temporaryFailure requestId)
-        Just Nothing -> pure (unauthenticated requestId)
-        Just (Just context) -> action context
+        PoolBusy -> pure (temporaryFailure requestId)
+        PoolUnavailable -> pure (temporaryFailure requestId)
+        PoolClosed -> pure (temporaryFailure requestId)
+        PoolUsed Nothing -> pure (unauthenticated requestId)
+        PoolUsed (Just context) -> action context
 
 withVerifiedExpectedAccount ::
   (Connection -> T.Text -> IO (Maybe AccountContext)) ->
-  DatabaseSlot ->
+  ConnectionUse ->
   Request ->
   T.Text ->
   (AccountContext -> AccountId -> IO Response) ->
   IO Response
-withVerifiedExpectedAccount verify authSlot request requestId action =
-  withVerifiedAccount verify authSlot request requestId $ \context ->
+withVerifiedExpectedAccount verify authAccess request requestId action =
+  withVerifiedAccount verify authAccess request requestId $ \context ->
     case canonicalExpectedAccount request of
       Nothing -> pure (invalidRequest requestId)
       Just expected
         | expected /= accountId context -> pure (failureResponse requestId status403 "forbidden" False)
         | otherwise -> action context expected
+
+withArchiveLease :: ConnectionUse -> T.Text -> (Connection -> IO Response) -> IO Response
+withArchiveLease access requestId action = do
+  result <- tryConnectionUse access action
+  pure $ case result of
+    PoolUsed response -> response
+    PoolBusy -> temporaryFailure requestId
+    PoolUnavailable -> temporaryFailure requestId
+    PoolClosed -> temporaryFailure requestId
 
 accountResponse :: AccountContext -> Request -> T.Text -> Connection -> IO Response
 accountResponse context request requestId connection
@@ -144,8 +171,8 @@ archiveResponse requestLimit context expected request requestId connection
       case canonicalOperationHeader request of
         Nothing -> pure (invalidRequest requestId)
         Just operation -> do
-          -- A single archive connection slot covers the complete body and
-          -- operation, bounding concurrent large body allocations in this lab.
+          -- The admitted archive lease covers the complete body and operation;
+          -- the caller bounds concurrent body/response allocations.
           body <- readBoundedBody requestLimit request
           case body of
             Left failure -> pure (bodyFailureResponse requestId failure)

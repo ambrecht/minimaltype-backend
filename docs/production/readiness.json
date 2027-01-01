@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "bfaa4b5f8608febde5c3289eefcc76b7163a0e31",
-  "commitMeaning": "Last exact fully tested 024 isolated RolePool primitive; 025 composition/supervised freshness candidate under test",
+  "commit": "4182e2d06303005d350928d26ffc3a91d41cd7ed",
+  "commitMeaning": "Last exact fully tested 025 isolated role composition/readiness supervisor; 026 disabled archive WAI candidate under test",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -444,6 +444,37 @@
       "codePatchSha256": "3124c2a2113f2972207c9a156f8020594d8ba97c5781ea3a1203b3b1691104fd",
       "environment": "pinned local GHC9.6.6/PG17.12 guarded synthetic roles",
       "result": "Hardened full local exit0 (5 new actual cases16 typed/0), strict opaque constructor negative compile PASS. Valid distinct3 role budget, exact UTF8 IDs/no NUL, overflow-safe reserve/work/probe cap before connection. Four held work+three reserved actual PIDs, saturated Busy with no callback, guarded exact reserved kill + temporary synthetic NOLOGIN and actual subsequent connection failure, restored login/new probe PID with work unaffected. Single scoped monotonic supervisor, actual fresh completed failure vs missing/stale unknown, blocked observations age≥TTL, 100 snapshots no fanout, cancel/join/stopped/restart and linked exception closes roles. Prior full regression 52/0+400/schema9/ordinary and production100/20repeat/35 restored/hosted/MVP. Exact remote test gates pending; no physical host/SLO/throughput/runtime/deploy change."
+    },
+    {
+      "status": "PASS",
+      "scope": "025 exact isolated role composition and monotonic readiness supervisor",
+      "date": "2027-01-01",
+      "commit": "4182e2d06303005d350928d26ffc3a91d41cd7ed",
+      "environment": "pinned local GHC9.6.6/PG17.12 + exact CI native/target GHC9.10.3/adapter/package",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53108808461",
+      "packageRun": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53108808416",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53108808416/artifacts/18389474211",
+      "result": "Exact full clean local exit0 and 4 CI success. Five actual composition/readiness cases16 typed/0, constructor restrictions, actual independent probe role PIDs under all work saturation, exact reserved kill/NOLOGIN real reconnect failure/restore, completed monotonic stale unknown, fresh failure vs missing, no snapshot fanout, monitor stop/join/restart/linked failure. Prior complete regression and exact verifier harness retained, zero production members/35 canonical tables/independent package restore. Disabled primitive only, not runtime/host/SLO/throughput."
+    },
+    {
+      "status": "PASS",
+      "scope": "Independent frontend actual isolated virtual WebAuthn cryptographic integration (not physical/production acceptance)",
+      "date": "2027-01-01",
+      "frontendCommit": "e2c587ff8e1f3754f66126009c1db1dcb1708a22",
+      "backendHarnessCommit": "309dd2a13f657fc3889606131cccfab7ecb8afef",
+      "contractSha256": "db4d0b01111f7042eab50cc54b9abe061ab514e2317d01368b63e8b6e7659791",
+      "environment": "official Chromium143.0.7499.4 (Playwright1200), SimpleWebAuthn server14.2.1/browser14.2.0, isolated actual fresh SCRAM backend",
+      "url": "https://github.com/ambrecht/minimalType/actions/runs/53107686876",
+      "result": "Exact isolated-entry and frontend-regression jobs green; actual virtual authenticator 2 distinct owners,5 committed live bearer digests,15 positive/29 negative, independently persisted credential/marker/ticket and restricted bearer lookup, zero production group members/private fixture removed. Actual frontend 873 unit/110 files,48 cross-browser,209 release,89 A/B. No physical/host/recovery/wider algorithm/production wiring or acceptance."
+    },
+    {
+      "status": "PASS",
+      "scope": "026 local candidate actual disabled production archive WAI (two synthetic production owners, no runtime/host/capacity acceptance)",
+      "date": "2027-01-01",
+      "baseCommit": "4182e2d06303005d350928d26ffc3a91d41cd7ed",
+      "codePatchSha256": "d7d3418af8f360f71f8039b1ff63343e8a530a9389046eecb52fce9123511439",
+      "environment": "pinned local GHC9.6.6/PG17.12 actual guarded synthetic production roles and IPv4 loopback HTTP",
+      "result": "Final complete local exit0,3 new actual Hspec cases19 typed/0, raw lease/key/limits compile-negative. Separate internal key/Host/header/namespace boundary and exact old slot runtime regressions. Real two-owner 201/200 same scoped IDs independent originals, live foreign/delta-vs-snapshot donor refusals and established same-owner shared recovery/export manifest plus actual expired entitlement cannot confer sync/upload; frozen append/resume, six exact persisted originals/receipt JSON/changes and retained prior fingerprints. Actual body limit known/chunked, two occupied archive leases/bearer released/PIDs3/2/1, third503/ready200, deadline/explicit retry/abort and independent typed pending-body revocation, actual wrong connector sanitized503 no fallback/row. Actual readiness negative/stale/recovery and100 repeated requests no role PID/probe fanout. Prior 52/0+400/schema9/ordinary and production100/20repeat/35 restored/hosted/MVP. Exact remote test gates pending; not production runtime/key rotation/TLS/host/throughput/SLO."
     }
   ],
   "blockers": [
@@ -459,11 +490,11 @@
     "NS-23 isolated SQL namespace gate exact 014 PASS; isolated exact typed Haskell context/owner-lock 019 PASS; actual production BFF/endpoint dispatch still NOT TESTED and mandatory before enablement"
   ],
   "nextActions": [
-    "025 exact fixed-role budget and actual supervised monotonic freshness/fault tests; full native/target/adapter/package gates",
-    "independent frontend exact 023 verifier harness and real virtual WebAuthn proof (physical/host/recovery separately)",
-    "isolated HTTP role composition and representative measured concurrency/backpressure/loss/recovery; no live host change"
+    "026 actual isolated production archive HTTP two-owner integrity/role-bound scope, revoked pending body, overload/readiness and exact clean CI gates",
+    "027 representative >=100 synthetic concurrent HTTP traffic, measured ramp/backpressure/fault/latency/throughput/resource budgets; no actual host tuning",
+    "actual authorized host, physical authenticators/recovery, operational rotation/TLS and production acceptance separately"
   ],
   "phase0BaselineComplete": true,
-  "activeWork": "025 disabled role composition and supervised monotonic readiness, hardened full isolated local PASS (5 new cases16 typed/0), exact clean repeat and four CI pending",
+  "activeWork": "026 disabled production archive WAI, hardened full isolated local PASS (three new actual cases19 typed/0), exact clean repeat and four CI pending",
   "phase1HostStatus": "BLOCKED"
 }

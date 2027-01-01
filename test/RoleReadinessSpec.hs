@@ -2,7 +2,7 @@
 
 -- Only guarded disposable PostgreSQL restricted roles and actual local
 -- monotonic observations; no production readiness/throughput thresholds.
-module RoleReadinessSpec (roleReadinessSpec) where
+module RoleReadinessSpec (roleReadinessSpec, scopeProbe) where
 
 import Control.Concurrent (threadDelay)
 import Control.Concurrent.Async

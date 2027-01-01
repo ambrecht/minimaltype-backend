@@ -2,7 +2,7 @@
 
 -- Actual isolated IPv4 loopback server and synthetic internal key rotation.
 -- No deployable executable, no production account/network configuration.
-module ProductionEntryHttpSpec (productionEntryHttpSpec) where
+module ProductionEntryHttpSpec (productionEntryHttpSpec, withLoopbackServer, withObservationFile) where
 
 import Control.Concurrent.Async (wait, withAsync)
 import Control.Concurrent.MVar

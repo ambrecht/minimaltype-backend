@@ -111,3 +111,21 @@ for constructor in PoolCapacity RolePool RolePlan PoolComposition ReadinessPolic
 done
 grep -Eqi 'not in scope|Illegal term-level use' "$probe/pool.log"
 echo 'PASS: cannot forge role pool, budget/composition or readiness policy/monitor constructors'
+
+cat > "$probe/ForgeArchive.hs" <<'HS'
+module ForgeArchive where
+import Infrastructure.DB.ConnectionUse
+import Infrastructure.HTTP.ProductionArchiveKey
+import Infrastructure.HTTP.ProductionArchiveTransport
+forgeConnection = ConnectionUse
+forgeKey = ArchiveServiceKey
+forgeLimits = ArchiveLimits
+HS
+if "$GHC" "${args[@]}" "$probe/ForgeArchive.hs" > "$probe/archive.log" 2>&1; then
+  echo 'FAIL: production archive raw lease/key/limits constructors exposed' >&2; exit 1
+fi
+for constructor in ConnectionUse ArchiveServiceKey ArchiveLimits; do
+  grep -q "$constructor" "$probe/archive.log"
+done
+grep -Eqi 'not in scope|Illegal term-level use' "$probe/archive.log"
+echo 'PASS: cannot forge archive raw connection/key/limits constructors'
