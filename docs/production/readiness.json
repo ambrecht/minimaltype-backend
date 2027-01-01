@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "ffc7cab3071f6f4c515f0dd40f82560a09a993a2",
-  "commitMeaning": "Last exact fully tested migration019 source; 020 production-provenance tenant matrix local PASS, exact CI pending",
+  "commit": "f2ef501fbdadf9339eaf506afce98fdb5ed668bf",
+  "commitMeaning": "Last exact fully tested 020 isolated production-provenance tenant matrix; 021 typed entry adapter local PASS, exact CI pending",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -339,13 +339,34 @@
       "codePatchSha256": "d3e76b67b82b9a138f71405c3e4bce49b8a29a49b803860ac582074c21f4a2ce",
       "environment": "pinned GHC9.6.6/PG17.12 isolated local",
       "result": "First and final strengthened full exit0; actual 100 owners/100 credentials/200 actual 013+015 bearer markers, 2 bearer+2 app connections, 300 exact originals/receipts/changes+persisted SQL JSON/kind/seq and non-020 fingerprint, 500 scoped+500 conflict/protocol probes, 100 live delta+100 live snapshot donors before/after foreign refusal and frozen append resumed seq3, 100 receipt rollback/reuse/GUC resets, exact 4 memberships and cleanup zero. 2 typed/0+52/0+400+9, ordinary100/398/900+300,19 migrations repeated,35 tables restored,hosted Alpha/MVP. No concurrent capacity, WebAuthn nor production runtime/host/recovery; exact CI pending."
+    },
+    {
+      "status": "PASS",
+      "scope": "020 exact isolated 100 distinct production-provenance typed tenant owners",
+      "date": "2027-01-01",
+      "commit": "f2ef501fbdadf9339eaf506afce98fdb5ed668bf",
+      "environment": "pinned GHC9.6.6 PG17.12 local + CI native/GHC9.10.3 target/adapter/packaged",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53091091636",
+      "packageRun": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53091091654",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53091091654/artifacts/18382272785",
+      "result": "All four exact CI jobs + exact clean local full exit0. 100 distinct production-provenance owners/100 creds/200 actual 013+015 markers,300 exact originals/receipts/changes,500 scoped+500 protocol/conflict,100 live delta+100 live snapshot donors and frozen third resume,100 actual rollback/reuse and eight unrelated synthetic fingerprints unchanged, typed2/0 zero role members,35 canonical restored tables,52/0+400+9,ordinary100/398/900+300,hosted Alpha/MVP. Packaged no test roles/prod members + verified restore. No concurrent capacity, WebAuthn or production host/runtime acceptance."
+    },
+    {
+      "status": "PASS",
+      "scope": "local candidate 021 migration020 narrow typed production entry adapter, exact CI pending",
+      "date": "2027-01-01",
+      "baseCommit": "f2ef501fbdadf9339eaf506afce98fdb5ed668bf",
+      "codePatchSha256": "db478e65d7cb34c51111f2a30ca56446f77d009816b64baeffae5ac54130ca38",
+      "migrationSha256": "55ff0cc842c9692c5a27915d53c996b2afd29557c4ebeefd7236548dfc703578",
+      "environment": "pinned GHC9.6.6/PG17.12 isolated local",
+      "result": "First and final strengthened full local exit0. Typed4/0: CSPRNG challenge/6 distinct bearer grants across 3 synthetic owners, exact canonical/domain digests, independently recomputed hash-only marker SQL evidence and genuine separate bearer context/old namespace denial, exact second-grant archive read, role five entrypoints/no raw/lifecycle/bearer/context, explicit RC despite RR default, purpose/binding/handle/UV/BE/prior counter/BS CAS and replay/global credential collision, committed synthetic credential revoke denies still-live ticket, actual marker fault onboarding/auth rollback+retry. 20 migration repeat previous state,35 restored tables,zero temporary production memberships, production100/200/300+500+500+100,ordinary100/398/900+300,52/0+400+9,hosted Alpha/MVP. Trusted-result structure only, no actual WebAuthn/transport/runtime/host/deployment."
     }
   ],
   "blockers": [
     "OPS-06 legitimate read-only actual host/deployment/owner device evidence absent",
     "DR-11 external key/storage and operational design not approved/verified",
-    "ID-01 exact 013–019 isolated SQL and typed Haskell context tested; 100 production-provenance owners, independent verifier/BFF scope, self-service/recovery and actual production auth not accepted",
-    "TENANT-03 ordinary 100-owner test passed; production identity, pool, new endpoints and complete product isolation unproved",
+    "ID-01 exact 013–019 isolated SQL and typed Haskell context tested; 100 production-provenance synthetic owners exact tested; independent verifier/BFF scope, self-service/recovery and actual production auth not accepted",
+    "TENANT-03 ordinary and production-provenance 100 distinct-owner scoped tests exact passed; actual cryptographic public identity, pool, new endpoints and complete product isolation unproved",
     "EXIT-10 existing snapshot cap prevents complete large export",
     "LIFE-12 lifecycle not implemented",
     "POOL-07 bounded capacity absent",
@@ -354,11 +375,11 @@
     "NS-23 isolated SQL namespace gate exact 014 PASS; isolated exact typed Haskell context/owner-lock 019 PASS; actual production BFF/endpoint dispatch still NOT TESTED and mandatory before enablement"
   ],
   "nextActions": [
-    "020 actual 100 distinct synthetic production-provenance owner archive and frozen sync pipeline, sequential no concurrent capacity claim",
-    "actual WebAuthn/BFF scoped service credentials, privacy/device and recovery gates before runtime activation",
-    "bounded capacity and other P0 gates"
+    "021 narrow internal typed entry adapter and disabled exact 5-function role with CSPRNG challenge/bearer/rollback",
+    "scoped server-only transport and actual independently verified WebAuthn pipeline, privacy/device and recovery gates before runtime activation",
+    "bounded concurrency/capacity and other P0 gates"
   ],
   "phase0BaselineComplete": true,
-  "activeWork": "020 100 distinct synthetic production-provenance owners local PASS, exact clean repeat and four CI jobs pending",
+  "activeWork": "021 internal typed entry adapter and narrow migration020 role local PASS, exact clean repeat and four CI jobs pending",
   "phase1HostStatus": "BLOCKED"
 }

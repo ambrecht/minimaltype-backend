@@ -58,7 +58,7 @@ checkMarker expectedRole connection = do
 
 withRole :: T.Text -> (Connection -> IO a) -> IO a
 withRole role action = do
-  unless (role `elem` ["mt_context_prod_bearer", "mt_context_prod_app", "mt_context_alpha_auth", "mt_app", "mt_auth"]) $
+  unless (role `elem` ["mt_context_prod_bearer", "mt_context_prod_app", "mt_context_alpha_auth", "mt_context_prod_entry", "mt_app", "mt_auth"]) $
     fail "unexpected synthetic role"
   bracket
     (connectPostgreSQL ("host=127.0.0.1 port=58717 dbname=mt_genesis_lab sslmode=disable connect_timeout=3 user=" <> TE.encodeUtf8 role))

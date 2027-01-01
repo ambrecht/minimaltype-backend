@@ -251,7 +251,7 @@ DECLARE
     role_name text;
     expected_owner text;
     scope_roles text[]:=ARRAY['genesis_app','genesis_auth','genesis_alpha_auth','genesis_identity_maintenance',
-        'genesis_prod_storage_owner','genesis_prod_issuer','genesis_prod_lookup','genesis_prod_revoker','genesis_prod_context_api','genesis_prod_identity_api','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker','genesis_prod_add_issuer','genesis_prod_bearer_api'];
+        'genesis_prod_storage_owner','genesis_prod_issuer','genesis_prod_lookup','genesis_prod_revoker','genesis_prod_context_api','genesis_prod_identity_api','genesis_prod_stepup_issuer','genesis_prod_lifecycle_revoker','genesis_prod_add_issuer','genesis_prod_bearer_api','genesis_prod_entry_api'];
 BEGIN
     FOREACH signature IN ARRAY ARRAY['genesis.prod_issue_authentication_challenge(bytea,bytea,integer)',
         'genesis.prod_authentication_credential(bytea,bytea,integer,bytea,bytea)',
@@ -265,7 +265,7 @@ BEGIN
         THEN RAISE EXCEPTION 'unsafe discoverable authentication definer'; END IF;
         FOREACH role_name IN ARRAY scope_roles LOOP
             IF has_function_privilege(role_name,signature,'EXECUTE')
-                IS DISTINCT FROM (role_name IN(expected_owner,'genesis_prod_identity_api'))
+                IS DISTINCT FROM (role_name IN(expected_owner,'genesis_prod_identity_api','genesis_prod_entry_api'))
             THEN RAISE EXCEPTION 'unexpected discoverable capability privilege'; END IF;
         END LOOP;
     END LOOP;

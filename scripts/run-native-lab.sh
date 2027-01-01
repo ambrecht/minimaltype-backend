@@ -391,8 +391,14 @@ apply_lab_migration mt_genesis_lab 019_typed_namespace_capabilities.sql
     echo 'Typed namespace migration changed retained prior state.' >&2; exit 1;
 }
 echo 'PASS nonempty typed namespace upgrade preserves old Alpha/ordinary state'
-assert_lab_migrations_complete mt_genesis_lab
 apply_lab_migration mt_genesis_lab 019_typed_namespace_capabilities.sql
+apply_lab_migration mt_genesis_lab 020_production_entry_capability.sql
+[[ "$(fingerprint_previous_identity)" == "$previous_identity_before" ]] || {
+    echo 'Production entry capability changed retained prior state.' >&2; exit 1;
+}
+echo 'PASS nonempty production entry capability upgrade preserves old Alpha/ordinary state'
+assert_lab_migrations_complete mt_genesis_lab
+apply_lab_migration mt_genesis_lab 020_production_entry_capability.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-identity-storage.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-identity-onboarding.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-identity-namespace.sql
@@ -400,6 +406,7 @@ apply_lab_migration mt_genesis_lab 019_typed_namespace_capabilities.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-stepup-evidence.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-authority-reduction.sql
 "${psql[@]}" -d mt_genesis_lab -f test/prod-add-registration.sql
+"${psql[@]}" -d mt_genesis_lab -f test/prod-entry-capability.sql
 python3 test/prod-onboarding-concurrency.py
 python3 test/prod-authentication-concurrency.py
 python3 test/prod-stepup-concurrency.py
@@ -416,7 +423,7 @@ apply_lab_migration mt_genesis_lab 005_identity_definer_ownership.sql
 "${identity_http_command[@]}"
 # Test-only disposable login memberships: always clean before restore seed.
 "${psql[@]}" -d mt_genesis_lab -f test/prod-context-lab-setup.sql
-if "${psql[@]}" -d mt_genesis_lab -f test/prod-tenant-lab-setup.sql && MT_CONTEXT_LAB_ADMIN="$(id -un)" "${production_context_command[@]}"; then
+if "${psql[@]}" -d mt_genesis_lab -f test/prod-tenant-lab-setup.sql && "${psql[@]}" -d mt_genesis_lab -f test/prod-entry-lab-setup.sql && MT_CONTEXT_LAB_ADMIN="$(id -un)" "${production_context_command[@]}"; then
     "${psql[@]}" -d mt_genesis_lab -f test/prod-context-lab-cleanup.sql
 else
     context_status=$?

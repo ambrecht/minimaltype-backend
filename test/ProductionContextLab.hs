@@ -17,6 +17,7 @@ import Infrastructure.DB.Transaction
 import Modules.Entitlements.Policy (Capability (ReadOwnArchive))
 import Modules.Identity.Context
 import Modules.Writing.Domain
+import ProductionEntrySpec (productionEntrySpec)
 import ProductionLabHarness
 import ProductionTenantSpec (productionTenantSpec)
 import Test.Hspec
@@ -150,3 +151,4 @@ main = hspec $ describe "isolated typed namespace and owner transaction capabili
                 counts `shouldBe` [("00000000-0000-4000-8000-000000001901", 1, 1, 1, 1), ("00000000-0000-4000-8000-000000001902", 2, 2, 2, 2)]
 
   productionTenantSpec
+  productionEntrySpec

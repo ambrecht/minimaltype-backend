@@ -65,3 +65,28 @@ grep -q 'assertAccount' "$probe/transaction.log"
 grep -qi 'not in scope' "$probe/transaction.log"
 echo 'PASS: low-level owner and authorization helpers are not exported'
 
+cat > "$probe/ForgeEntry.hs" <<'HS'
+module ForgeEntry where
+import Modules.Identity.ProductionEntry
+forgeAssertion = TrustedAssertion
+forgeGrant = ProductionGrant
+forgeBinding = BrowserBinding
+HS
+if "$GHC" "${args[@]}" "$probe/ForgeEntry.hs" > "$probe/entry.log" 2>&1; then
+  echo 'FAIL: production entry raw constructors exposed' >&2; exit 1
+fi
+grep -q 'TrustedAssertion' "$probe/entry.log"
+grep -q 'ProductionGrant' "$probe/entry.log"
+grep -q 'BrowserBinding' "$probe/entry.log"
+grep -Eqi 'not in scope|Illegal term-level use' "$probe/entry.log"
+cat > "$probe/ShowEntryGrant.hs" <<'HS'
+module ShowEntryGrant where
+import Modules.Identity.ProductionEntry
+leak :: ProductionGrant -> String
+leak = show
+HS
+if "$GHC" "${args[@]}" "$probe/ShowEntryGrant.hs" > "$probe/show-entry.log" 2>&1; then
+  echo 'FAIL: production bearer grant Show instance exposed' >&2; exit 1
+fi
+grep -qi 'No instance for.*Show' "$probe/show-entry.log"
+echo 'PASS: production entry raw constructors and grant Show are unavailable'

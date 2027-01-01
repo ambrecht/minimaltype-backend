@@ -181,3 +181,20 @@ Base ffc7cab3071f6f4c515f0dd40f82560a09a993a2, test-only patch SHA256 d3e76b67b8
 | Negative scoped operations | PASS | 500 cross-scope +500 separate conflict/protocol (including own operation conflict, purpose swaps and signature tamper), 100 injected receipt SQL rollback/reuse and GUC reset. No cross-scope success. |
 | Full production gates | NOT TESTED | Test-only, sequential synthetic proof; no concurrency/load/physical authenticator, public API/BFF, live host or production acceptance. |
 | Exact remote CI | NOT TESTED | Exact clean repeat and native/target/adapter/package required. |
+
+### TENANT-03 / 020 exact production-provenance isolated matrix PASS
+
+Commit f2ef501fbdadf9339eaf506afce98fdb5ed668bf, exact clean local exit0; [CI 53091091636](https://github.com/ambrecht/minimaltype-backend/actions/runs/53091091636) native164402567742, target164402567555, adapter164402567778 all success; [package 53091091654/164402567722](https://github.com/ambrecht/minimaltype-backend/actions/runs/53091091654/job/164402567722) actual zero production memberships, verified independent restore PASS, artifact18382272785 7d. Actual 100 distinct production-provenance owners,200 real-issued synthetic bearer markers,300 exact originals/receipts/changes,500 cross-scope+500 protocol/conflict,100 live delta and snapshot donors each before and after,100 actual rollback/reuse, eight unrelated synthetic row families unchanged, typed2/0+52/0+400+9, 19 migration repeat,35 restored tables, ordinary100/398/900+300,hosted Alpha/MVP. Not actual WebAuthn, 100 simultaneous-user capacity, complete product or production acceptance.
+
+### ID-01 / TRUST-02 021 local candidate typed entry adapter (migration020)
+
+Base f2ef501fbdadf9339eaf506afce98fdb5ed668bf; final source/test patch SHA256 db478e65d7cb34c51111f2a30ca56446f77d009816b64baeffae5ac54130ca38; migration SHA256 55ff0cc842c9692c5a27915d53c996b2afd29557c4ebeefd7236548dfc703578.
+
+| Scope | Status (isolated candidate) | Actual evidence |
+| --- | --- | --- |
+| Canonical typed shape/cryptographic trust boundary | PASS | Bounded decode/re-encode, distinct purpose hash domains plus independent SQL stored digest check, UV flag and BE/BS/counter shape, CSPRNG challenge/opaque bearer, hidden raw constructors/grant Show compile probes. No actual independent signature proof. |
+| Committed independent issuance, role | PASS | Actual 3 synthetic preauthorized owners, 6 distinct server-generated bearer grants, independent SQL hash-only committed markers, separate narrow typed bearer context and old namespaces reject; exact own archive through second grant, no caller bearer digest; dedicated narrow exact five-function role and no raw rights; actual temporary membership removed. |
+| Exact trusted result scope | PASS | Malformed/noncanonical/purpose/handle/binding/UV/BE and prior CAS/BS, actual stale counter and nonzero no-increase, replay/global credential collision, committed guarded credential revoke after positive lookup denies still-live ticket, same ticket valid collision retry, explicit RC with RR default. |
+| Transaction rollback | PASS | Actual injected marker fault after token insertion for onboarding and auth; exact credential/counter/BS/ticket/token state rollback, same fresh ticket succeeds after guarded fault removal. Existing SQL deterministic token collision tests still pass. |
+| Regression | PASS | 20 migration ledger/repeat and previous state, exact role ACL three DB modes, 35 canonical restored tables, typed4/0+52/0+400+9, production-provenance100/200/300+500+500+100, ordinary100/398/900+300, hosted Alpha. |
+| Full production gates | NOT TESTED | No HTTP/internal transport, actual WebAuthn/independent verifier keys, host/recovery/physical acceptance, concurrent capacity. Exact local clean repeat and four remote CI jobs required. |
