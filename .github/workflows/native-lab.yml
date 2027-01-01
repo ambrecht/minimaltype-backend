@@ -1,7 +1,7 @@
 name: Native synthetic backend lab
 on:
   push:
-    branches: [main, genesis/alpha-01, genesis/lab-restore-isolation]
+    branches: [main, genesis/alpha-01, genesis/lab-restore-isolation, genesis/production-readiness]
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,13 +1,13 @@
 name: Alpha Linux-amd64 release candidate
 on:
   push:
-    branches: [genesis/alpha-01]
+    branches: [genesis/alpha-01, genesis/production-readiness]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build-and-test:
-    if: github.ref == 'refs/heads/genesis/alpha-01'
+    if: github.ref == 'refs/heads/genesis/alpha-01' || github.ref == 'refs/heads/genesis/production-readiness'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
