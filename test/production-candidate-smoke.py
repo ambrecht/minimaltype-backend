@@ -52,6 +52,7 @@ def main():
     bearers = []
     tokens = {}
     originals = []
+    expected_texts = {}
     revoked = []
 
     def request(path, payload, expected, wrong_key=False, token=None):
@@ -159,6 +160,7 @@ def main():
         archive_request("POST","/api/v1/auth/logout",owner,initial,expected=401)
         require(archive_request("GET",path,owner,fresh)["text"]==value["text"])
         originals.append({"ownerId":owner,"sessionId":value["sessionId"],"operationId":value["operationId"],"textSha256":digest})
+        expected_texts[(owner,value["sessionId"])]=value["text"].encode()
         revoked.append(hashlib.sha256(initial.encode()).hexdigest())
     if "--exit" in sys.argv[1:]:
         # Real archive HTTP pages; no service HMAC key is exposed to the child.
@@ -172,6 +174,7 @@ def main():
             digest=hashlib.sha256(text.encode()).hexdigest()
             require(receipt["textSha256"]==digest)
             originals.append({"ownerId":owner,"sessionId":value["sessionId"],"operationId":value["operationId"],"textSha256":digest})
+            expected_texts[(owner,value["sessionId"])]=text.encode()
             return value["sessionId"],text.encode()
         def get_page(page=None,who=owner,token=live,expected=200):
             suffix="?page="+page if page is not None else ""
@@ -236,6 +239,89 @@ def main():
         verify(get_page(),expected)
         # Exact completion token cannot confer sync/s1 or upload authority;
         # per-page owner scope already proved by a live foreign donor.
+    if "--account-full" in sys.argv[1:]:
+        import collections
+        import time
+        import jsonschema
+        account_schema=json.loads((pathlib.Path(fixture["contractPath"]).parent/"internal-account-export-ndjson-v1.schema.json").read_text())
+        jsonschema.Draft202012Validator.check_schema(account_schema)
+        account_validator=jsonschema.Draft202012Validator(account_schema)
+        before=set(pathlib.Path("/tmp").glob("mt-account-export.*"))
+        def download(owner,token,expected=200,path="/api/v2/export/account",extra=None):
+            nonlocal positives,negatives
+            headers={"Host":fixture["archiveHost"],"X-MinimalType-Production-Archive-Key-Id":fixture["archiveKeyId"],
+                     "X-MinimalType-Production-Archive-Key":fixture["archiveKey"],"X-Expected-Account":owner,"Authorization":"Bearer "+token}
+            if extra: headers.update(extra)
+            with contextlib.closing(http.client.HTTPConnection("127.0.0.1",archive.port,timeout=60)) as connection:
+                connection.request("GET",path,headers=headers)
+                response=connection.getresponse(); body=response.read(64*1024*1024+1)
+                require(response.status==expected and response.getheader("Cache-Control")=="no-store" and len(body)<=64*1024*1024)
+                if expected==200:
+                    require(response.getheader("Content-Type")=="application/x-ndjson; charset=utf-8" and response.getheader("Content-Disposition")=='attachment; filename="minimaltype-account-export.ndjson"')
+                    positives+=1
+                else:
+                    require(set(json.loads(body))=={"error","requestId","retryable"})
+                    negatives+=1
+            return body
+        for owner in owners:
+            live=tokens[owner][1]; other=owners[1-owners.index(owner)]
+            body=download(owner,live)
+            lines=body.splitlines(keepends=True)
+            require(all(line.endswith(b"\n") for line in lines))
+            rows=[json.loads(line) for line in lines]
+            for row in rows: account_validator.validate(row)
+            header,footer=rows[0],rows[-1]
+            require(set(header)=={"type","schemaVersion","accountId","epoch","highWater","timestampEncoding"} and header["type"]=="header" and header["accountId"]==owner and header["timestampEncoding"]=="UTC-microseconds-with-era")
+            require(set(footer)=={"type","schemaVersion","accountId","epoch","highWater","recordCount","precedingBytes","counts","sha256"} and footer["type"]=="completion" and all(footer[k]==header[k] for k in ("accountId","epoch","highWater","schemaVersion")))
+            require(int(footer["recordCount"])==len(rows)-1 and int(footer["precedingBytes"])==len(b"".join(lines[:-1])) and hashlib.sha256(b"".join(lines[:-1])).hexdigest()==footer["sha256"])
+            counts=collections.Counter(row["type"] for row in rows[:-1])
+            require(dict(counts)==footer["counts"] and counts["header"]==1 and counts["account"]==1 and counts["entitlement"]==1)
+            actual={}
+            for row in rows[1:-1]:
+                category=row["type"]
+                if category=="originalFragment":
+                    require(set(row)=={"type","sessionId","schemaVersion","archiveSequence","byteLength","utf16Units","textSha256","startedAt","completedAt","archivedAt","offset","bytesBase64Url","fragmentSha256"})
+                    key=(owner,row["sessionId"]); require(key in expected_texts)
+                    raw=base64.urlsafe_b64decode(row["bytesBase64Url"]+"="*((4-len(row["bytesBase64Url"])%4)%4))
+                    require(encoded(raw)==row["bytesBase64Url"] and hashlib.sha256(raw).hexdigest()==row["fragmentSha256"])
+                    existing=actual.setdefault(key,bytearray())
+                    require(len(existing)==int(row["offset"]) and len(raw)<=131072)
+                    existing.extend(raw)
+                    require(int(row["byteLength"])==len(expected_texts[key]) and hashlib.sha256(expected_texts[key]).hexdigest()==row["textSha256"])
+                elif category=="account":
+                    require(set(row)=={"type","accountId","state","createdAt","epoch","highWater"} and row["accountId"]==owner and row["epoch"]==header["epoch"])
+                elif category=="entitlement":
+                    require(set(row)=={"type","entitlement","validUntil"} and row["entitlement"]=="cloud_sync")
+                elif category=="sessionState":
+                    require(set(row)=={"type","sessionId","revision","trashedAt","title","tags","status","metadataVersion","extensions"} and (owner,row["sessionId"]) in expected_texts)
+                elif category=="receipt":
+                    require(set(row)=={"type","operationId","sessionId","kind","changeSequence","committedAt","textSha256","originalRevision","result","schemaVersion","completedAt"} and (owner,row["sessionId"]) in expected_texts)
+                elif category=="change":
+                    require(set(row)=={"type","sequence","kind","sessionId","revisionId","resourceRevision","createdAt"} and (owner,row["sessionId"]) in expected_texts)
+                else:
+                    raise RuntimeError("unexpected account category")
+            expected={k:v for k,v in expected_texts.items() if k[0]==owner}
+            require({k:bytes(v) for k,v in actual.items()}==expected)
+            require(counts["sessionState"]==counts["receipt"]==counts["change"]==len(expected))
+            download(owner,tokens[other][1],403)
+            download(owner,tokens[owner][0],401)
+            download(owner,live,400,path="/api/v2/export/account?page=foreign")
+            download(owner,live,400,extra={"Range":"bytes=0-31"})
+        # Early client close: do not claim a complete download; private
+        # artifact must disappear after actual response callback/connection exit.
+        owner=owners[0]
+        headers={"Host":fixture["archiveHost"],"X-MinimalType-Production-Archive-Key-Id":fixture["archiveKeyId"],
+                 "X-MinimalType-Production-Archive-Key":fixture["archiveKey"],"X-Expected-Account":owner,"Authorization":"Bearer "+tokens[owner][1]}
+        with contextlib.closing(http.client.HTTPConnection("127.0.0.1",archive.port,timeout=60)) as connection:
+            connection.request("GET","/api/v2/export/account",headers=headers)
+            response=connection.getresponse()
+            require(response.status==200 and response.read(1)==b"{")
+            response.close()
+        for _ in range(50):
+            if not (set(pathlib.Path("/tmp").glob("mt-account-export.*"))-before): break
+            time.sleep(.02)
+        require(not (set(pathlib.Path("/tmp").glob("mt-account-export.*"))-before))
+        positives+=1
     # Actual candidate lifecycle route composition, based on previously
     # tested SQL transitions. The driver asserts trusted-result metadata;
     # independent browser cryptographic verification is a separate gate.

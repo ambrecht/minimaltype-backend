@@ -6,6 +6,7 @@ module Modules.Identity.Context
     authenticateHosted,
     authenticateProduction,
     accountId,
+    isProductionContext,
     accountSessionExpiresAt,
     revalidateContext,
     revokeToken,
@@ -31,6 +32,10 @@ data AccountContext = AccountContext CredentialNamespace AccountId B.ByteString 
 
 accountId :: AccountContext -> AccountId
 accountId (AccountContext _ authenticatedAccount _ _) = authenticatedAccount
+
+isProductionContext :: AccountContext -> Bool
+isProductionContext (AccountContext Production _ _ _) = True
+isProductionContext _ = False
 
 accountSessionExpiresAt :: AccountContext -> UTCTime
 accountSessionExpiresAt (AccountContext _ _ _ expiry) = expiry

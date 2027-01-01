@@ -1,7 +1,7 @@
 {
   "project": "GENESIS-PRODUCTION",
-  "commit": "a067ca0073583515bac57ca89b777a170d333c9d",
-  "commitMeaning": "Last exact pushed runnable stage a067ca all five backend CI green and actual isolated frontend browser vertical green; next coherent private candidate actual full native and focused runtime/operations passed, remote CI pending",
+  "commit": "91017f7867bb4f340dd06a1901f4de3fbd7381ea",
+  "commitMeaning": "Latest exact coherent private stage runtime91017 all five actual backend CI GREEN including GPG independent encrypted restore; next full account artifact separate native verified",
   "phase": 2,
   "releaseStatus": "NOT_READY",
   "asOf": "2027-01-01",
@@ -617,14 +617,46 @@
       "date": "2027-01-01",
       "commit": "120c17ec20b5aa7da6db83393124f304de23aba6",
       "result": "Existing full native regression after additive021/022 nonempty upgrade/repeat completed exit0, no test changes except applying the new exact capability migrations before completion. 52 legacy/28 production, property/schemas9/old MVP/restore/role/account isolation and >50k original exit. Exact final clean local120c17 runtime 22 migrations,67+/48−, 2 owners/5 grants, independent original/state/receipt/change/credential/proof and actual redacted fault/recovery cleanup. 22-migration package invitation/CMS encrypted-copy native independently passed. Target/new package CI next."
+    },
+    {
+      "status": "PASS",
+      "scope": "Actual exact coherent next stage Docker with GPG independent encrypted restore and operator invitation",
+      "date": "2027-01-01",
+      "commit": "91017f7867bb4f340dd06a1901f4de3fbd7381ea",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53133644058",
+      "artifact": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53133644058/artifacts/18399921904",
+      "result": "Actual packaged image green,22 exact migrations repeat, actual private one-use synthetic stage invitation and duplicate filename denial, separate GPG public-only export/independent encrypted copy/decrypt wrong digest/key/tamper rejection, four byte-exact files, separate PostgreSQL original SHA/role graph restore, restart/readiness/no ports. Artifact47,358,352 bytes SHA256 37204e3b5c23e13ff5e8e0ab27d33712abc59ee6792820357aaa4341631309c7 expiry2027-01-08 11:54:33Z. Native/adapter/Alpha green, target pending. No real offsite custody/host RPO/RTO."
+    },
+    {
+      "status": "PASS",
+      "scope": "Actual full account private stage snapshot artifact native and HTTP evidence; no global release acceptance",
+      "date": "2027-01-01",
+      "commit": "ec29612",
+      "result": "Full existing native process exit0,52/0 and28/0, schema9, ordinary/prod100, old s1/restore/MVP/hosted regression. Independent 50107 originals incl legal6MB and50107 states/100264 records/44724267 hashed bytes, expired entitlement, exact binary SHA/UTF8/UTF16, all category allowlists. Actual observed table-lock RR snapshot: typed append plus admin metadata/refine/link fixture committed during block; frozen2 originals/2 states/no revisions/links 11 records14411 bytes; fresh3 originals/3 states/2 revisions/1 link 18 records16767 bytes. Actual mid-snapshot bearer revoke denies final released file. No extra retained mutation."
+    },
+    {
+      "status": "PASS",
+      "scope": "Actual full-account private HTTP wire and independent machine schema parity",
+      "date": "2027-01-01",
+      "commit": "d7d1b3428843c33828029271f6d7f351cdb6ed62",
+      "result": "Exact clean local candidate actual synthetic runtime 22 migrations,2 owners/5 production grants,70 positive/56 negative checks, full NDJSON byte manifest/category identity/count/raw SHA and independent fragment reconstruction, actual foreign/revoked/query/Range denial, early client close cleanup, all prior lifecycle/list/original-exit/role fault/503/recovery retained. Private 64MiB/1M/60s and single permit, actual owner-specific final RC gate, no partial response before completion. Frontend/UI/host/retention policy/larger resource acceptance separate."
+    },
+    {
+      "status": "PASS",
+      "scope": "Exact coherent next private stage 91017 all five backend CI jobs",
+      "date": "2027-01-01",
+      "commit": "91017f7867bb4f340dd06a1901f4de3fbd7381ea",
+      "url": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53133644108",
+      "packageRun": "https://github.com/ambrecht/minimaltype-backend/actions/runs/53133644058",
+      "result": "All exact native164535521031, locked GHC9.10.3/PG17.12 target164535520986, adapter164535520621, Alpha package regression164535520749 and actual private stage GPG encrypted-copy restore package164535520427 completed SUCCESS. Actual frontend lifecycle/original-exit/browser optimized whole-web still separate; no global release acceptance."
     }
   ],
   "blockers": [
     "OPS-06 legitimate actual host/deployment/owner device evidence absent; runnable private candidate exists",
-    "DR-11 external key/storage and operational design not approved/verified; synthetic independent authenticated encrypted copy and fresh native restore passed; actual GPG package/offsite custody pending",
+    "DR-11 external key/storage and operational design not approved/verified; synthetic independent authenticated encrypted copy and fresh native restore passed; actual GPG package PASS; real offsite key custody/whole-host loss/RPO/RTO pending",
     "ID-01 actual private entry runtime and independent virtual WebAuthn entry verifier tested; actual Next BFF integrated current CI retry and deployed BFF, physical device, public onboarding/recovery not accepted",
     "TENANT-03 100 distinct production-provenance synthetic owners and actual private two-owner archive/lifecycle/exit scope; full product/host isolation and concurrent SLA remain unproved",
-    "EXIT-10 original-only bounded exit v2 actual >50k and private HTTP multi-page tested; full lifecycle/refine/account data export and actual BFF download remain incomplete",
+    "EXIT-10 original-only bounded exit v2 actual >50k and private HTTP multi-page tested; private full category artifact actual >50k and concurrent native/HTTP PASS; actual BFF/UI/device, tombstone/legacy retention policy and larger operational quota remain incomplete",
     "LIFE-12 isolated tested actual stepup/add/remove/revoke-all runtime; actual cryptographic BFF lifecycle and account recovery/deletion policy not complete",
     "POOL-07 actual private role-separated bounded pools/readiness, isolated paced measurements; no hosted capacity acceptance",
     "SEC-13 comprehensive actual production security pipeline and operations unproved",
@@ -632,11 +664,11 @@
     "NS-23 actual isolated typed production archive and logout verified; actual protected BFF/host acceptance pending"
   ],
   "nextActions": [
-    "Finish exact a067ca runtime target/native/Alpha regression/stage package CI and real frontend cryptographic BFF vertical",
-    "Deliver next actual lifecycle and original-only exit candidate after current gates, actual BFF lifecycle/download/reassembly",
-    "Complete redacted monitoring, independent encrypted recovery, full account export, recovery and release authorization without touching real data"
+    "Finish exact 91017 target and actual frontend lifecycle/original-only exit download; optimize actual private BFF stage ingress topology",
+    "Deliver separately tested full account artifact, actual BFF independent NDJSON download and retention/large account policy",
+    "Obtain owner-approved recovery policy, actual physical device, real host/private TLS stage, independent external key/storage/RPO/RTO, final release authorization"
   ],
   "phase0BaselineComplete": true,
-  "activeWork": "Deliver coherent actual private stage lifecycle/export/list/metrics/invitation/encrypted-copy after full native pass; actual initial Next/WebAuthn vertical green, next lifecycle/download UI pending; full account export separate worktree and global gates unchanged",
+  "activeWork": "Exact91017 all five backend CI GREEN; next full account artifact native full+exact HTTP/schema parity green, next remote CI and actual BFF download pending; approved optimized private whole-web stage package preparation underway, no host/public activation",
   "phase1HostStatus": "BLOCKED"
 }

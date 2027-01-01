@@ -385,3 +385,69 @@ Actual 22-migration package invitation and separately keyed CMS encrypted
 copy/decrypt/independent restore passed; GPG Docker-package gate next. No
 global production acceptance. Separate full account export worktree is not
 included in this coherent next stage push.
+
+## Exact coherent private 91017 packaged encrypted restore
+Exact 91017f7867bb4f340dd06a1901f4de3fbd7381ea actual Docker stage package
+CI53133644058/job164535520427 SUCCESS, verified actual logs:22 migration
+repeat, private synthetic one-use operator invitation and duplicate refusal,
+independent GPG export/public-only recipient keyring and copied ciphertext,
+wrong digest/key and tampering refused, four decrypted files byte-exact,
+fresh PostgreSQL exact original hash/role separation restore, startup/restart/
+readiness and no published API/DB ports. Artifact18399921904,47,358,352 bytes,
+SHA256 37204e3b5c23e13ff5e8e0ab27d33712abc59ee6792820357aaa4341631309c7,
+expires 2027-01-08 11:54:33Z. Exact native/adapter/Alpha regression green;
+target at time of note in progress. Actual GPG synthetic independent restore
+now passed, real offsite custody/independent host-loss/RPO/RTO remain blocked.
+
+## Actual private complete owner archive artifact
+Separate runtime implements owner-typed production GET /api/v2/export/account:
+one RR READ ONLY bounded snapshot, explicit owner predicate + existing RLS,
+static category field allowlists (originals, session_state, refine revisions/
+links, account, entitlements, safe receipts/changes), exact binary fragments,
+private0700/0600 artifact, single preparation/response permit,64MiB/1M/60s
+bounds, SHA256 exact preceding NDJSON lines + category count/identity footer.
+Separate fresh RC bearer/active owner/epoch/sequence check before any release,
+cleanup through actual response callback, no Range/query/body/conditional.
+Existing original-only paged v2 and old s1 semantics unchanged. No token/
+credential/key/secret, derived projection or cache export. Tombstones/legacy
+excluded explicitly pending owner retention policy, not legal data access
+or complete accepted export claim. Larger legal accounts fail explicitly
+rather than deliver a misleading truncated file; actual host quota review
+and resumable policy remain.
+
+Actual full existing native process after new code exit0:52/0 legacy,28/0
+production, schemas9 and entire prior ordinary100/prod100/paced2720/restore/
+MVP/hosted checks, original 50k paged exit retained. Independent complete
+account fixture 50,107 exact originals incl6MB and50,107 states,100,264
+records,44,724,267 preceding bytes hashed, expired entitlement; actual
+blocked RR snapshot followed by independent typed append and guarded
+synthetic metadata/refine/link commit: frozen2 originals/2 states/no revision
+or link,11 records14,411 bytes; fresh3 originals/3 states/2 exact revision
+bodies incl empty revision/1 link,18 records16,767 bytes; exact independent
+original/revision SHA/UTF8/UTF16/category manifest. Actual mid-snapshot
+production bearer revoke denied final artifact release; retained other
+originals unchanged. Exact clean local d7d1b3428843c33828029271f6d7f351cdb6ed62
+actual private HTTP 70+/56−, production grants5 across2 owners, machine
+NDJSON schema and exact independent byte/category/manifest validation,
+foreign/revoked/query/Range refusal and early client-close cleanup, all
+previous lifecycle/list/original-exit and actual readiness fault/recovery.
+Rebased onto exact91017 with diff only prior docs; source equivalent.
+
+Independent security source review found no material private candidate
+blocker. Actual frontend full account NDJSON streaming/independent download,
+private optimized web stage/physical owner, retention policy, larger
+resource acceptance and host release remain. WEB-STAGE-RUNBOOK.md precise
+shared-namespace private TLS/approval checklist, ADR-007 recovery policy
+proposal (second credential first, optional pre-enrolled high-entropy
+one-use offline code; no public reset or real account). No live deployment.
+
+## Exact coherent 91017 all five backend gates complete
+Exact91017f7867bb4f340dd06a1901f4de3fbd7381ea completed SUCCESS on all five
+backend CI jobs: native164535521031, target GHC9.10.3/PG17.12
+164535520986, adapter164535520621 (run53133644108), actual packaged private
+stage invitation/GPG encrypted-copy restore164535520427 (53133644058),
+Alpha package regression164535520749 (53133644081). Existing exact 1aa46a
+browser vertical against a067ca preserved; actual next lifecycle/original
+exit UI and optimized whole-web stage CI separate. Actual complete owner
+archive next candidate native full and exact HTTP/schema parity already
+green, no unaccepted global gate promoted or host/public deployment.

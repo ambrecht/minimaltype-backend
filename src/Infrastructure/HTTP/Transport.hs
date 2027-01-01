@@ -24,6 +24,7 @@ module Infrastructure.HTTP.Transport
     failureResponse,
     jsonResponse,
     emptyResponse,
+    privateNdjsonResponse,
     methodNotAllowed,
     noRequestBody,
     closeRejectedBody,
@@ -256,3 +257,12 @@ jsonResponse status value =
 
 emptyResponse :: Status -> Response
 emptyResponse status = responseLBS status securityHeaders BL.empty
+
+-- Private artifact response, never a public path or caller-chosen filename.
+privateNdjsonResponse :: FilePath -> Response
+privateNdjsonResponse path =
+  responseFile
+    status200
+    ((hContentType, "application/x-ndjson; charset=utf-8") : ("Content-Disposition", "attachment; filename=\"minimaltype-account-export.ndjson\"") : securityHeaders)
+    path
+    Nothing

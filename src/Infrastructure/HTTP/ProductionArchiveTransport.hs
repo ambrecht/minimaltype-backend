@@ -18,7 +18,7 @@ import qualified Data.Text as T
 import Infrastructure.DB.ConnectionUse
 import Infrastructure.DB.RoleComposition
 import Infrastructure.DB.RolePool (PoolResult (..), PoolWaitPolicy)
-import Infrastructure.HTTP.Archive (archiveApplicationWithConnections, originalExitApplication)
+import Infrastructure.HTTP.Archive (accountExportApplication, archiveApplicationWithConnections, originalExitApplication)
 import Infrastructure.HTTP.ProductionArchiveKey
 import Infrastructure.HTTP.Transport
 import Modules.Identity.Context (accountId, authenticateProduction, revokeProductionContext)
@@ -38,14 +38,16 @@ mkArchiveLimits bodyBytes snapshotBytes
 productionArchiveApplication :: ArchiveServiceKey -> ArchiveLimits -> RolePools -> ReadinessMonitor -> CursorSecret -> IO Application
 productionArchiveApplication key limits pools monitor cursorSecret = do
   admission <- newAdmission 2
-  pure (archiveWithAdmission admission key limits (laneConnectionUse pools BearerLane) (laneConnectionUse pools ArchiveLane) monitor cursorSecret)
+  exportAdmission <- newAdmission 1
+  pure (archiveWithAdmission admission exportAdmission key limits (laneConnectionUse pools BearerLane) (laneConnectionUse pools ArchiveLane) monitor cursorSecret)
 
 -- Same fixed composition/permit boundary, aggregate-only in-process observer
 -- for the isolated workload harness. No metrics endpoint or runtime config.
 productionArchiveApplicationObserved :: ArchiveServiceKey -> ArchiveLimits -> RolePools -> ReadinessMonitor -> CursorSecret -> IO (Application, IO AdmissionStats)
 productionArchiveApplicationObserved key limits pools monitor cursorSecret = do
   (admission, snapshot) <- newObservedAdmission 2
-  pure (archiveWithAdmission admission key limits (laneConnectionUse pools BearerLane) (laneConnectionUse pools ArchiveLane) monitor cursorSecret, snapshot)
+  exportAdmission <- newAdmission 1
+  pure (archiveWithAdmission admission exportAdmission key limits (laneConnectionUse pools BearerLane) (laneConnectionUse pools ArchiveLane) monitor cursorSecret, snapshot)
 
 -- Explicit isolated A/B comparison. Both variants retain admission2 and
 -- the same RolePools; only BearerLane may wait. No public metrics endpoint,
@@ -53,24 +55,27 @@ productionArchiveApplicationObserved key limits pools monitor cursorSecret = do
 productionArchiveApplicationComparison :: Maybe PoolWaitPolicy -> ArchiveServiceKey -> ArchiveLimits -> RolePools -> ReadinessMonitor -> CursorSecret -> IO (Application, IO AdmissionStats, IO LeaseStats, IO LeaseStats)
 productionArchiveApplicationComparison policy key limits pools monitor cursorSecret = do
   (admission, admissionSnapshot) <- newObservedAdmission 2
+  exportAdmission <- newAdmission 1
   (bearer, bearerSnapshot) <- observeConnectionUse $ maybe (laneConnectionUse pools BearerLane) (waitingBearerConnectionUse pools) policy
   (archive, archiveSnapshot) <- observeConnectionUse (laneConnectionUse pools ArchiveLane)
-  pure (archiveWithAdmission admission key limits bearer archive monitor cursorSecret, admissionSnapshot, bearerSnapshot, archiveSnapshot)
+  pure (archiveWithAdmission admission exportAdmission key limits bearer archive monitor cursorSecret, admissionSnapshot, bearerSnapshot, archiveSnapshot)
 
-archiveWithAdmission :: Admission -> ArchiveServiceKey -> ArchiveLimits -> ConnectionUse -> ConnectionUse -> ReadinessMonitor -> CursorSecret -> Application
-archiveWithAdmission admission key (ArchiveLimits bodyLimit snapshotLimit) bearerAccess archiveAccess monitor cursorSecret =
+archiveWithAdmission :: Admission -> Admission -> ArchiveServiceKey -> ArchiveLimits -> ConnectionUse -> ConnectionUse -> ReadinessMonitor -> CursorSecret -> Application
+archiveWithAdmission admission exportAdmission key (ArchiveLimits bodyLimit snapshotLimit) bearerAccess archiveAccess monitor cursorSecret =
   let accepted = authorizedArchive key
       archive =
         withResponseAdmission admission $
           archiveApplicationWithConnections accepted authenticateProduction bodyLimit snapshotLimit bearerAccess archiveAccess cursorSecret
       logout = withResponseAdmission admission (productionLogout bearerAccess)
       originalExit = withResponseAdmission admission (originalExitApplication bearerAccess archiveAccess cursorSecret)
+      completeExport = withResponseAdmission admission (withResponseAdmission exportAdmission (accountExportApplication bearerAccess archiveAccess))
       dispatch request respond
         | not (accepted request) = reply request respond (\requestId -> failureResponse requestId status403 "forbidden" False)
         | not (unambiguousFraming request) || not (singleSensitiveHeaders request) = reply request respond invalidRequest
         | rawPathInfo request == "/internal/v1/prod-archive/ready" = readiness monitor request respond
         | rawPathInfo request == "/api/v1/auth/logout" = logout request respond
         | rawPathInfo request == "/api/v2/export/originals" = originalExit request respond
+        | rawPathInfo request == "/api/v2/export/account" = completeExport request respond
         | not (archivePath (rawPathInfo request)) = reply request respond (\requestId -> failureResponse requestId status404 "not_found" False)
         -- Account-summary authority derives solely from the bearer, never
         -- an ignored caller-supplied expected-owner selector.

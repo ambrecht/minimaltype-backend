@@ -3,6 +3,8 @@
 module Infrastructure.DB.Transaction
   ( LockMode (..),
     withAuthorizedAccount,
+    withAuthorizedArchiveSnapshot,
+    recheckArchiveSnapshot,
     reject,
     asResult,
   )
@@ -97,3 +99,37 @@ lockActiveAccount connection owner lockMode = do
   case accounts of
     [(currentSequence, "active")] -> pure currentSequence
     _ -> reject AccountUnavailable
+
+-- A private complete-export artifact is assembled in a single bounded
+-- repeatable-read read-only snapshot. No owner lock is held during the
+-- long read: intermediate bytes must never be released. The separate fresh
+-- recheck below is mandatory before exposing the completed artifact.
+withAuthorizedArchiveSnapshot ::
+  Connection ->
+  AccountContext ->
+  AccountId ->
+  (Connection -> UUID -> UUID -> Int64 -> IO a) ->
+  IO (UUID, Int64, a)
+withAuthorizedArchiveSnapshot connection context expected operation
+  | not (isProductionContext context) = reject InvalidCredential
+  | accountId context /= expected = reject WrongAccount
+  | otherwise = Transaction.withTransactionMode (Transaction.TransactionMode Transaction.RepeatableRead Transaction.ReadOnly) connection $ do
+      owner <- ownerContext connection context
+      accounts <- query connection "SELECT sync_epoch,sync_seq,state FROM genesis.accounts WHERE owner_id=?" (Only owner) :: IO [(UUID, Int64, T.Text)]
+      case accounts of
+        [(epoch, sequenceNumber, "active")] -> do
+          credentialValid <- revalidateContext connection context
+          unless credentialValid (reject InvalidCredential)
+          requireCapability connection owner ExportOwnArchive >>= either reject pure
+          result <- operation connection owner epoch sequenceNumber
+          pure (epoch, sequenceNumber, result)
+        _ -> reject AccountUnavailable
+
+-- Authorization linearizes here, after the private RR snapshot has closed.
+-- A later revocation cannot recall bytes already released to an authorized
+-- response. Changed epoch or missing/revoked/expired authority denies release.
+recheckArchiveSnapshot :: Connection -> AccountContext -> AccountId -> UUID -> Int64 -> IO ()
+recheckArchiveSnapshot connection context expected frozenEpoch frozenSequence =
+  withAuthorizedAccount connection context expected ExportOwnArchive SharedRead $ \active owner sequenceNumber -> do
+    rows <- query active "SELECT sync_epoch FROM genesis.accounts WHERE owner_id=?" (Only owner) :: IO [Only UUID]
+    unless (rows == [Only frozenEpoch] && sequenceNumber >= frozenSequence) (reject CursorExpired)

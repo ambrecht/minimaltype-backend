@@ -1,7 +1,8 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Infrastructure.HTTP.Archive (archiveApplication, archiveApplicationWithBoundary, archiveApplicationWithConnections, originalExitApplication) where
+module Infrastructure.HTTP.Archive (archiveApplication, archiveApplicationWithBoundary, archiveApplicationWithConnections, originalExitApplication, accountExportApplication) where
 
+import Control.Exception (finally, mask, try)
 import Core.Error
 import Core.Types
 import qualified Data.Aeson as JSON
@@ -20,6 +21,7 @@ import Infrastructure.HTTP.Transport
 import Modules.Entitlements.Policy (ActiveEntitlement (..))
 import Modules.Identity.Account
 import Modules.Identity.Context
+import Modules.Sync.AccountExportPostgreSQL (createAccountExport)
 import Modules.Sync.Contract.V1 (snapshotPageValue, syncPageValue)
 import Modules.Sync.Cursor (CursorSecret)
 import Modules.Sync.OriginalExit (defaultOriginalExitLimits, originalExitPageValue)
@@ -32,6 +34,8 @@ import Modules.Writing.PostgreSQL
 import Modules.Writing.ReadPostgreSQL
 import Network.HTTP.Types
 import Network.Wai
+import System.Directory (removePathForcibly)
+import System.Posix.Temp (mkdtemp)
 import Text.Read (readMaybe)
 
 archiveApplication :: B.ByteString -> DatabaseSlot -> DatabaseSlot -> CursorSecret -> Application
@@ -323,3 +327,24 @@ originalExitApplication bearerAccess archiveAccess secret request respond =
               Just page -> do
                 result <- readOriginalExitPage defaultOriginalExitLimits connection context expected secret page
                 pure (either (domainErrorResponse requestId) (jsonResponse status200 . originalExitPageValue) result)
+
+-- Private complete account export. The fresh private directory remains
+-- scoped through Warp's response callback (file completely consumed or
+-- cancellation), never returned as a URL; every refusal removes it.
+accountExportApplication :: ConnectionUse -> ConnectionUse -> Application
+accountExportApplication bearerAccess archiveAccess request respond = mask $ \restore -> do
+  allocated <- try (mkdtemp "/tmp/mt-account-export.XXXXXX") :: IO (Either IOError FilePath)
+  case allocated of
+    Left _ -> restore (withRequestId (pure . temporaryFailure) >>= respond . closeRejectedBody request)
+    Right directory ->
+      restore (withRequestId (route directory) >>= respond . closeRejectedBody request)
+        `finally` removePathForcibly directory
+  where
+    route directory requestId
+      | rawPathInfo request /= "/api/v2/export/account" = pure (failureResponse requestId status404 "not_found" False)
+      | requestMethod request /= methodGet = pure (methodNotAllowed "GET" requestId)
+      | not (noRequestBody request) || not (B.null (rawQueryString request)) || any (not . null . (`headerValues` request)) [hContentType, "Idempotency-Key", "Range", "If-Range", "If-None-Match", "If-Modified-Since", "If-Match", "If-Unmodified-Since"] = pure (invalidRequest requestId)
+      | otherwise = withVerifiedExpectedAccount authenticateProduction bearerAccess request requestId $ \context expected ->
+          withArchiveLease archiveAccess requestId $ \connection -> do
+            result <- createAccountExport directory connection context expected
+            pure (either (domainErrorResponse requestId) privateNdjsonResponse result)

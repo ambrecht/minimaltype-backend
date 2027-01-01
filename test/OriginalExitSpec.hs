@@ -4,6 +4,9 @@
 -- reads and stateless page serialization, not a public HTTP/runtime test.
 module OriginalExitSpec (originalExitSpec) where
 
+import Control.Concurrent (threadDelay)
+import Control.Concurrent.Async (wait, withAsync)
+import Control.Exception (bracket, bracket_)
 import Control.Monad (forM_, unless, void, when)
 import Core.Error
 import Core.Types
@@ -25,6 +28,7 @@ import Infrastructure.DB.Archive (ArchiveResult (..), archiveSession)
 import Infrastructure.DB.Transaction (LockMode (SharedRead), withAuthorizedAccount)
 import Modules.Entitlements.Policy (Capability (ExportOwnArchive))
 import Modules.Identity.Context
+import Modules.Sync.AccountExportPostgreSQL (createAccountExport)
 import Modules.Sync.Cursor
 import Modules.Sync.Domain (SyncPage (..), Window (..))
 import Modules.Sync.OriginalExit
@@ -36,7 +40,9 @@ import Modules.Writing.Domain (ArchiveReceipt (..))
 import qualified ProductionArchiveLoadSpec as LoadLab
 import ProductionEntryHttpSpec (withObservationFile)
 import ProductionLabHarness
+import System.Directory (removePathForcibly)
 import System.IO (Handle, IOMode (WriteMode), withFile)
+import System.Posix.Temp (mkdtemp)
 import System.Process (callProcess)
 import Test.Hspec hiding (after, before, context)
 import Text.Printf (printf)
@@ -261,6 +267,55 @@ originalExitIntegrationSpec = it "exports >50,105 immutable originals and a 6MB 
       exitPageTotalCount fresh `shouldBe` 50107
       exitPageHighWater fresh `shouldBe` 100215
       verifyExport app otherApp bigOther "fresh" (fromIntegral (freshEnd - freshBegin) / 1e6) fresh
+      -- Full account artifact reuses this actual >50k retained fixture,
+      -- expired paid entitlement, exact independent writer/owner context.
+      withAccountArtifact $ \directory -> do
+        artifactStart <- getMonotonicTimeNSec
+        full <- createAccountExport directory app bigOther (owner 1) >>= expectRight
+        artifactEnd <- getMonotonicTimeNSec
+        callProcess "python3" ["test/verify-account-export.py", full, "large"]
+        verifyEnd <- getMonotonicTimeNSec
+        printf "GENESIS_ACCOUNT_EXPORT_PREP_MS=%.3f VERIFY_MS=%.3f\n" (fromIntegral (artifactEnd - artifactStart) / 1e6 :: Double) (fromIntegral (verifyEnd - artifactEnd) / 1e6 :: Double)
+        expectError WrongAccount (createAccountExport directory app donor (owner 1))
+      gucCleared app
+      -- Real RR snapshot consistency: a guarded admin holds only the refine
+      -- table lock; observer sees exact exporter blocked after its owner
+      -- snapshot is established. During that wait, an independent actual
+      -- typed append commits, then a synthetic metadata/refine/link fixture
+      -- commits. The old artifact must exclude all, fresh include all.
+      withAccountArtifact $ \directory -> withSyntheticAdmin $ \holder -> withSyntheticAdmin $ \observer -> do
+        exporterPid <- observedPid app
+        holderPid <- observedPid holder
+        bracket_ (void (execute_ holder "BEGIN")) (void (execute_ holder "ROLLBACK")) $ do
+          void (execute_ holder "LOCK TABLE genesis.refine_revisions IN ACCESS EXCLUSIVE MODE")
+          withAsync (createAccountExport directory app donor (owner 2)) $ \exporter -> do
+            awaitActualBlock observer exporterPid holderPid 400
+            void (archiveSession otherApp donor (owner 2) (request 490012 490012 "after account snapshot") >>= expectRight)
+            (execute_ holder "UPDATE genesis.session_state SET title='after-account-snapshot',revision=2,metadata_version=2,extensions=jsonb_build_object('fixture',true) WHERE owner_id='00000000-0000-4000-8000-000000300002' AND session_id='00000000-0000-4000-8000-000000490010'") `shouldReturn` 1
+            (execute_ holder "INSERT INTO genesis.refine_revisions(owner_id,session_id,revision_id,parent_revision_id,body_utf8,utf16_units,created_at) VALUES ('00000000-0000-4000-8000-000000300002','00000000-0000-4000-8000-000000490010','00000000-0000-4000-8000-000000491001',NULL,convert_to('Refine — é 文字 😀','UTF8')||decode('00','hex'),char_length('Refine — é 文字 😀')+2,'2026-12-29T13:26:00.123456Z'),('00000000-0000-4000-8000-000000300002','00000000-0000-4000-8000-000000490010','00000000-0000-4000-8000-000000491002','00000000-0000-4000-8000-000000491001',decode('','hex'),0,'2026-12-29T13:27:00.654321Z')") `shouldReturn` 2
+            (execute_ holder "INSERT INTO genesis.session_links(owner_id,source_id,target_id,kind) VALUES ('00000000-0000-4000-8000-000000300002','00000000-0000-4000-8000-000000490010','00000000-0000-4000-8000-000000490011','reflection')") `shouldReturn` 1
+            void (execute_ holder "COMMIT")
+            frozenFile <- wait exporter >>= expectRight
+            callProcess "python3" ["test/verify-account-export.py", frozenFile, "frozen"]
+        freshFile <- createAccountExport directory app donor (owner 2) >>= expectRight
+        callProcess "python3" ["test/verify-account-export.py", freshFile, "fresh"]
+      gucCleared app
+      -- Separate live production bearer is revoked after the exporter has
+      -- its RR snapshot but before it can finish. Fresh post-snapshot
+      -- revalidation must deny any released artifact, not leak stale bytes.
+      donorOther <- contextFor auth 2 "discoverable"
+      withAccountArtifact $ \directory -> withSyntheticAdmin $ \holder -> withSyntheticAdmin $ \observer -> do
+        exporterPid <- observedPid app
+        holderPid <- observedPid holder
+        bracket_ (void (execute_ holder "BEGIN")) (void (execute_ holder "ROLLBACK")) $ do
+          void (execute_ holder "LOCK TABLE genesis.refine_revisions IN ACCESS EXCLUSIVE MODE")
+          withAsync (createAccountExport directory app donorOther (owner 2)) $ \exporter -> do
+            awaitActualBlock observer exporterPid holderPid 400
+            revokeProductionContext auth donorOther `shouldReturn` True
+            void (execute_ holder "COMMIT")
+            expectError InvalidCredential (wait exporter)
+      gucCleared app
+      putStrLn "PASS complete private account artifact >50k, exact all categories, expired entitlement, frozen concurrent append/metadata/refine/link, fresh reread and actual mid-snapshot bearer revocation"
       -- Separate synthetic fault owners: removed already-read original must
       -- prevent final completion; changed active partial leaf must fail.
       missingFirst <- readOriginalExitPage (fromJust (mkOriginalExitLimits 1024 1)) app missing (owner 3) key Nothing >>= expectRight
@@ -338,3 +393,21 @@ originalExitClaimsSpec = it "rejects impossible original exit claims/limits and 
   receipt <- expectRight (encodeOriginalExitCompletion key complete)
   case decodeOriginalExitCompletion key 999 receipt of Right decoded -> (decoded == complete) `shouldBe` True; _ -> expectationFailure "valid completion failed"
   case decodeOriginalExitPage key 999 receipt of Left CursorExpired -> pure (); _ -> expectationFailure "completion accepted as page"
+
+withAccountArtifact :: (FilePath -> IO a) -> IO a
+withAccountArtifact = bracket (mkdtemp "/tmp/mt-account-export-lab.XXXXXX") removePathForcibly
+
+observedPid :: Connection -> IO Int
+observedPid connection = do
+  rows <- query_ connection "SELECT pg_backend_pid()" :: IO [Only Int]
+  case rows of
+    [Only pid] -> pure pid
+    _ -> fail "synthetic backend pid missing"
+
+awaitActualBlock :: Connection -> Int -> Int -> Int -> IO ()
+awaitActualBlock observer blocked blocker remaining = do
+  rows <- query observer "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid=? AND datname=current_database() AND usename='mt_context_prod_app' AND wait_event_type='Lock' AND ?=ANY(pg_blocking_pids(pid)))" (blocked, blocker) :: IO [Only Bool]
+  unless (rows == [Only True]) $
+    if remaining <= 0
+      then fail "actual account export lock witness missing"
+      else threadDelay 1000 >> awaitActualBlock observer blocked blocker (remaining - 1)

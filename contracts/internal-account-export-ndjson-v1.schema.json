@@ -1,0 +1,599 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Private account archive artifact NDJSON line v1",
+  "description": "One exact line; runtime/client enforce frozen identity, ordering, unique identifiers, canonical base64 tail bits and integer bounds, complete bytes/hash/UTF16, count and exact raw LF manifest. No public activation or legal retention claim.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Header"
+    },
+    {
+      "$ref": "#/$defs/Account"
+    },
+    {
+      "$ref": "#/$defs/Entitlement"
+    },
+    {
+      "$ref": "#/$defs/OriginalFragment"
+    },
+    {
+      "$ref": "#/$defs/SessionState"
+    },
+    {
+      "$ref": "#/$defs/RefineFragment"
+    },
+    {
+      "$ref": "#/$defs/SessionLink"
+    },
+    {
+      "$ref": "#/$defs/Receipt"
+    },
+    {
+      "$ref": "#/$defs/Change"
+    },
+    {
+      "$ref": "#/$defs/Completion"
+    }
+  ],
+  "$defs": {
+    "Uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])$"
+    },
+    "Decimal": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,18})(?![\\s\\S])$"
+    },
+    "Hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])$"
+    },
+    "Timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4,6}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z (AD|BC)(?![\\s\\S])$"
+    },
+    "Base64Url": {
+      "type": "string",
+      "maxLength": 174763,
+      "pattern": "^[A-Za-z0-9_-]*(?![\\s\\S])$"
+    },
+    "Header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "schemaVersion",
+        "accountId",
+        "epoch",
+        "highWater",
+        "timestampEncoding"
+      ],
+      "properties": {
+        "type": {
+          "const": "header"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "accountId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "epoch": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "highWater": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "timestampEncoding": {
+          "const": "UTC-microseconds-with-era"
+        }
+      }
+    },
+    "Account": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "accountId",
+        "state",
+        "createdAt",
+        "epoch",
+        "highWater"
+      ],
+      "properties": {
+        "type": {
+          "const": "account"
+        },
+        "accountId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "state": {
+          "const": "active"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "epoch": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "highWater": {
+          "$ref": "#/$defs/Decimal"
+        }
+      }
+    },
+    "Entitlement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "entitlement",
+        "validUntil"
+      ],
+      "properties": {
+        "type": {
+          "const": "entitlement"
+        },
+        "entitlement": {
+          "enum": [
+            "cloud_sync",
+            "live_publish"
+          ]
+        },
+        "validUntil": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      }
+    },
+    "OriginalFragment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "sessionId",
+        "schemaVersion",
+        "archiveSequence",
+        "byteLength",
+        "utf16Units",
+        "textSha256",
+        "offset",
+        "bytesBase64Url",
+        "fragmentSha256",
+        "startedAt",
+        "completedAt",
+        "archivedAt"
+      ],
+      "properties": {
+        "type": {
+          "const": "originalFragment"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "archiveSequence": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "byteLength": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "utf16Units": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000000
+        },
+        "textSha256": {
+          "$ref": "#/$defs/Hash"
+        },
+        "offset": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "bytesBase64Url": {
+          "$ref": "#/$defs/Base64Url"
+        },
+        "fragmentSha256": {
+          "$ref": "#/$defs/Hash"
+        },
+        "startedAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "completedAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "archivedAt": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      }
+    },
+    "SessionState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "sessionId",
+        "revision",
+        "trashedAt",
+        "title",
+        "tags",
+        "status",
+        "metadataVersion",
+        "extensions"
+      ],
+      "properties": {
+        "type": {
+          "const": "sessionState"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "revision": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "trashedAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "in_progress",
+            "revised",
+            "final"
+          ]
+        },
+        "metadataVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "extensions": {
+          "type": "object"
+        }
+      }
+    },
+    "RefineFragment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "sessionId",
+        "revisionId",
+        "parentRevisionId",
+        "byteLength",
+        "utf16Units",
+        "textSha256",
+        "offset",
+        "bytesBase64Url",
+        "fragmentSha256",
+        "createdAt"
+      ],
+      "properties": {
+        "type": {
+          "const": "refineFragment"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "revisionId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "parentRevisionId": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "byteLength": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "utf16Units": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000000
+        },
+        "textSha256": {
+          "$ref": "#/$defs/Hash"
+        },
+        "offset": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "bytesBase64Url": {
+          "$ref": "#/$defs/Base64Url"
+        },
+        "fragmentSha256": {
+          "$ref": "#/$defs/Hash"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      }
+    },
+    "SessionLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "sourceId",
+        "targetId",
+        "kind"
+      ],
+      "properties": {
+        "type": {
+          "const": "sessionLink"
+        },
+        "sourceId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "targetId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "kind": {
+          "type": "string"
+        }
+      }
+    },
+    "Receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "operationId",
+        "sessionId",
+        "kind",
+        "changeSequence",
+        "committedAt",
+        "textSha256",
+        "originalRevision",
+        "result",
+        "schemaVersion",
+        "completedAt"
+      ],
+      "properties": {
+        "type": {
+          "const": "receipt"
+        },
+        "operationId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "changeSequence": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "committedAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "textSha256": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Hash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "originalRevision": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schemaVersion": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "completedAt": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "sequence",
+        "kind",
+        "sessionId",
+        "revisionId",
+        "resourceRevision",
+        "createdAt"
+      ],
+      "properties": {
+        "type": {
+          "const": "change"
+        },
+        "sequence": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "kind": {
+          "enum": [
+            "archived",
+            "metadata",
+            "trashed",
+            "restored",
+            "refined",
+            "linked",
+            "purged"
+          ]
+        },
+        "sessionId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "revisionId": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resourceRevision": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      }
+    },
+    "Completion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "schemaVersion",
+        "accountId",
+        "epoch",
+        "highWater",
+        "recordCount",
+        "precedingBytes",
+        "counts",
+        "sha256"
+      ],
+      "properties": {
+        "type": {
+          "const": "completion"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "accountId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "epoch": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "highWater": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "recordCount": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "precedingBytes": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "header",
+            "account"
+          ],
+          "properties": {
+            "header": {
+              "const": 1
+            },
+            "account": {
+              "const": 1
+            },
+            "entitlement": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            },
+            "originalFragment": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            },
+            "sessionState": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            },
+            "refineFragment": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            },
+            "sessionLink": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            },
+            "receipt": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            },
+            "change": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            }
+          }
+        },
+        "sha256": {
+          "$ref": "#/$defs/Hash"
+        }
+      }
+    }
+  }
+}
