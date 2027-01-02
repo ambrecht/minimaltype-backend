@@ -27,5 +27,34 @@ services:
   provision:
     profiles: [stage-invitation-disabled]
     entrypoint: ["/bin/false"]
+  provision-first-owner:
+    image: postgres:17.12-trixie@sha256:6114b760ee2297b648beb51c25a7beb32c5096e4a7c20d9f74191a58f6206934
+    platform: linux/amd64
+    init: true
+    restart: 'no'
+    profiles: [production-owner-tools]
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 32
+    security_opt: [no-new-privileges:true]
+    networks: [database]
+    environment:
+      MT_PROD_DB_PROFILE: production
+      PGHOST: db
+      PGPORT: '5432'
+      PGDATABASE: mt_genesis_production
+      PGUSER: prod_stage_admin
+    entrypoint: [/bin/bash, /release/bin/provision-first-owner.sh]
+    volumes:
+      - ./bin:/release/bin:ro
+      - type: bind
+        source: ${PROD_OWNER_INVITATION_DIR:-./production-owner-invitations}
+        target: /invitations
+        bind:
+          create_host_path: false
+    secrets: [prod_stage_admin.password]
+    depends_on:
+      db:
+        condition: service_healthy
 volumes:
   production_pgdata:

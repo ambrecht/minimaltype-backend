@@ -84,6 +84,26 @@ container test remains pending.
 
 After deployment approval, add `compose.production.yaml` to `compose.yaml` in a new private Compose project. Supply separately generated credentials and a separate backup directory in that project's environment file. The overlay selects `mt_genesis_production` on a dedicated `production_pgdata` volume, with automatic restart for the runtime and database. Haskell requires the production startup flag and the exact database marker during connection and readiness. It preserves the same restricted PostgreSQL role graph within the new cluster. The Stage profile keeps its original database, marker and startup flag.
 
-The standard bootstrap order is DB, migrate, backend. Back up through the overlay's `backup` job. Pass `MT_PROD_DB_PROFILE=production` to `backup-status.sh` and to the isolated restore container. This selects the production backup name prefix and the exact database marker for restore. Both ports still bind inside the backend namespace. The production overlay disables the synthetic invitation command. Host deployment, authenticating real owners, migrating historical manuscripts and assigning public ingress require separate approval and verification.
+The standard bootstrap order is DB, migrate, backend. Back up through the overlay's `backup` job. Pass `MT_PROD_DB_PROFILE=production` to `backup-status.sh` and to the isolated restore container. This selects the production backup name prefix and the exact database marker for restore. Both ports still bind inside the backend namespace. The production overlay still disables the synthetic Stage invitation command. A distinct initially empty production-account operator tool is described below; never run it on a live host without explicit owner approval. Host deployment, authenticating real owners, migrating historical manuscripts and assigning public ingress require separate approval and verification.
 
 The package workflow exercises Stage and the production profile in disposable projects. It checks migration replay, authenticated Haskell readiness, isolation from public ports and Stage marker refusal at startup and a synthetic original through backup and independent restore. It also checks refusal of Stage backup and Stage restore against production data.
+
+## Proposed controlled first real owner (separate operator tool)
+
+Source-only successor of d12fc85 on `ops/controlled-first-owner-01`. This is not a production deployment instruction or approval. The production overlay keeps `provision` disabled and defines a separate, inactive-by-default `production-owner-tools` profile. The operator must explicitly confirm the exact released package, private production Compose project and separate DB marker, an **empty** genesis.accounts table, a retained verified backup and a designated first human account, stable app-domain/RP, independently accepted TLS production relay, and approved production access. Do not execute against an existing account, Stage, old legacy database, or unverified production service. This does not implement public signup/recovery.
+
+After review and explicit production approval only, in the verified installed release directory use the existing production Compose env/project selectors (never guess or use defaults). Create a separate private 0700 owned invitation directory and configure `PROD_OWNER_INVITATION_DIR` to that exact path. Example placeholders:
+
+```sh
+PROD_OWNER_INVITATION_DIR=/absolute/private/owner-invitations \
+  docker compose --env-file /approved/production.env -p APPROVED_PROJECT \
+  -f compose.yaml -f compose.production.yaml --profile production-owner-tools \
+  run --rm --no-deps -e MT_PROD_FIRST_OWNER_ENABLE=1 \
+  provision-first-owner first-owner.json --confirmed-first-account
+```
+
+The 0600 output file holds a private one-use setup grant (15 minutes). Never print, send in chat, publish or log it; owner enters it directly in the approved application on its exact stable HTTPS domain. Never share the database/service keys or any account credential with the browser. The script generates a fresh opaque owner ID and handle and stores only the grant hash; transaction locks the account table and refuses nonempty state, wrong DB/version/profile/marker, mixed Stage flag, invalid parameters, existing filename or concurrent creation. No existing owner reassignment, privilege or recovery bypass. Failure after commit does not permit automatic retry; inspect safely and review recovery separately.
+
+No Cloud/LIVE or billing entitlement by default. If and only if the owner expressly approves a bounded initial Cloud acceptance (no payment), append `--cloud-acceptance-day` to that first account invocation; it grants only `cloud_sync` for one day, never `live_publish`, and does not create a subscription. This optional flag cannot be used later or on an existing account. All eventual real paid access needs reviewed Billing/provider integration and no interruption of local writing or export.
+
+CI executes both no-entitlement and explicit one-day entitlement cases on separate disposable databases and verifies exact file mode, hash/expiry/account linkage, negative guard checks, no duplicate/second owner, no LIVE, existing original restore and runtime identity tests. These fixtures never connect to the VPS; actual on-device passkey enrollment and independent cloud read are still required.

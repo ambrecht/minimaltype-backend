@@ -1,13 +1,13 @@
 name: Production isolated stage package
 on:
   push:
-    branches: [genesis/production-readiness, ops/production-database-profile]
+    branches: [genesis/production-readiness, ops/production-database-profile, ops/controlled-first-owner-01]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   package-stage:
-    if: github.ref == 'refs/heads/genesis/production-readiness' || github.ref == 'refs/heads/ops/production-database-profile'
+    if: github.ref == 'refs/heads/genesis/production-readiness' || github.ref == 'refs/heads/ops/production-database-profile' || github.ref == 'refs/heads/ops/controlled-first-owner-01'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -20,6 +20,8 @@ jobs:
         run: bash deployment/production/test-stage.sh production-stage-release
       - name: Verify the production profile in a disposable runner
         run: bash deployment/production/test-production-profile.sh production-stage-release
+      - name: Verify explicit temporary first-owner cloud acceptance in a second disposable profile
+        run: bash deployment/production/test-production-profile.sh production-stage-release --owner-pilot
       - name: Upload tested isolated candidate (no deploy)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
