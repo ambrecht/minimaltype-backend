@@ -1,6 +1,6 @@
 #!/bin/bash
 source /release/bin/db-client.sh
-check_stage_marker
+check_database_marker
 [[ -d /backups && $(stat -c %a /backups) == 700 ]] || exit 1
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 work=$(mktemp -d /backups/.stage-pending.XXXXXX)
@@ -30,7 +30,7 @@ snapshot_pid=
 pg_dumpall --globals-only --no-role-passwords > "$work/roles.sql"
 pg_restore --list "$work/database.dump" >/dev/null
 (cd "$work" && sha256sum database.dump roles.sql originals.csv > SHA256SUMS && sha256sum -c SHA256SUMS >/dev/null)
-final="/backups/stage-${stamp}-${work##*.}"
+final="/backups/${runtime_profile}-${stamp}-${work##*.}"
 mv -T -- "$work" "$final"
 trap - EXIT
 printf 'Verified backup: %s (%s bytes)\n' "${final##*/}" "$(du -sb "$final" | cut -f1)"

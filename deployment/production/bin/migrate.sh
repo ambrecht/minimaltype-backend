@@ -22,22 +22,23 @@ STAGE_ENTRY_PASSWORD=$(read_secret prod_entry.password)
 {
     cat <<'SQL'
 SELECT pg_advisory_lock(426142930002);
+SELECT set_config('minimaltype.runtime_marker', :'runtime_marker', false);
 SELECT to_regclass('public.prod_stage_marker') IS NULL AS new_deployment \gset
 \if :new_deployment
     DO $$ BEGIN
         IF EXISTS (SELECT 1 FROM information_schema.tables
             WHERE table_schema NOT IN ('pg_catalog', 'information_schema'))
             OR EXISTS (SELECT 1 FROM pg_roles WHERE rolcanlogin AND rolname <> 'prod_stage_admin')
-            OR EXISTS (SELECT 1 FROM pg_database WHERE datname NOT IN ('postgres','template0','template1','mt_genesis_production_stage'))
+            OR EXISTS (SELECT 1 FROM pg_database WHERE datname NOT IN ('postgres','template0','template1',current_database()))
             OR EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN
                 ('genesis_app', 'genesis_auth', 'genesis_alpha_auth', 'alpha_app', 'alpha_auth', 'prod_stage_app', 'prod_stage_bearer', 'prod_stage_entry'))
         THEN RAISE EXCEPTION 'Refusing non-empty or foreign database'; END IF;
     END $$;
     BEGIN;
     CREATE TABLE public.prod_stage_marker (
-        marker text PRIMARY KEY CHECK(marker = 'MINIMALTYPE_PRODUCTION_STAGE_ONLY')
+        marker text PRIMARY KEY CHECK(marker = :'runtime_marker')
     );
-    INSERT INTO public.prod_stage_marker VALUES ('MINIMALTYPE_PRODUCTION_STAGE_ONLY');
+    INSERT INTO public.prod_stage_marker VALUES (current_setting('minimaltype.runtime_marker'));
     CREATE TABLE public.stage_migrations (
         position integer PRIMARY KEY CHECK(position>0),
         filename text NOT NULL UNIQUE,
@@ -45,7 +46,7 @@ SELECT to_regclass('public.prod_stage_marker') IS NULL AS new_deployment \gset
         status text NOT NULL CHECK(status IN ('pending', 'applied'))
     );
     REVOKE ALL ON public.prod_stage_marker, public.stage_migrations FROM PUBLIC;
-    REVOKE CONNECT, TEMPORARY ON DATABASE mt_genesis_production_stage FROM PUBLIC;
+    REVOKE CONNECT, TEMPORARY ON DATABASE :"runtime_database" FROM PUBLIC;
     REVOKE CREATE ON SCHEMA public FROM PUBLIC;
     CREATE ROLE genesis_app NOLOGIN NOBYPASSRLS;
     CREATE ROLE genesis_auth NOLOGIN NOBYPASSRLS;
@@ -53,7 +54,7 @@ SELECT to_regclass('public.prod_stage_marker') IS NULL AS new_deployment \gset
 \endif
 DO $$ BEGIN
     IF (SELECT count(*) FROM public.prod_stage_marker
-        WHERE marker='MINIMALTYPE_PRODUCTION_STAGE_ONLY') <> 1
+        WHERE marker=current_setting('minimaltype.runtime_marker')) <> 1
     OR EXISTS (SELECT 1 FROM public.stage_migrations WHERE status <> 'applied')
     THEN RAISE EXCEPTION 'Invalid marker or incomplete migration; manual review required'; END IF;
 END $$;
@@ -124,13 +125,13 @@ SELECT NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='prod_stage_entry') AS cr
     GRANT genesis_prod_entry_api,genesis_prod_lifecycle_api TO prod_stage_entry WITH INHERIT TRUE, SET FALSE;
 \endif
 \i /release/bin/verify-roles.sql
-GRANT CONNECT ON DATABASE mt_genesis_production_stage TO prod_stage_app, prod_stage_bearer, prod_stage_entry;
+GRANT CONNECT ON DATABASE :"runtime_database" TO prod_stage_app, prod_stage_bearer, prod_stage_entry;
 GRANT SELECT ON public.prod_stage_marker TO prod_stage_app, prod_stage_bearer, prod_stage_entry;
 SELECT pg_advisory_unlock(426142930002);
 SQL
-} 2>/dev/null | psql_stage -q >/dev/null 2>&1 || { echo 'Stage migration/role validation failed; inspect private ledger.' >&2; exit 1; }
+} 2>/dev/null | psql_stage -q --set="runtime_database=$runtime_database" --set="runtime_marker=$runtime_marker" >/dev/null 2>&1 || { echo 'Migration/role validation failed; inspect private ledger.' >&2; exit 1; }
 # Prove current secret files authenticate on the restricted runtime roles.
 PGPASSWORD=$STAGE_APP_PASSWORD PGUSER=prod_stage_app psql_stage -qAtc 'SELECT 1' >/dev/null
 PGPASSWORD=$STAGE_BEARER_PASSWORD PGUSER=prod_stage_bearer psql_stage -qAtc 'SELECT 1' >/dev/null
 PGPASSWORD=$STAGE_ENTRY_PASSWORD PGUSER=prod_stage_entry psql_stage -qAtc 'SELECT 1' >/dev/null
-printf 'Verified %s Stage migration entries and all three restricted runtime logins.\n' "$migration_count"
+printf 'Verified %s %s migration entries and all three restricted runtime logins.\n' "$migration_count" "$runtime_profile"

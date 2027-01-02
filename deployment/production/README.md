@@ -78,3 +78,12 @@ before separate explicit owner/lifecycle/host/physical acceptance. Fresh
 native 22-migration actual script verified missing-enable/duplicate refusal,
 exact hash-only owner grant and independent backup/restore. The exact new
 container test remains pending.
+
+
+### Private production database profile
+
+After deployment approval, add `compose.production.yaml` to `compose.yaml` in a new private Compose project. Supply separately generated credentials and a separate backup directory in that project's environment file. The overlay selects `mt_genesis_production` on a dedicated `production_pgdata` volume, with automatic restart for the runtime and database. Haskell requires the production startup flag and the exact database marker during connection and readiness. It preserves the same restricted PostgreSQL role graph within the new cluster. The Stage profile keeps its original database, marker and startup flag.
+
+The standard bootstrap order is DB, migrate, backend. Back up through the overlay's `backup` job. Pass `MT_PROD_DB_PROFILE=production` to the isolated restore container to require the production marker. Both ports still bind inside the backend namespace. The production overlay disables the synthetic invitation command. Host deployment, authenticating real owners, migrating historical manuscripts and assigning public ingress require separate approval and verification.
+
+The package workflow exercises Stage and the production profile in disposable projects. It checks migration replay, authenticated Haskell readiness, isolation from public ports and Stage marker refusal at startup and a synthetic original through backup and independent restore. It also checks refusal of Stage backup and Stage restore against production data.

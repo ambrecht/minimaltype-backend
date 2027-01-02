@@ -3,6 +3,7 @@
 # existing data volume, and a read-only mount of the selected backup.
 set -euo pipefail
 umask 077
+source /release/bin/database-profile.sh
 [[ $# == 0 && $(id -u) == 0 && -d /backup && $(postgres --version) =~ ^postgres[[:space:]]\(PostgreSQL\)[[:space:]]17\.12([[:space:]]|$) ]] || exit 1
 [[ $(cat /proc/net/route | wc -l) == 1 ]] || { echo 'Restore container must have no network route.' >&2; exit 1; }
 (cd /backup && sha256sum -c SHA256SUMS >/dev/null)
@@ -27,16 +28,17 @@ unset PGPASSWORD PGOPTIONS PGSERVICE PGSERVICEFILE PGHOSTADDR
 [[ $(grep -cx 'CREATE ROLE prod_stage_admin;' /backup/roles.sql) == 1 ]] || exit 1
 grep -vx 'CREATE ROLE prod_stage_admin;' /backup/roles.sql |
     psql -X -q -v ON_ERROR_STOP=1 >/dev/null
-createdb -O prod_stage_admin mt_genesis_production_stage
-psql -X -q -v ON_ERROR_STOP=1 -c '
-    REVOKE CONNECT,TEMPORARY ON DATABASE mt_genesis_production_stage FROM PUBLIC;
-    GRANT CONNECT ON DATABASE mt_genesis_production_stage TO prod_stage_app,prod_stage_bearer,prod_stage_entry;'
-export PGDATABASE=mt_genesis_production_stage
+createdb -O prod_stage_admin "$runtime_database"
+psql -X -q -v ON_ERROR_STOP=1 --set="runtime_database=$runtime_database" <<'SQL'
+REVOKE CONNECT,TEMPORARY ON DATABASE :"runtime_database" FROM PUBLIC;
+GRANT CONNECT ON DATABASE :"runtime_database" TO prod_stage_app,prod_stage_bearer,prod_stage_entry;
+SQL
+export PGDATABASE="$runtime_database"
 pg_restore --exit-on-error --dbname="$PGDATABASE" /backup/database.dump >/dev/null
 psql -X -q -v ON_ERROR_STOP=1 -f /release/bin/original-manifest.sql > "$work/originals.csv"
 cmp -s /backup/originals.csv "$work/originals.csv" || { echo 'Original hash manifest differs after restore.' >&2; exit 1; }
-result=$(psql -X -qAt -v ON_ERROR_STOP=1 <<'SQL'
-SELECT (SELECT marker FROM public.prod_stage_marker) = 'MINIMALTYPE_PRODUCTION_STAGE_ONLY'
+result=$(psql -X -qAt -v ON_ERROR_STOP=1 --set="runtime_marker=$runtime_marker" <<'SQL'
+SELECT (SELECT marker FROM public.prod_stage_marker) = :'runtime_marker'
     AND NOT EXISTS (SELECT 1 FROM public.stage_migrations WHERE status <> 'applied')
     AND NOT EXISTS (SELECT 1 FROM genesis.originals WHERE original_sha256 <> sha256(original_utf8))
 ;

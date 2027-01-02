@@ -20,7 +20,7 @@ docker run --rm --entrypoint /bin/sh "$image" -ec '
 '
 release=production-stage-release
 mkdir "$release"
-cp -r deployment/production/{compose.yaml,bin,README.md,WEB-STAGE-RUNBOOK.md} "$release/"
+cp -r deployment/production/{compose.yaml,compose.production.yaml,bin,README.md,WEB-STAGE-RUNBOOK.md} "$release/"
 cp -r migrations "$release/"
 container=$(docker create "$image")
 trap 'docker rm "$container" >/dev/null' EXIT

@@ -1,13 +1,13 @@
 name: Production isolated stage package
 on:
   push:
-    branches: [genesis/production-readiness]
+    branches: [genesis/production-readiness, ops/production-database-profile]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   package-stage:
-    if: github.ref == 'refs/heads/genesis/production-readiness'
+    if: github.ref == 'refs/heads/genesis/production-readiness' || github.ref == 'refs/heads/ops/production-database-profile'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -18,6 +18,8 @@ jobs:
         run: bash deployment/production/assemble-stage.sh
       - name: Verify actual stage runtime, strict roles and independent restore
         run: bash deployment/production/test-stage.sh production-stage-release
+      - name: Verify the production profile in a disposable runner
+        run: bash deployment/production/test-production-profile.sh production-stage-release
       - name: Upload tested isolated candidate (no deploy)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

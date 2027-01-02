@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
--- Explicit isolated production candidate. No Alpha/lab fallback, migration
--- runner, public listener or user provisioning authority.
+-- Isolated backend runtime with a distinct database identity per profile.
+-- Database migration, public ingress and provisioning run outside this executable.
 module Main (main) where
 
 import Control.Concurrent (threadDelay)
@@ -32,10 +32,16 @@ import System.FilePath ((</>))
 import System.Posix.Signals (Handler (Catch), installHandler, sigINT, sigTERM)
 import Text.Read (readMaybe)
 
-data Config = Config FilePath String Int Int Int B.ByteString B.ByteString
+data Profile = Stage | Production
+data Config = Config Profile FilePath String Int Int Int B.ByteString B.ByteString
 
-database :: T.Text
-database = "mt_genesis_production_stage"
+database :: Profile -> T.Text
+database Stage = "mt_genesis_production_stage"
+database Production = "mt_genesis_production"
+
+databaseMarker :: Profile -> T.Text
+databaseMarker Stage = "MINIMALTYPE_PRODUCTION_STAGE_ONLY"
+databaseMarker Production = "MINIMALTYPE_PRODUCTION"
 
 main :: IO ()
 main = do
@@ -44,7 +50,7 @@ main = do
 
 runCandidate :: IO ()
 runCandidate = do
-  config@(Config _ _ _ entryPort archivePort entryId archiveId) <- loadConfig
+  config@(Config profile _ _ _ entryPort archivePort entryId archiveId) <- loadConfig
   entryKey <- readSecret config "prod_entry.key"
   archiveKey <- readSecret config "prod_archive.key"
   cursorBytes <- readSecret config "prod_cursor.key"
@@ -62,7 +68,7 @@ runCandidate = do
   archivePlan <- plan config "prod_stage_app" ["genesis_app", "genesis_prod_context_api"] 2 appPassword
   bearerPlan <- plan config "prod_stage_bearer" ["genesis_prod_bearer_api"] 1 bearerPassword
   entryPlan <- plan config "prod_stage_entry" ["genesis_prod_entry_api", "genesis_prod_lifecycle_api"] 1 entryPassword
-  composition <- require (mkPoolComposition 12 3 database archivePlan bearerPlan entryPlan)
+  composition <- require (mkPoolComposition 12 3 (database profile) archivePlan bearerPlan entryPlan)
   policy <- require (mkReadinessPolicy 250 1500)
   limits <- require (mkArchiveLimits 3700000 3800000)
   withRoleComposition composition $ \pools -> withReadinessMonitor policy pools $ \monitor -> do
@@ -119,7 +125,12 @@ loadConfig :: IO Config
 loadConfig = do
   ambient <- getEnvironment
   unless (all (not . isPrefixOf "PG" . fst) ambient) (fail "ambient libpq configuration refused")
-  enabled <- required "MT_PROD_STAGE_ENABLE"
+  enabled <- lookupEnv "MT_PROD_STAGE_ENABLE"
+  productionEnabled <- lookupEnv "MT_PROD_RUNTIME_ENABLE"
+  profile <- require $ case (enabled, productionEnabled) of
+    (Just "1", Nothing) -> Just Stage
+    (Just "0", Just "1") -> Just Production
+    _ -> Nothing
   directory <- required "MT_PROD_STAGE_SECRET_DIR"
   host <- required "MT_PROD_STAGE_DB_HOST"
   dbPort <- parsePort =<< required "MT_PROD_STAGE_DB_PORT"
@@ -127,8 +138,8 @@ loadConfig = do
   archivePort <- parsePort =<< required "MT_PROD_STAGE_ARCHIVE_PORT"
   entryId <- BC.pack <$> required "MT_PROD_STAGE_ENTRY_KEY_ID"
   archiveId <- BC.pack <$> required "MT_PROD_STAGE_ARCHIVE_KEY_ID"
-  unless (enabled == "1" && host `elem` ["db", "127.0.0.1"] && length (nub [dbPort, entryPort, archivePort]) == 3 && not (null directory)) (fail "invalid stage configuration")
-  pure (Config directory host dbPort entryPort archivePort entryId archiveId)
+  unless (host `elem` ["db", "127.0.0.1"] && length (nub [dbPort, entryPort, archivePort]) == 3 && not (null directory)) (fail "invalid runtime configuration")
+  pure (Config profile directory host dbPort entryPort archivePort entryId archiveId)
 
 parsePort :: String -> IO Int
 parsePort raw = require $ case readMaybe raw of
@@ -136,7 +147,7 @@ parsePort raw = require $ case readMaybe raw of
   _ -> Nothing
 
 readSecret :: Config -> FilePath -> IO B.ByteString
-readSecret (Config directory _ _ _ _ _ _) name = do
+readSecret (Config _ directory _ _ _ _ _ _) name = do
   raw <- B.readFile (directory </> name)
   let bytes = maybe raw id (B.stripSuffix "\n" raw)
       hex c = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
@@ -144,29 +155,30 @@ readSecret (Config directory _ _ _ _ _ _) name = do
   pure bytes
 
 plan :: Config -> T.Text -> [T.Text] -> Int -> B.ByteString -> IO RolePlan
-plan config role groups capacity password = require (mkRolePlan role capacity (connectStage config role groups password) (stageProbe role))
+plan config@(Config profile _ _ _ _ _ _ _) role groups capacity password =
+  require (mkRolePlan role capacity (connectRuntime config role groups password) (runtimeProbe profile role))
 
-connectStage :: Config -> T.Text -> [T.Text] -> B.ByteString -> IO Connection
-connectStage (Config _ host port _ _ _ _) role groups password =
+connectRuntime :: Config -> T.Text -> [T.Text] -> B.ByteString -> IO Connection
+connectRuntime (Config profile _ host port _ _ _ _) role groups password =
   bracketOnError
-    (connectPostgreSQL ("host=" <> BC.pack host <> " port=" <> BC.pack (show port) <> " dbname=mt_genesis_production_stage user=" <> BC.pack (T.unpack role) <> " connect_timeout=3 sslmode=disable password=" <> password))
+    (connectPostgreSQL ("host=" <> BC.pack host <> " port=" <> BC.pack (show port) <> " dbname=" <> BC.pack (T.unpack (database profile)) <> " user=" <> BC.pack (T.unpack role) <> " connect_timeout=3 sslmode=disable password=" <> password))
     close
     $ \connection -> do
-      valid <- stageProbe role connection
+      valid <- runtimeProbe profile role connection
       memberships <- query_ connection "SELECT p.rolname::text, m.inherit_option AND NOT m.set_option AND NOT m.admin_option AND NOT p.rolcanlogin AND NOT (p.rolsuper OR p.rolcreaterole OR p.rolcreatedb OR p.rolreplication OR p.rolbypassrls) FROM pg_auth_members m JOIN pg_roles p ON p.oid=m.roleid WHERE m.member=(SELECT oid FROM pg_roles WHERE rolname=current_user)" :: IO [(T.Text, Bool)]
-      unless (valid && sort memberships == sort [(group, True) | group <- groups]) (fail "unexpected stage role or marker")
+      unless (valid && sort memberships == sort [(group, True) | group <- groups]) (fail "unexpected runtime role or marker")
       pure connection
 
-stageProbe :: T.Text -> Connection -> IO Bool
-stageProbe role connection = do
-  rows <- query_ connection "SELECT current_database()::text, current_user::text, session_user::text, NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls), current_setting('max_connections')::integer>=12, (SELECT array_agg(marker) FROM public.prod_stage_marker)=ARRAY['MINIMALTYPE_PRODUCTION_STAGE_ONLY']::text[] FROM pg_roles WHERE rolname=current_user" :: IO [(T.Text, T.Text, T.Text, Bool, Bool, Maybe Bool)]
+runtimeProbe :: Profile -> T.Text -> Connection -> IO Bool
+runtimeProbe profile role connection = do
+  rows <- query connection "SELECT current_database()::text, current_user::text, session_user::text, NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls), current_setting('max_connections')::integer>=12, (SELECT array_agg(marker) FROM public.prod_stage_marker)=ARRAY[?]::text[] FROM pg_roles WHERE rolname=current_user" (Only (databaseMarker profile)) :: IO [(T.Text, T.Text, T.Text, Bool, Bool, Maybe Bool)]
   privileges <- query_ connection "SELECT has_function_privilege(current_user,'genesis.prod_context_token_valid(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_authenticate_session(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_issue_authentication_challenge(bytea,bytea,integer)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_issue_stepup_challenge(bytea,bytea,bytea,integer,text,bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_list_active_credentials(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_list_active_sessions(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_revoke_other_session(bytea,bytea,bytea,bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_charge_entry_rate(bytea,bytea,bytea,bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_rate_authenticated_owner(bytea)','EXECUTE'),has_function_privilege(current_user,'genesis.prod_charge_preverify_rate(bytea,bytea)','EXECUTE')" :: IO [(Bool, Bool, Bool, Bool, Bool, Bool, Bool, Bool, Bool, Bool)]
   let expected = case role of
         "prod_stage_app" -> [(True, False, False, False, False, False, False, False, False, False)]
         "prod_stage_bearer" -> [(False, True, False, False, False, False, False, False, False, False)]
         "prod_stage_entry" -> [(False, False, True, True, True, True, True, True, True, True)]
         _ -> []
-  pure (rows == [(database, role, role, True, True, Just True)] && privileges == expected)
+  pure (rows == [(database profile, role, role, True, True, Just True)] && privileges == expected)
 
 awaitReady :: Int -> ReadinessMonitor -> IO ()
 awaitReady remaining monitor = do

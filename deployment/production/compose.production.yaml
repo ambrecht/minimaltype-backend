@@ -1,0 +1,31 @@
+# Add to compose.yaml with a new project and a production-only env file.
+name: mt-production
+services:
+  db:
+    environment:
+      POSTGRES_DB: mt_genesis_production
+    volumes:
+      - production_pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, pg_isready, '-h', '127.0.0.1', '-U', prod_stage_admin, '-d', mt_genesis_production]
+  backend:
+    restart: unless-stopped
+    environment:
+      MT_PROD_STAGE_ENABLE: "0"
+      MT_PROD_RUNTIME_ENABLE: "1"
+      MT_PROD_STAGE_ENTRY_KEY_ID: production-entry
+      MT_PROD_STAGE_ARCHIVE_KEY_ID: production-archive
+  migrate:
+    environment:
+      MT_PROD_DB_PROFILE: production
+      PGDATABASE: mt_genesis_production
+  backup:
+    environment:
+      MT_PROD_DB_PROFILE: production
+      PGDATABASE: mt_genesis_production
+  provision:
+    profiles: [stage-invitation-disabled]
+    entrypoint: ["/bin/false"]
+volumes:
+  production_pgdata:
