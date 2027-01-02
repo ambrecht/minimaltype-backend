@@ -1,8 +1,9 @@
 #!/bin/bash
 # Read-only operator status; no data deletion or automatic offsite transfer.
 set -euo pipefail
+source "$(dirname "$0")/database-profile.sh"
 [[ $# == 1 && -d $1 && $(stat -c %a "$1") == 700 ]] || exit 1
-latest=$(find "$1" -mindepth 1 -maxdepth 1 -type d -name 'stage-*' -printf '%T@ %p\n' | sort -nr | sed -n 1p | cut -d' ' -f2-)
+latest=$(find "$1" -mindepth 1 -maxdepth 1 -type d -name "$runtime_profile-*" -printf '%T@ %p\n' | sort -nr | sed -n 1p | cut -d' ' -f2-)
 [[ -n $latest ]] || { echo 'No complete backup.' >&2; exit 1; }
 (cd "$latest" && sha256sum -c SHA256SUMS >/dev/null)
 age=$(( $(date +%s) - $(stat -c %Y "$latest") ))

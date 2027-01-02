@@ -57,6 +57,11 @@ SQL
 "${compose[@]}" run --rm --no-deps backup
 backup=$(sudo find "$work/backups" -mindepth 1 -maxdepth 1 -type d -name 'production-*' -print)
 [[ -d $backup ]]
+sudo env MT_PROD_DB_PROFILE=production "$release/bin/backup-status.sh" "$work/backups"
+if sudo "$release/bin/backup-status.sh" "$work/backups"; then
+    echo 'Stage backup status accepted the production backup directory.' >&2
+    exit 1
+fi
 expected=$(printf 'CI only\nGrüße' | sha256sum | cut -d' ' -f1)
 [[ $(sudo cut -d, -f3 "$backup/originals.csv") == "$expected" ]]
 restore=(docker run --rm --network none --memory 384m --pids-limit 64
