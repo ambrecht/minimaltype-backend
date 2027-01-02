@@ -56,7 +56,8 @@ COMMIT;
 SQL
 "${compose[@]}" run --rm --no-deps backup
 backup=$(sudo find "$work/backups" -mindepth 1 -maxdepth 1 -type d -name 'production-*' -print)
-[[ -d $backup ]]
+[[ -n $backup ]]
+sudo test -d "$backup"
 sudo env MT_PROD_DB_PROFILE=production "$release/bin/backup-status.sh" "$work/backups"
 if sudo "$release/bin/backup-status.sh" "$work/backups"; then
     echo 'Stage backup status accepted the production backup directory.' >&2
